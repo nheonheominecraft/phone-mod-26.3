@@ -1,0 +1,46 @@
+plugins {
+    id 'fabric-loom'
+}
+
+base { archivesName = 'phone' }
+
+repositories {
+    maven { name = 'henkelmax'; url = 'https://maven.maxhenkel.de/repository/public' }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+tasks.withType(JavaCompile).configureEach { it.options.release = 21; it.options.encoding = 'UTF-8' }
+
+// Prints public signatures of classes so API details can be checked from CI logs:
+//   gradle :phone:probe -Pclasses=net.minecraft.client.Screenshot,...
+tasks.register('probe') {
+    doLast {
+        def names = (project.findProperty('classes') ?: '').split(',').findAll { it }
+        def cp = sourceSets.main.compileClasspath.files.collect { it.absolutePath }.join(File.pathSeparator)
+        names.each { n ->
+            def pb = new ProcessBuilder('javap', '-public', '-cp', cp, n.trim())
+            pb.redirectErrorStream(true)
+            def proc = pb.start()
+            def text = proc.inputStream.text
+            proc.waitFor()
+            println "===== ${n}\n${text}"
+        }
+    }
+}

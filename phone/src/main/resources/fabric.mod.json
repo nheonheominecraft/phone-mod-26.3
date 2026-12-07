@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "phone",
+  "version": "${version}",
+  "name": "Phone Mod",
+  "description": "A working phone you hold in your off-hand. Press K to take it out. Text, call and FaceTime players on any server.",
+  "authors": ["you"],
+  "license": "MIT",
+  "icon": "assets/phone/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.phonemod.phone.PhoneMod"],
+    "voicechat": ["dev.phonemod.phone.voice.PhoneVoicePlugin"]
+  },
+  "mixins": [],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "~1.21.11"
+  },
+  "suggests": { "voicechat": "*" }
+}

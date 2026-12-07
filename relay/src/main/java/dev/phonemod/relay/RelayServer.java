@@ -1,0 +1,179 @@
+package dev.phonemod.relay;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.*;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+
+/**
+ * Phone relay. Every phone connects here, so players on different Minecraft servers can
+ * text, add each other and call. Run with:  java -jar phone-relay.jar
+ */
+public final class RelayServer {
+    public static final int PROTOCOL = 1;
+
+    final Properties config = new Properties();
+    final Store store;
+    final Map<String, Conn> online = new ConcurrentHashMap<>();
+    /** callId -> call */
+    final Map<String, Call> calls = new ConcurrentHashMap<>();
+    final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+
+    boolean onlineMode;
+    int maxImageBytes;
+
+    static final class Call {
+        final String id, caller, callee;
+        volatile boolean answered;
+        final long created = System.currentTimeMillis();
+        Call(String id, String caller, String callee) { this.id = id; this.caller = caller; this.callee = callee; }
+        String other(String uuid) { return uuid.equals(caller) ? callee : caller; }
+    }
+
+    public static void main(String[] args) throws Exception {
+        new RelayServer().run();
+    }
+
+    RelayServer() throws IOException {
+        Path cfg = Path.of("relay.properties");
+        if (!Files.exists(cfg)) {
+            Files.writeString(cfg, """
+                # Phone relay settings
+                # Port the phones connect to. Open it in your VPS firewall (TCP).
+                port=25590
+                # true = check every login with Mojang, like an online-mode server.
+                # Only set false if your players use offline/cracked accounts (anyone could then pretend to be anyone).
+                online-mode=true
+                # Biggest photo a player can send, in kilobytes
+                max-image-kb=1024
+                """);
+            System.out.println("[relay] wrote default relay.properties");
+        }
+        try (InputStream in = Files.newInputStream(cfg)) { config.load(in); }
+        onlineMode = Boolean.parseBoolean(config.getProperty("online-mode", "true").trim());
+        maxImageBytes = Integer.parseInt(config.getProperty("max-image-kb", "1024").trim()) * 1024;
+        Files.createDirectories(Path.of("relay-data"));
+        store = new Store(Path.of("relay-data", "data.json"));
+    }
+
+    void run() throws IOException {
+        int port = Integer.parseInt(config.getProperty("port", "25590").trim());
+        var exec = Executors.newVirtualThreadPerTaskExecutor();
+        Thread reaper = Thread.ofPlatform().daemon().name("relay-reaper").start(this::reapLoop);
+        try (ServerSocket server = new ServerSocket(port)) {
+            System.out.println("[relay] listening on port " + port + " (online-mode=" + onlineMode + ")");
+            while (true) {
+                Socket s = server.accept();
+                s.setTcpNoDelay(true);
+                s.setSoTimeout(60_000);
+                exec.submit(() -> new Conn(this, s).run());
+            }
+        } finally {
+            reaper.interrupt();
+        }
+    }
+
+    private void reapLoop() {
+        while (!Thread.currentThread().isInterrupted()) {
+            try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
+            long now = System.currentTimeMillis();
+            for (Call c : calls.values()) {
+                if (!c.answered && now - c.created > 45_000) endCall(c, "missed", null);
+            }
+        }
+    }
+
+    // ---------- Mojang ----------
+
+    /** @return {uuid, name} if Mojang confirms the player joined with this serverId */
+    String[] hasJoined(String name, String serverId) {
+        try {
+            URI uri = URI.create("https://sessionserver.mojang.com/session/minecraft/hasJoined?username="
+                + URLEncoder.encode(name, "UTF-8") + "&serverId=" + URLEncoder.encode(serverId, "UTF-8"));
+            var res = http.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10)).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() != 200 || res.body().isBlank()) return null;
+            JsonObject o = JsonParser.parseString(res.body()).getAsJsonObject();
+            return new String[]{dashed(o.get("id").getAsString()), o.get("name").getAsString()};
+        } catch (Exception e) {
+            System.err.println("[relay] hasJoined failed: " + e);
+            return null;
+        }
+    }
+
+    /** @return {uuid, exactName} for a Minecraft username, or null */
+    String[] lookup(String name) {
+        String known = store.uuidByName(name);
+        if (known != null) return new String[]{known, store.name(known)};
+        if (!onlineMode) return null;
+        try {
+            URI uri = URI.create("https://api.mojang.com/users/profiles/minecraft/" + URLEncoder.encode(name, "UTF-8"));
+            var res = http.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10)).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() != 200 || res.body().isBlank()) return null;
+            JsonObject o = JsonParser.parseString(res.body()).getAsJsonObject();
+            return new String[]{dashed(o.get("id").getAsString()), o.get("name").getAsString()};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    static String dashed(String id) {
+        if (id.contains("-")) return id.toLowerCase(Locale.ROOT);
+        return (id.substring(0, 8) + "-" + id.substring(8, 12) + "-" + id.substring(12, 16) + "-"
+            + id.substring(16, 20) + "-" + id.substring(20)).toLowerCase(Locale.ROOT);
+    }
+
+    // ---------- helpers used by connections ----------
+
+    void send(String uuid, JsonObject json, byte[] data) {
+        Conn c = online.get(uuid);
+        if (c != null) c.send(json, data);
+    }
+
+    JsonObject person(String uuid) {
+        JsonObject o = new JsonObject();
+        o.addProperty("uuid", uuid);
+        o.addProperty("name", store.name(uuid));
+        Conn c = online.get(uuid);
+        o.addProperty("online", c != null);
+        if (c != null && c.status != null) o.addProperty("status", c.status);
+        return o;
+    }
+
+    void broadcastPresence(String uuid) {
+        JsonObject p = person(uuid);
+        p.addProperty("t", "presence");
+        for (String other : store.contacts(uuid)) send(other, p, null);
+    }
+
+    Call activeCallOf(String uuid) {
+        for (Call c : calls.values()) if (c.caller.equals(uuid) || c.callee.equals(uuid)) return c;
+        return null;
+    }
+
+    void endCall(Call c, String reason, String by) {
+        if (calls.remove(c.id) == null) return;
+        JsonObject o = new JsonObject();
+        o.addProperty("t", "hangup");
+        o.addProperty("callId", c.id);
+        o.addProperty("reason", reason);
+        if (!c.caller.equals(by)) send(c.caller, o, null);
+        if (!c.callee.equals(by)) send(c.callee, o, null);
+    }
+
+    static void closeQuietly(Socket s) {
+        try { s.close(); } catch (IOException ignored) {}
+    }
+}

@@ -1,0 +1,161 @@
+package dev.phonemod.phone.apps;
+
+import dev.phonemod.phone.Ids;
+import dev.phonemod.phone.Phone;
+import dev.phonemod.phone.api.App;
+import dev.phonemod.phone.ui.G;
+import dev.phonemod.phone.ui.Theme;
+import net.minecraft.resources.Identifier;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Shared behaviour for the built-in apps: tap detection (a press that didn't move),
+ * drag/wheel scrolling, and clickable regions registered while drawing.
+ */
+public abstract class BaseApp extends App {
+    protected float scroll, scrollTarget;
+    protected int contentHeight, viewTop = App.STATUS + 26, viewBottom = G.H - 10;
+    private double pressX, pressY;
+    private boolean pressed, moved;
+
+    /** clickable areas, rebuilt every frame by render */
+    protected final List<Hit> hits = new ArrayList<>();
+
+    protected record Hit(int x, int y, int w, int h, Runnable action) {}
+
+    private final String id, name;
+
+    protected BaseApp(String id, String name) {
+        this.id = id;
+        this.name = name;
+    }
+
+    @Override public String id() { return id; }
+    @Override public String name() { return name; }
+    @Override public Identifier icon() { return Ids.of("textures/app/" + id + ".png"); }
+
+    protected void hit(int x, int y, int w, int h, Runnable r) { hits.add(new Hit(x, y, w, h, r)); }
+
+    @Override
+    public final void render(G g, int mx, int my, float pt) {
+        hits.clear();
+        scroll += (scrollTarget - scroll) * 0.5f;
+        if (Math.abs(scrollTarget - scroll) < 0.3f) scroll = scrollTarget;
+        draw(g, mx, my, pt);
+    }
+
+    protected abstract void draw(G g, int mx, int my, float pt);
+
+    /** a tap (press + release without moving). Default: run the topmost hit area. */
+    protected boolean tap(double x, double y) {
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Hit h = hits.get(i);
+            if (G.in(x, y, h.x, h.y, h.w, h.h)) { h.action.run(); return true; }
+        }
+        return false;
+    }
+
+    /** called on press, before we know if it's a tap; for text fields etc. */
+    protected void press(double x, double y) {}
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        if (button != 0) return false;
+        pressX = x; pressY = y; pressed = true; moved = false;
+        press(x, y);
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, double dx, double dy) {
+        if (!pressed) return false;
+        if (Math.abs(x - pressX) + Math.abs(y - pressY) > 4) moved = true;
+        if (moved) scrollBy(-dy);
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (!pressed) return false;
+        pressed = false;
+        if (!moved) return tap(x, y);
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double amount) {
+        scrollBy(-amount * 24);
+        return true;
+    }
+
+    protected void scrollBy(double d) {
+        float max = Math.max(0, contentHeight - (viewBottom - viewTop));
+        scrollTarget = (float) Math.max(0, Math.min(max, scrollTarget + d));
+        if (Math.abs(d) < 30) scroll = scrollTarget - (float) (d * 0.3);
+    }
+
+    protected void scrollToEnd() {
+        scrollTarget = Math.max(0, contentHeight - (viewBottom - viewTop));
+    }
+
+    protected boolean visible(int y, int h) {
+        return y + h > viewTop && y < viewBottom;
+    }
+
+    // ---------- common pieces ----------
+
+    protected void background(G g) { g.fill(0, 0, G.W, G.H, Theme.bg()); }
+
+    /** big left-aligned title like "Messages", with optional back label */
+    protected void largeTitle(G g, String title, String back, Runnable onBack) {
+        int y = App.STATUS + 2;
+        if (back != null) backButton(g, back, y, onBack);
+        g.text(title, 12, y + 14, Theme.text(), 1.6f);
+    }
+
+    protected void backButton(G g, String label, int y, Runnable onBack) {
+        g.text("<", 8, y + 2, Theme.BLUE, 1.1f);
+        if (label != null && !label.isEmpty()) g.text(label, 17, y + 3, Theme.BLUE, 0.8f);
+        hit(0, y - 2, 70, 16, onBack == null ? () -> Phone.get().back() : onBack);
+    }
+
+    /** small centred title bar with a back button, for detail pages */
+    protected void bar(G g, String title, String back, Runnable onBack) {
+        int y = App.STATUS + 2;
+        g.fill(0, 0, G.W, App.STATUS + 22, Theme.dark() ? 0xF0101010 : 0xF5F8F8F8);
+        g.hline(0, App.STATUS + 22, G.W, Theme.line());
+        if (back != null) backButton(g, back, y + 2, onBack);
+        g.center(g.ellipsize(title, 100, 0.85f), G.W / 2f, y + 5, Theme.text(), 0.85f);
+    }
+
+    protected void button(G g, String label, int x, int y, int w, int h, int bg, int fg, Runnable r) {
+        g.round(x, y, w, h, Math.min(h / 2, 8), bg);
+        g.center(label, x + w / 2f, y + (h - 7) / 2f, fg, 0.8f);
+        hit(x, y, w, h, r);
+    }
+
+    protected void dot(G g, int x, int y, boolean online) {
+        g.circle(x, y, 3, online ? Theme.GREEN : 0xFF9A9A9A);
+    }
+
+    protected static String ago(long ts) {
+        long s = (System.currentTimeMillis() - ts) / 1000;
+        if (s < 60) return "now";
+        if (s < 3600) return (s / 60) + "m";
+        if (s < 86400) return (s / 3600) + "h";
+        java.time.LocalDate d = java.time.Instant.ofEpochMilli(ts).atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+        long days = java.time.temporal.ChronoUnit.DAYS.between(d, java.time.LocalDate.now());
+        if (days == 1) return "Yesterday";
+        if (days < 7) return d.getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault());
+        return d.getMonthValue() + "/" + d.getDayOfMonth();
+    }
+
+    protected static String clock(long ts) {
+        java.time.LocalTime t = java.time.Instant.ofEpochMilli(ts).atZone(java.time.ZoneId.systemDefault()).toLocalTime();
+        return dev.phonemod.phone.data.Settings.get().use24h
+            ? t.format(java.time.format.DateTimeFormatter.ofPattern("H:mm"))
+            : t.format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"));
+    }
+}

@@ -1,0 +1,115 @@
+package dev.phonemod.phone.apps;
+
+import dev.phonemod.phone.Ids;
+import dev.phonemod.phone.Phone;
+import dev.phonemod.phone.call.CallManager;
+import dev.phonemod.phone.media.DynImage;
+import dev.phonemod.phone.ui.G;
+import dev.phonemod.phone.ui.Theme;
+import net.minecraft.resources.Identifier;
+
+import java.util.UUID;
+
+/** The in-call screen (voice and FaceTime). Not on the home screen. */
+public final class CallApp extends BaseApp {
+    public static final CallApp INSTANCE = new CallApp();
+
+    private CallApp() { super("call", "Call"); }
+
+    @Override public Identifier icon() { return Ids.of("textures/app/phone.png"); }
+    @Override public boolean fullscreen() { return true; }
+    @Override public boolean lightStatusBar() { return true; }
+
+    @Override
+    protected void draw(G g, int mx, int my, float pt) {
+        CallManager cm = CallManager.get();
+        if (cm.peer() == null) { g.fill(0, 0, G.W, G.H, 0xFF101012); return; }
+        UUID peer = UUID.fromString(cm.peer());
+
+        DynImage remote = cm.state() == CallManager.State.ACTIVE && cm.peerCam() ? cm.remoteVideo() : null;
+        if (remote != null) {
+            g.cover(remote.id, 0, 0, G.W, G.H, remote.width(), remote.height());
+            g.fill(0, 0, G.W, 60, 0x55000000);
+        } else {
+            for (int y = 0; y < G.H; y += 4) {
+                float t = y / (float) G.H;
+                int c = lerp(0xFF2C3E50, 0xFF0B0B10, t);
+                g.fill(0, y, G.W, 4, c);
+            }
+            if (cm.video() || cm.state() != CallManager.State.ACTIVE) g.face(peer, cm.peerName(), G.W / 2 - 34, 110, 68);
+            else g.face(peer, cm.peerName(), G.W / 2 - 34, 110, 68);
+        }
+
+        g.center(g.ellipsize(cm.peerName(), G.W - 70, 1.1f), G.W / 2f, 26, 0xFFFFFFFF, 1.1f);
+        g.center(statusText(cm), G.W / 2f, 40, 0xDDFFFFFF, 0.7f);
+        if (cm.peerMuted() && cm.state() == CallManager.State.ACTIVE) g.center("muted", G.W / 2f, 50, 0xFFFF9F0A, 0.6f);
+        String mic = cm.micProblem();
+        if (mic != null && cm.state() == CallManager.State.ACTIVE) g.center(mic, G.W / 2f, 58, 0xFFFF6B6B, 0.6f);
+
+        DynImage self = cm.selfVideo();
+        if (self != null) {
+            g.round(G.W - 50, 22, 42, 74, 6, 0xFF000000);
+            g.cover(self.id, G.W - 49, 23, 40, 72, self.width(), self.height());
+        }
+
+        if (cm.state() == CallManager.State.INCOMING) {
+            g.center(cm.video() ? "FaceTime Video..." : "Incoming call...", G.W / 2f, 196, 0xCCFFFFFF, 0.75f);
+            circleButton(g, 45, G.H - 70, 22, Theme.RED, "decline", "Decline", cm::decline);
+            circleButton(g, G.W - 45, G.H - 70, 22, Theme.GREEN, "accept", "Accept", cm::answer);
+            return;
+        }
+        if (cm.state() == CallManager.State.ENDED) {
+            return;
+        }
+
+        int y = G.H - 118;
+        int[] xs = {22, 56, 90, 124, 158};
+        toggle(g, xs[0], y, "mute", "mute", cm.muted(), cm::toggleMute);
+        toggle(g, xs[1], y, "speaker", "speaker", cm.speaker(), cm::toggleSpeaker);
+        toggle(g, xs[2], y, "camera", "camera", cm.camOn(), cm::toggleCamera);
+        toggle(g, xs[3], y, "flip", "flip", cm.front(), cm::flip);
+        toggle(g, xs[4], y, "message", "message", false, () -> {
+            String p = cm.peer();
+            Phone.get().open("messages");
+            MessagesApp.INSTANCE.openThread(p);
+        });
+        circleButton(g, G.W / 2, G.H - 52, 18, Theme.RED, "end", "end", cm::hangUp);
+    }
+
+    private String statusText(CallManager cm) {
+        return switch (cm.state()) {
+            case OUTGOING -> cm.video() ? "FaceTime..." : "calling...";
+            case INCOMING -> "";
+            case ACTIVE -> cm.durationText();
+            case ENDED -> cm.endText() == null ? "Call ended" : cm.endText();
+            default -> "";
+        };
+    }
+
+    private void toggle(G g, int cx, int cy, String icon, String label, boolean on, Runnable r) {
+        g.circle(cx, cy, 13, on ? 0xFFFFFFFF : 0x66FFFFFF);
+        g.image(Ids.of("textures/ui/" + icon + ".png"), cx - 8, cy - 8, 16, 16, 32, 32);
+        if (on) g.circle(cx, cy, 13, 0x00000000);
+        g.center(label, cx, cy + 16, 0xDDFFFFFF, 0.5f);
+        hit(cx - 14, cy - 14, 28, 34, r);
+    }
+
+    private void circleButton(G g, int cx, int cy, int r, int color, String icon, String label, Runnable run) {
+        g.circle(cx, cy, r, color);
+        g.image(Ids.of("textures/ui/" + icon + ".png"), cx - r * 0.6f, cy - r * 0.6f, r * 1.2f, r * 1.2f, 32, 32);
+        g.center(label, cx, cy + r + 3, 0xDDFFFFFF, 0.55f);
+        hit(cx - r, cy - r, r * 2, r * 2 + 10, run);
+    }
+
+    private static int lerp(int a, int b, float t) {
+        int ar = a >> 16 & 255, ag = a >> 8 & 255, ab = a & 255;
+        int br = b >> 16 & 255, bg = b >> 8 & 255, bb = b & 255;
+        return 0xFF000000 | (int) (ar + (br - ar) * t) << 16 | (int) (ag + (bg - ag) * t) << 8 | (int) (ab + (bb - ab) * t);
+    }
+
+    @Override
+    public boolean back() {
+        // leaving the call screen keeps the call going (island shows the timer)
+        return false;
+    }
+}

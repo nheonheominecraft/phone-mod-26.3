@@ -1,0 +1,8 @@
+plugins {
+    id 'fabric-loom' version "${loom_version}" apply false
+}
+
+subprojects {
+    version = project.mod_version
+    group = 'dev.phonemod'
+}

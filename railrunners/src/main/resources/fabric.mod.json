@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "railrunners",
+  "version": "${version}",
+  "name": "Rail Runners",
+  "description": "A three-lane endless runner on a phone you hold in your off-hand. Press K to take out your phone, then open Rail Runners.",
+  "authors": ["you"],
+  "license": "MIT",
+  "icon": "assets/railrunners/icon.png",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.phonemod.railrunners.RailRunnersMod"] },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "~1.21.11",
+    "phone": "*"
+  }
+}

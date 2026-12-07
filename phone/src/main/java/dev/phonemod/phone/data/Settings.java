@@ -1,0 +1,54 @@
+package dev.phonemod.phone.data;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
+
+/** Everything the Settings app can change. Saved to .minecraft/phone/settings.json */
+public final class Settings {
+    private static Settings instance;
+
+    public String relay = "";
+    public boolean darkMode = false;
+    /** built-in wallpaper id ("w:aurora") or a photo file name ("p:2026-12-07_17-20-11.png") */
+    public String wallpaper = "w:meadow";
+    public String lockWallpaper = "same";
+    public int caseColor = 0xFFD8202A;
+    public boolean lockScreen = true;
+    public boolean use24h = false;
+    public boolean rightHand = false;
+    public float heldSize = 1.0f;
+    public boolean notifyWhenAway = true;
+    public boolean sounds = true;
+    public float callVolume = 1.0f;
+    public boolean shareServer = true;
+    public boolean showFps = false;
+    public Set<String> installed = new HashSet<>();
+
+    public static Settings get() {
+        if (instance == null) {
+            instance = Json.read(Json.dir().resolve("settings.json"), Settings.class, null);
+            if (instance == null) {
+                instance = new Settings();
+                instance.relay = defaultRelay();
+            }
+            if (instance.installed == null) instance.installed = new HashSet<>();
+        }
+        return instance;
+    }
+
+    public void save() {
+        Json.writeAsync(Json.dir().resolve("settings.json"), this);
+    }
+
+    /** a relay address baked into the jar (assets/phone/default_relay.txt), if any */
+    private static String defaultRelay() {
+        try (InputStream in = Settings.class.getResourceAsStream("/assets/phone/default_relay.txt")) {
+            if (in == null) return "";
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+}

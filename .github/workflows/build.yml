@@ -1,0 +1,50 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Resolve newest Fabric versions for this Minecraft version
+        id: v
+        run: |
+          MC=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
+          LOADER=$(curl -s "https://meta.fabricmc.net/v2/versions/loader/$MC" | jq -r '.[0].loader.version')
+          API=$(curl -s https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml \
+                | grep -o "<version>[^<]*+$MC</version>" | sed 's/<[^>]*>//g' | tail -1)
+          SVC=$(curl -s https://maven.maxhenkel.de/repository/public/de/maxhenkel/voicechat/voicechat-api/maven-metadata.xml \
+                | grep -o '<version>[0-9.]*</version>' | sed 's/<[^>]*>//g' | sort -V | tail -1)
+          echo "mc=$MC loader=$LOADER api=$API svc=$SVC"
+          echo "args=-Ploader_version=$LOADER -Pfabric_version=$API -Pvoicechat_api_version=$SVC" >> "$GITHUB_OUTPUT"
+
+      - name: Probe APIs
+        if: hashFiles('probe.txt') != ''
+        continue-on-error: true
+        run: gradle ${{ steps.v.outputs.args }} :phone:probe -Pclasses="$(tr '\n' ',' < probe.txt)" --stacktrace -q
+
+      - name: Build
+        run: gradle ${{ steps.v.outputs.args }} build --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: jars
+          path: |
+            phone/build/libs/phone-*.jar
+            railrunners/build/libs/railrunners-*.jar
+            relay/build/libs/phone-relay-*.jar
+            !**/*-sources.jar

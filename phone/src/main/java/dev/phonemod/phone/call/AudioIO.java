@@ -1,0 +1,154 @@
+package dev.phonemod.phone.call;
+
+import dev.phonemod.phone.data.Settings;
+import dev.phonemod.phone.voice.VoiceBridge;
+
+import javax.sound.sampled.*;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+
+/**
+ * Call audio. We send 16 kHz mono 16-bit PCM in 20 ms chunks (640 bytes).
+ * The microphone comes from Simple Voice Chat when it's installed and connected (so its
+ * push-to-talk, mic choice and noise suppression apply); otherwise we open the mic ourselves.
+ */
+public final class AudioIO {
+    public static final int RATE = 16000;
+    public static final int CHUNK = 640;
+    private static final AudioFormat FORMAT = new AudioFormat(RATE, 16, 1, true, false);
+
+    private volatile boolean running;
+    private volatile boolean muted;
+    private volatile float volume = 1f;
+    private Thread micThread, playThread;
+    private final ArrayBlockingQueue<byte[]> playQueue = new ArrayBlockingQueue<>(25);
+    private final Consumer<byte[]> sender;
+    private volatile String micProblem;
+
+    public AudioIO(Consumer<byte[]> sender) { this.sender = sender; }
+
+    public void setMuted(boolean m) { muted = m; }
+    public void setVolume(float v) { volume = v; }
+    public String micProblem() { return micProblem; }
+
+    public void start() {
+        if (running) return;
+        running = true;
+        VoiceBridge.setSink(this::fromVoiceChat);
+        micThread = new Thread(this::micLoop, "phone-mic");
+        micThread.setDaemon(true);
+        micThread.start();
+        playThread = new Thread(this::playLoop, "phone-speaker");
+        playThread.setDaemon(true);
+        playThread.start();
+    }
+
+    public void stop() {
+        running = false;
+        VoiceBridge.setSink(null);
+        if (micThread != null) micThread.interrupt();
+        if (playThread != null) playThread.interrupt();
+        playQueue.clear();
+    }
+
+    /** 48 kHz mono samples from Simple Voice Chat (20 ms = 960 samples) */
+    private void fromVoiceChat(short[] pcm48) {
+        if (!running || muted) return;
+        int n = pcm48.length / 3;
+        byte[] out = new byte[n * 2];
+        for (int i = 0; i < n; i++) {
+            int s = (pcm48[i * 3] + pcm48[i * 3 + 1] + pcm48[i * 3 + 2]) / 3;
+            out[i * 2] = (byte) s;
+            out[i * 2 + 1] = (byte) (s >> 8);
+        }
+        sender.accept(out);
+    }
+
+    private void micLoop() {
+        TargetDataLine line = null;
+        try {
+            long gateUntil = 0;
+            byte[] buf = new byte[CHUNK];
+            while (running) {
+                if (VoiceBridge.active()) {
+                    // Simple Voice Chat is feeding us; release our own mic
+                    if (line != null) { line.stop(); line.close(); line = null; }
+                    Thread.sleep(100);
+                    continue;
+                }
+                if (line == null) {
+                    try {
+                        line = AudioSystem.getTargetDataLine(FORMAT);
+                        line.open(FORMAT, CHUNK * 8);
+                        line.start();
+                        micProblem = null;
+                    } catch (Exception e) {
+                        micProblem = "No microphone";
+                        line = null;
+                        Thread.sleep(2000);
+                        continue;
+                    }
+                }
+                int read = line.read(buf, 0, buf.length);
+                if (read < buf.length || muted) continue;
+                // simple voice gate so we don't stream room noise
+                long sum = 0;
+                for (int i = 0; i < buf.length; i += 2) {
+                    int s = (short) ((buf[i] & 255) | (buf[i + 1] << 8));
+                    sum += (long) s * s;
+                }
+                double rms = Math.sqrt(sum / (buf.length / 2.0));
+                long now = System.currentTimeMillis();
+                if (rms > 250) gateUntil = now + 400;
+                if (now < gateUntil) sender.accept(buf.clone());
+            }
+        } catch (InterruptedException ignored) {
+        } finally {
+            if (line != null) { line.stop(); line.close(); }
+        }
+    }
+
+    /** a chunk from the other side (any thread) */
+    public void play(byte[] pcm) {
+        if (!running) return;
+        if (!playQueue.offer(pcm)) {
+            playQueue.poll();
+            playQueue.offer(pcm);
+        }
+    }
+
+    private void playLoop() {
+        SourceDataLine line = null;
+        try {
+            line = AudioSystem.getSourceDataLine(FORMAT);
+            line.open(FORMAT, CHUNK * 12);
+            line.start();
+            boolean primed = false;
+            while (running) {
+                if (!primed) {
+                    if (playQueue.size() < 3) { Thread.sleep(10); continue; }
+                    primed = true;
+                }
+                byte[] chunk = playQueue.poll(200, TimeUnit.MILLISECONDS);
+                if (chunk == null) { primed = false; continue; }
+                float v = volume * Settings.get().callVolume;
+                if (v != 1f) {
+                    chunk = chunk.clone();
+                    for (int i = 0; i + 1 < chunk.length; i += 2) {
+                        int s = (short) ((chunk[i] & 255) | (chunk[i + 1] << 8));
+                        s = Math.max(-32768, Math.min(32767, Math.round(s * v)));
+                        chunk[i] = (byte) s;
+                        chunk[i + 1] = (byte) (s >> 8);
+                    }
+                }
+                line.write(chunk, 0, chunk.length);
+            }
+        } catch (InterruptedException ignored) {
+        } catch (Exception e) {
+            System.err.println("[phone] speaker failed: " + e);
+        } finally {
+            if (line != null) { line.drain(); line.close(); }
+        }
+    }
+}

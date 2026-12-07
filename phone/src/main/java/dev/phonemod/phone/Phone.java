@@ -1,0 +1,206 @@
+package dev.phonemod.phone;
+
+import dev.phonemod.phone.api.App;
+import dev.phonemod.phone.apps.HomeApp;
+import dev.phonemod.phone.apps.LockApp;
+import dev.phonemod.phone.data.Settings;
+import dev.phonemod.phone.ui.PhoneScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
+
+import java.util.*;
+
+/** The phone itself: where it is (pocket / hand / in use), which app is open, notifications. */
+public final class Phone {
+    public enum Mode { AWAY, HELD, FOCUS }
+
+    public static final class Banner {
+        public final String title, body;
+        public final UUID face;
+        public final String appId;
+        public final Runnable onClick;
+        public final long created = System.currentTimeMillis();
+        public final long duration;
+
+        public Banner(String title, String body, UUID face, String appId, Runnable onClick, long duration) {
+            this.title = title; this.body = body; this.face = face; this.appId = appId; this.onClick = onClick; this.duration = duration;
+        }
+
+        public float age() { return (System.currentTimeMillis() - created) / 1000f; }
+        public boolean expired() { return System.currentTimeMillis() - created > duration; }
+    }
+
+    private static final Phone INSTANCE = new Phone();
+    public static Phone get() { return INSTANCE; }
+
+    private Mode mode = Mode.AWAY;
+    /** 0 = in pocket, 1 = fully out; animated */
+    public float out, outPrev;
+    private final Deque<App> stack = new ArrayDeque<>();
+    private final Map<String, App> apps = new LinkedHashMap<>();
+    private final Set<String> storeApps = new HashSet<>();
+    public final HomeApp home = new HomeApp();
+    public final LockApp lock = new LockApp();
+    private boolean locked = true;
+    private final List<Banner> banners = new ArrayList<>();
+    /** banners also shown on the HUD while the phone is away */
+    private final List<Banner> hudBanners = new ArrayList<>();
+    /** app opening animation: 0..1 */
+    public float openAnim = 1f, openAnimPrev = 1f;
+    /** 0 = in the hand, 1 = held up in front of you for use */
+    public float focus, focusPrev;
+
+    private App lastVisible;
+
+    private Phone() {}
+
+    // ---------- apps ----------
+
+    public void register(App app, boolean store) {
+        apps.put(app.id(), app);
+        if (store) storeApps.add(app.id());
+    }
+
+    public Collection<App> allApps() { return apps.values(); }
+
+    public App app(String id) { return apps.get(id); }
+
+    public boolean isStoreApp(String id) { return storeApps.contains(id); }
+
+    public boolean installed(String id) { return !storeApps.contains(id) || Settings.get().installed.contains(id); }
+
+    public List<App> homeApps() {
+        List<App> l = new ArrayList<>();
+        for (App a : apps.values()) if (installed(a.id())) l.add(a);
+        return l;
+    }
+
+    /** the app on screen right now (lock screen, home screen or an app) */
+    public App current() {
+        if (locked && Settings.get().lockScreen) return lock;
+        return stack.isEmpty() ? home : stack.peek();
+    }
+
+    public void open(App app) {
+        if (app == null) return;
+        unlock();
+        App cur = stack.peek();
+        if (cur == app) return;
+        stack.remove(app);
+        stack.push(app);
+        openAnim = openAnimPrev = 0f;
+    }
+
+    public void open(String id) { open(apps.get(id)); }
+
+    public void goHome() {
+        stack.clear();
+        openAnim = openAnimPrev = 0f;
+    }
+
+    /** back gesture / Esc inside the phone. @return false if there was nothing to go back from */
+    public boolean back() {
+        App cur = current();
+        if (cur == lock || cur == home) return false;
+        if (cur.back()) return true;
+        stack.pop();
+        openAnim = openAnimPrev = 0f;
+        return true;
+    }
+
+    public boolean isOpen(App app) { return current() == app; }
+
+    public void lock() { locked = true; }
+
+    public void unlock() { locked = false; }
+
+    public boolean locked() { return locked && Settings.get().lockScreen; }
+
+    // ---------- where the phone is ----------
+
+    public Mode mode() { return mode; }
+
+    public boolean visible() { return mode != Mode.AWAY || out > 0.001f; }
+
+    public void takeOut() {
+        if (mode == Mode.AWAY) {
+            mode = Mode.HELD;
+            locked = true;
+            playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.6f, 0.6f);
+        }
+    }
+
+    public void putAway() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof PhoneScreen) mc.setScreen(null);
+        if (mode != Mode.AWAY) playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.2f, 0.5f);
+        mode = Mode.AWAY;
+    }
+
+    /** cursor mode: a screen opens so you can tap and type */
+    public void focus() {
+        takeOut();
+        mode = Mode.FOCUS;
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.screen instanceof PhoneScreen)) mc.setScreen(new PhoneScreen());
+    }
+
+    /** called by PhoneScreen when it closes */
+    public void unfocused() {
+        if (mode == Mode.FOCUS) mode = Mode.HELD;
+    }
+
+    public void tick() {
+        outPrev = out;
+        float target = mode == Mode.AWAY ? 0f : 1f;
+        out += (target - out) * 0.35f;
+        if (Math.abs(target - out) < 0.002f) out = target;
+        openAnimPrev = openAnim;
+        openAnim = Math.min(1f, openAnim + 0.25f);
+        focusPrev = focus;
+        float ft = mode == Mode.FOCUS ? 1f : 0f;
+        focus += (ft - focus) * 0.4f;
+        if (Math.abs(ft - focus) < 0.002f) focus = ft;
+
+        // apps hear onOpen/onClose when they appear on / leave the visible screen
+        App vis = mode == Mode.AWAY ? null : current();
+        if (vis != lastVisible) {
+            if (lastVisible != null) lastVisible.onClose();
+            if (vis != null) vis.onOpen();
+            lastVisible = vis;
+        }
+        if (vis != null) vis.tick();
+        // apps that keep running in the background (calls) tick from their own managers
+        banners.removeIf(Banner::expired);
+        hudBanners.removeIf(Banner::expired);
+    }
+
+    // ---------- notifications ----------
+
+    public List<Banner> banners() { return banners; }
+
+    public List<Banner> hudBanners() { return hudBanners; }
+
+    public void notify(String title, String body, UUID face, String appId, Runnable onClick) {
+        Banner b = new Banner(title, body, face, appId, onClick, 4500);
+        banners.add(0, b);
+        while (banners.size() > 3) banners.remove(banners.size() - 1);
+        if (mode == Mode.AWAY && Settings.get().notifyWhenAway) {
+            hudBanners.add(0, b);
+            while (hudBanners.size() > 3) hudBanners.remove(hudBanners.size() - 1);
+        }
+        lock.addNotification(b);
+        playSound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.5f, 0.7f);
+    }
+
+    public void dismissBanner(Banner b) {
+        banners.remove(b);
+        hudBanners.remove(b);
+    }
+
+    public static void playSound(net.minecraft.sounds.SoundEvent sound, float pitch, float volume) {
+        if (!Settings.get().sounds) return;
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
+    }
+}
