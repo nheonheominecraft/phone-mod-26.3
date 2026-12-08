@@ -78,7 +78,7 @@ public final class AutoTest {
     private static void tick(Minecraft mc) {
         tickCount++;
         if (!started) {
-            if (!(mc.screen instanceof TitleScreen) || tickCount < 60) return;
+            if (mc.getOverlay() != null || mc.screen == null || tickCount < 100) return;
             started = true;
             next(mc);
             return;
