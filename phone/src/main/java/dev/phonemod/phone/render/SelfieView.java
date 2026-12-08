@@ -39,7 +39,7 @@ public final class SelfieView {
     /** which hand holds the phone in the selfie (true = left) */
     public static boolean phoneLeft() { return !dev.phonemod.phone.data.Settings.get().rightHand; }
     // how the phone sees you: turned this many degrees towards it, from this far below
-    public static float TURN = 22f, TILT = -10f, ARM_X = -1.25f, ARM_Y = 0.45f;
+    public static float TURN = 22f, TILT = 10f, ARM_X = -1.25f, ARM_Y = -0.45f;
 
     private static TextureTarget target;
     private static Tex tex;
@@ -122,7 +122,7 @@ public final class SelfieView {
                 l.scale = 1f;
             }
             // eyes a bit above the middle, shoulders at the bottom
-            float scale = bw * 1.15f;
+            float scale = bw * 1.0f;
             float eye = player.getEyeHeight() / Math.max(0.01f, player.getScale());
             Vector3f translate = new Vector3f(0, eye - 0.12f, 0);
             Quaternionf look = new Quaternionf().rotateX((float) Math.toRadians(TILT + bob)).rotateZ((float) Math.toRadians(side * 4));
