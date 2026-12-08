@@ -82,6 +82,9 @@ public final class AutoTest {
         step("38_focus_camera", mc -> Phone.get().open("camera"), null, 30, 0);
         step("38b_camera_selfie", mc -> click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 44), null, 40, 0);
         step(null, mc -> log("selfie ready = " + dev.phonemod.phone.render.SelfieView.ready()), null, 1, 0);
+        step("38b1_tx_plus", mc -> dev.phonemod.phone.render.SelfieView.TX = 0.25f, null, 20, 0);
+        step("38b2_tx_minus", mc -> dev.phonemod.phone.render.SelfieView.TX = -0.25f, null, 20, 0);
+        step(null, mc -> dev.phonemod.phone.render.SelfieView.TX = 0f, null, 1, 0);
         step("38c_shaders_back_camera", mc -> { click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 44);
             dev.phonemod.phone.render.Shaders.fake = true; }, null, 30, 0);
         step("38d_shaders_held_camera", mc -> mc.setScreen(null), null, 25, 0);
