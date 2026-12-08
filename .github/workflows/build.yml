@@ -66,18 +66,6 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" gradle ${{ steps.v.outputs.args }} :phone:runClientGameTest --stacktrace 2>&1 | tee gametest-out.txt
           exit ${PIPESTATUS[0]}
 
-      - name: Comparison run without the phone mod active
-        id: baseline
-        if: steps.build.outcome == 'success'
-        continue-on-error: true
-        timeout-minutes: 10
-        env:
-          LIBGL_ALWAYS_SOFTWARE: '1'
-          JAVA_TOOL_OPTIONS: -Dphone.disable=true
-        run: |
-          xvfb-run -a -s "-screen 0 1280x720x24" gradle ${{ steps.v.outputs.args }} :phone:runClientGameTest 2>&1 | tail -5 > baseline-out.txt
-          exit ${PIPESTATUS[0]}
-
       - name: Publish jars, screenshots and logs to the ci-output branch
         if: always()
         run: |
@@ -85,11 +73,11 @@ jobs:
           cp phone/build/libs/phone-*.jar railrunners/build/libs/railrunners-*.jar relay/build/libs/phone-relay-*.jar /tmp/out/ 2>/dev/null || true
           rm -f /tmp/out/*-sources.jar
           find . -path '*screenshots*' -name '*.png' -exec cp {} /tmp/out/screenshots/ \; 2>/dev/null || true
-          cp probe-out.txt build-out.txt gametest-out.txt baseline-out.txt /tmp/out/logs/ 2>/dev/null || true
+          cp probe-out.txt build-out.txt gametest-out.txt /tmp/out/logs/ 2>/dev/null || true
           find . -path '*clientGameTest*' -name 'latest.log' -exec cp {} /tmp/out/logs/client.log \; 2>/dev/null || true
           find . -path '*clientGameTest*' -name 'crash-*.txt' -exec cp {} /tmp/out/logs/ \; 2>/dev/null || true
           cp /tmp/relay/relay.log /tmp/relay/bob.log /tmp/out/logs/ 2>/dev/null || true
-          echo "${{ github.sha }} build=${{ steps.build.outcome }} gametest=${{ steps.gametest.outcome }} baseline=${{ steps.baseline.outcome }}" > /tmp/out/RESULT.txt
+          echo "${{ github.sha }} build=${{ steps.build.outcome }} gametest=${{ steps.gametest.outcome }}" > /tmp/out/RESULT.txt
           cd /tmp/out
           git init -q -b ci-output
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
