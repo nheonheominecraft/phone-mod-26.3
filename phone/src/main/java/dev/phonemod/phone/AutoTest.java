@@ -85,6 +85,8 @@ public final class AutoTest {
         step("38_focus_camera", mc -> Phone.get().open("camera"), null, 30, 0);
         step("38a_camera_shot", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_SPACE, 0), null, 16, 0);
         step("38b_camera_selfie", mc -> click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 50), null, 40, 0);
+        step("38b1_third_person_ref", mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT), null, 10, 0);
+        step(null, mc -> mc.options.setCameraType(CameraType.FIRST_PERSON), null, 5, 0);
         step("38b2_selfie_shot", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_SPACE, 0), null, 20, 0);
         step("38b3_portrait", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_RIGHT, 0), null, 25, 0);
         step(null, mc -> log("selfie ready = " + dev.phonemod.phone.render.SelfieView.ready()), null, 1, 0);

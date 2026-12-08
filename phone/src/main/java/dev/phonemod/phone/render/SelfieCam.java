@@ -22,6 +22,7 @@ public final class SelfieCam {
     /** where the phone is, from your eyes: forward, to the side of the phone hand, down */
     public static float FORWARD = 0.85f, SIDE = 0.31f, DOWN = 0.24f;
     private static boolean pass;
+    private static int debugLeft = 3;
     private static long last;
     private static boolean warned, failed;
 
@@ -67,6 +68,12 @@ public final class SelfieCam {
             acc.phone$setPosition(pos);
             acc.phone$setRotation(camYaw, Mth.clamp(camPitch, -89f, 89f));
             acc.phone$setDetached(true);
+            if (debugLeft > 0) {
+                debugLeft--;
+                System.out.println("[phone] selfie cam eye=" + eye + " yaw=" + yaw + " pos=" + pos + " camYaw=" + camYaw + " camPitch=" + camPitch
+                    + " -> cam.pos=" + cam.position() + " cam.yRot=" + cam.yRot() + " cam.xRot=" + cam.xRot() + " detached=" + cam.isDetached()
+                    + " target=" + pw + "x" + ph);
+            }
             pass = true;
             gr.renderLevel(delta);
         } catch (Throwable e) {

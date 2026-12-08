@@ -376,14 +376,7 @@ public final class CameraApp extends BaseApp {
         if (burstLeft > 0) g.center(String.valueOf(burstDone + 1), cx, cy - 3, 0xFF000000, 0.6f);
         hit(cx - 22, cy - 22, 44, 44, this::shutter);
 
-        // effects button and flip
-        g.circle(G.W - 64, cy, 9, 0x33FFFFFF);
-        g.image(Ids.of("textures/ui/cam_plus.png"), G.W - 68, cy - 4, 8, 8, 64, 64, 0xFFFFFFFF);
-        hit(G.W - 74, cy - 10, 20, 20, () -> {
-            filter = (filter + 1) % FILTERS.length;
-            toast(FILTERS[filter]);
-            Sounds.play(Sounds.TAP, 1.2f, 0.4f);
-        });
+        // flip
         g.circle(G.W - 35, cy, 15, mode == PANORAMA ? 0x18FFFFFF : 0x33FFFFFF);
         g.image(Ids.of("textures/ui/flip.png"), G.W - 43, cy - 8, 16, 16, 64, 64, mode == PANORAMA ? 0x66FFFFFF : 0xFFFFFFFF);
         hit(G.W - 51, cy - 16, 32, 32, this::flip);
