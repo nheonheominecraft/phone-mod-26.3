@@ -34,6 +34,13 @@ public final class SelfieView {
     /** who wants the front camera right now */
     public static volatile boolean camera, call;
 
+    /** marks the selfie's render state (see HumanoidModelMixin) */
+    public static final int STATE_ID = Integer.MIN_VALUE + 7;
+    /** which hand holds the phone in the selfie (true = left) */
+    public static boolean phoneLeft() { return !dev.phonemod.phone.data.Settings.get().rightHand; }
+    // how the phone sees you: turned this many degrees towards it, from this far below
+    public static float TURN = 22f, TILT = -10f, ARM_X = -1.25f, ARM_Y = 0.45f;
+
     private static TextureTarget target;
     private static Tex tex;
     private static final DynImage background = new DynImage("selfie_bg", true);
@@ -94,18 +101,22 @@ public final class SelfieView {
             rs.lightCoords = 0xF000F0;
             rs.shadowPieces.clear();
             rs.outlineColor = 0;
+            // the camera is the phone in your hand: out in front, a little low and off to that hand's side,
+            // so you're turned a bit towards it, seen slightly from below, with that arm reaching to it
+            boolean phoneLeft = !dev.phonemod.phone.data.Settings.get().rightHand;
+            float side = phoneLeft ? 1 : -1;
+            long t = System.currentTimeMillis();
+            float sway = (float) Math.sin(t / 900.0) * 1.5f, bob = (float) Math.sin(t / 1300.0) * 1.0f;
             if (rs instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState a) {
-                // the phone is the camera here: no phone in your hand, and the arm down so it doesn't hide your face
-                if (a.mainArm == net.minecraft.world.entity.HumanoidArm.RIGHT) a.leftArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
+                if (phoneLeft) a.leftArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
                 else a.rightArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
-                a.id = Integer.MIN_VALUE + 7;
+                a.id = STATE_ID; // no phone drawn in the hand, and the arm reaches to the camera (HumanoidModelMixin)
             }
             if (rs instanceof LivingEntityRenderState l) {
-                // facing the phone; the head follows where you look a little
                 float headYaw = Mth.wrapDegrees(player.getYHeadRot() - player.yBodyRot);
-                l.bodyRot = 180f;
-                l.yRot = Mth.clamp(-headYaw * 0.5f, -25f, 25f);
-                l.xRot = Mth.clamp(player.getXRot() * 0.35f, -12f, 18f);
+                l.bodyRot = 180f + side * (TURN + sway);
+                l.yRot = -side * (TURN + sway) * 0.8f + Mth.clamp(-headYaw * 0.3f, -12f, 12f);
+                l.xRot = Mth.clamp(player.getXRot() * 0.25f, -10f, 10f) - 6f;
                 l.boundingBoxWidth /= l.scale;
                 l.boundingBoxHeight /= l.scale;
                 l.scale = 1f;
@@ -114,7 +125,8 @@ public final class SelfieView {
             float scale = bw * 1.15f;
             float eye = player.getEyeHeight() / Math.max(0.01f, player.getScale());
             Vector3f translate = new Vector3f(0, eye - 0.12f, 0);
-            gg.submitEntityRenderState(rs, scale, translate, new Quaternionf().rotateZ((float) Math.PI), new Quaternionf(),
+            Quaternionf look = new Quaternionf().rotateX((float) Math.toRadians(TILT + bob)).rotateZ((float) Math.toRadians(side * 4));
+            gg.submitEntityRenderState(rs, scale, translate, new Quaternionf().rotateZ((float) Math.PI).mul(look), look,
                 0, 0, bw, bh);
 
             acc.phone$guiRenderer().render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
