@@ -58,6 +58,7 @@ public final class PhoneMod implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(PhoneMod::tick);
 
         HudElementRegistry.addLast(Ids.of("phone"), PhoneMod::renderHud);
+        AutoTest.init();
 
         // a phone in the hand of every player who has theirs out
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {

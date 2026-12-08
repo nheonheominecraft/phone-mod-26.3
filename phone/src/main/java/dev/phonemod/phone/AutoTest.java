@@ -1,0 +1,129 @@
+package dev.phonemod.phone;
+
+import dev.phonemod.phone.apps.MessagesApp;
+import dev.phonemod.phone.data.PhoneData;
+import dev.phonemod.phone.data.Settings;
+import dev.phonemod.phone.net.Net;
+import dev.phonemod.phone.net.RelayClient;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import org.lwjgl.glfw.GLFW;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+/**
+ * Only runs when the PHONE_AUTOTEST environment variable is set (used by the build server):
+ * opens a test world, uses the phone, saves screenshots to run/phone-autotest and quits.
+ */
+public final class AutoTest {
+    private record Step(String name, Consumer<Minecraft> action, Predicate<Minecraft> until, int ticks, int timeout) {
+        int ticksLeft() { return ticks; }
+    }
+
+    private static final List<Step> STEPS = new ArrayList<>();
+    private static int index = -1, waited, tickCount;
+    private static boolean started;
+    private static final String BOB = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
+
+    private AutoTest() {}
+
+    public static void init() {
+        if (System.getenv("PHONE_AUTOTEST") == null) return;
+        log("enabled");
+        step(null, mc -> {
+            mc.options.renderDistance().set(4);
+            Settings.get().relay = "127.0.0.1:25590";
+            Settings.get().caseColor = 0xFFD8202A;
+            Settings.get().wallpaper = "w:meadow";
+            RelayClient.get().reconnect();
+            CreateWorldScreen.testWorld(mc, () -> mc.setScreen(new TitleScreen()));
+        }, mc -> mc.level != null && mc.player != null && mc.screen == null, 100, 20 * 60 * 15);
+        step("30_world", mc -> { mc.player.setYRot(200); mc.player.setXRot(5); }, null, 20, 0);
+        step(null, mc -> Net.addContact("Notch"), mc -> PhoneData.get().contacts.containsKey(BOB), 40, 600);
+        step("31_held_lock", mc -> Phone.get().takeOut(), null, 30, 0);
+        step("32_held_home", mc -> { Phone.get().unlock(); Phone.get().goHome(); }, null, 15, 0);
+        step(null, mc -> Phone.get().open("messages"), null, 5, 0);
+        step("33_held_messages", mc -> MessagesApp.INSTANCE.openThread(BOB), null, 20, 0);
+        step(null, mc -> { Settings.get().installed.add("railrunners"); Phone.get().open("railrunners"); }, null, 10, 0);
+        step("34_held_railrunners", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_UP, 0), null, 40, 0);
+        step("35_raising", mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 3, 0);
+        step("36_focus_home", mc -> {}, null, 20, 0);
+        step("37_focus_messages", mc -> { Phone.get().open("messages"); MessagesApp.INSTANCE.openThread(BOB); MessagesApp.INSTANCE.openEmoji(); }, null, 25, 0);
+        step("38_focus_camera", mc -> Phone.get().open("camera"), null, 30, 0);
+        step("39_held_blue", mc -> { Phone.get().goHome(); mc.setScreen(null); Settings.get().caseColor = 0xFF2F5BD3; }, null, 25, 0);
+        step("40_look_down", mc -> mc.player.setXRot(50), null, 10, 0);
+        step("41_third_person", mc -> { mc.player.setXRot(5); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 20, 0);
+        step(null, mc -> { mc.options.setCameraType(CameraType.FIRST_PERSON); Phone.get().putAway(); Net.sendText(BOB, "ping me"); },
+            mc -> !Phone.get().hudBanners().isEmpty(), 8, 400);
+        step("42_hud_banner", mc -> {}, null, 2, 0);
+        step("43_put_away", mc -> {}, null, 100, 0);
+        ClientTickEvents.END_CLIENT_TICK.register(AutoTest::tick);
+    }
+
+    private static void step(String shot, Consumer<Minecraft> action, Predicate<Minecraft> until, int ticks, int timeout) {
+        STEPS.add(new Step(shot, action, until, ticks, timeout));
+    }
+
+    private static void log(String s) { System.out.println("[phone-autotest] " + s); }
+
+    private static void tick(Minecraft mc) {
+        tickCount++;
+        if (!started) {
+            if (!(mc.screen instanceof TitleScreen) || tickCount < 60) return;
+            started = true;
+            next(mc);
+            return;
+        }
+        if (index >= STEPS.size()) return;
+        Step s = STEPS.get(index);
+        waited++;
+        if (s.until != null && !s.until.test(mc)) {
+            if (waited > s.timeout) { log("timed out at step " + index); finish(mc); }
+            return;
+        }
+        if (s.until != null && s.ticksLeft() > 0) { /* fallthrough to tick wait */ }
+        if (waitedAfter < s.ticks) { waitedAfter++; return; }
+        if (s.name != null) shot(mc, s.name);
+        next(mc);
+    }
+
+    private static int waitedAfter;
+
+    private static void next(Minecraft mc) {
+        index++;
+        waited = 0;
+        waitedAfter = 0;
+        if (index >= STEPS.size()) { finish(mc); return; }
+        Step s = STEPS.get(index);
+        log("step " + index + (s.name != null ? " (" + s.name + ")" : ""));
+        try { s.action.accept(mc); } catch (Throwable t) { log("step failed: " + t); t.printStackTrace(); }
+    }
+
+    private static void shot(Minecraft mc, String name) {
+        Path dir = mc.gameDirectory.toPath().resolve("phone-autotest");
+        try { Files.createDirectories(dir); } catch (Exception ignored) {}
+        Screenshot.takeScreenshot(mc.getMainRenderTarget(), img -> {
+            try { img.writeToFile(dir.resolve(name + ".png")); log("saved " + name); }
+            catch (Exception e) { log("save failed " + e); }
+            finally { img.close(); }
+        });
+    }
+
+    private static void finish(Minecraft mc) {
+        index = STEPS.size();
+        log("done");
+        new Thread(() -> {
+            try { Thread.sleep(3000); } catch (InterruptedException ignored) {}
+            mc.execute(mc::stop);
+        }).start();
+    }
+}

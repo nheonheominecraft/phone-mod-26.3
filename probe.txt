@@ -1,8 +1,0 @@
-net.minecraft.client.gui.screens.worldselection.CreateWorldScreen
-net.minecraft.client.gui.screens.worldselection.WorldCreationUiState
-net.minecraft.client.gui.screens.worldselection.WorldCreationUiState$WorldTypeEntry
-net.minecraft.client.gui.components.Button
-net.minecraft.client.gui.components.AbstractButton
-net.minecraft.client.Screenshot
-com.mojang.blaze3d.platform.NativeImage
-net.minecraft.client.gui.screens.TitleScreen

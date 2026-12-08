@@ -29,6 +29,7 @@ fabricApi {
 dependencies {
     // Rail Runners is loaded in the in-game test too
     gametestRuntimeOnly project(path: ':railrunners', configuration: 'namedElements')
+    localRuntime project(path: ':railrunners', configuration: 'namedElements')
 }
 
 processResources {
