@@ -58,6 +58,9 @@ jobs:
         if: steps.build.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 25
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GALLIUM_DRIVER: llvmpipe
         run: |
           sudo apt-get install -y -qq xvfb > /dev/null
           xvfb-run -a -s "-screen 0 1280x720x24" gradle ${{ steps.v.outputs.args }} :phone:runClientGameTest --stacktrace 2>&1 | tee gametest-out.txt

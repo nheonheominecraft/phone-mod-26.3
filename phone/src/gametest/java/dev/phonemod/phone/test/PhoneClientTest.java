@@ -12,6 +12,7 @@ import dev.phonemod.phone.net.RelayClient;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -23,7 +24,20 @@ public final class PhoneClientTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
-        try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+        ctx.runOnClient(mc -> {
+            mc.options.renderDistance().set(4);
+            mc.options.simulationDistance().set(5);
+        });
+        try (TestSingleplayerContext sp = ctx.worldBuilder()
+                .adjustSettings(s -> {
+                    for (var e : s.getNormalPresetList()) {
+                        if (e.preset() != null && e.preset().is(WorldPresets.FLAT)) s.setWorldType(e);
+                    }
+                    for (var e : s.getAltPresetList()) {
+                        if (e.preset() != null && e.preset().is(WorldPresets.FLAT)) s.setWorldType(e);
+                    }
+                })
+                .create()) {
             sp.getClientWorld().waitForChunksRender();
             ctx.runOnClient(mc -> {
                 mc.options.hideGui = false;
