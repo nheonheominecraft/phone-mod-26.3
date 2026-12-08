@@ -50,11 +50,20 @@ tasks.register('probe') {
         def names = (project.findProperty('classes') ?: '').split(',').findAll { it }
         def cp = sourceSets.main.compileClasspath.files.collect { it.absolutePath }.join(File.pathSeparator)
         names.each { n ->
-            def pb = new ProcessBuilder('javap', '-public', '-cp', cp, n.trim())
-            pb.redirectErrorStream(true)
-            def proc = pb.start()
-            def text = proc.inputStream.text
-            proc.waitFor()
+            if (n.startsWith('list:')) {
+                def rx = java.util.regex.Pattern.compile(n.substring(5).trim())
+                def found = []
+                sourceSets.main.compileClasspath.files.findAll { it.name.endsWith('.jar') }.each { jf ->
+                    new java.util.zip.ZipFile(jf).withCloseable { z ->
+                        z.entries().each { e ->
+                            def cn = e.name.replace('/', '.')
+                            if (cn.endsWith('.class') && rx.matcher(cn).find()) found << cn
+                        }
+                    }
+                }
+                println "===== ${n}\n" + found.sort().unique().join('\n')
+                return
+            }
             println "===== ${n}\n${text}"
         }
     }

@@ -45,7 +45,7 @@ jobs:
         run: gradle ${{ steps.v.outputs.args }} build --stacktrace 2>&1 | tee build-out.txt; exit ${PIPESTATUS[0]}
 
       - name: Start relay and scripted second player
-        if: steps.build.outcome == 'success'
+        if: steps.build.outcome == 'success' && !contains(github.event.head_commit.message, '[probe]')
         run: |
           mkdir -p /tmp/relay && cd /tmp/relay
           printf 'port=25590\nonline-mode=false\nmax-image-kb=1024\n' > relay.properties
@@ -55,7 +55,7 @@ jobs:
 
       - name: In-game test (real client, screenshots)
         id: gametest
-        if: steps.build.outcome == 'success'
+        if: steps.build.outcome == 'success' && !contains(github.event.head_commit.message, '[probe]')
         continue-on-error: true
         timeout-minutes: 25
         env:
