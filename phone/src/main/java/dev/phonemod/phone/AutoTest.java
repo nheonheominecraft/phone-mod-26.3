@@ -60,6 +60,12 @@ public final class AutoTest {
         step("30_world", mc -> { mc.player.setYRot(200); mc.player.setXRot(5); }, null, 20, 0);
         step(null, mc -> Net.addContact("Notch"), mc -> PhoneData.get().contacts.containsKey(BOB), 40, 600);
         step("31_held_lock", mc -> Phone.get().takeOut(), null, 30, 0);
+        float[][] arms = {{-0.13f, 0.0f}, {-0.13f, 0.08f}, {-0.20f, 0.04f}, {-0.07f, 0.10f}, {-0.20f, 0.12f}, {0.0f, 0.06f}};
+        for (int i = 0; i < arms.length; i++) {
+            float[] a = arms[i];
+            step("arm_" + i + "_x" + a[0] + "_y" + a[1], mc -> { dev.phonemod.phone.render.PhoneHand.ARM_X = a[0]; dev.phonemod.phone.render.PhoneHand.ARM_Y = a[1]; }, null, 4, 0);
+        }
+        step(null, mc -> { dev.phonemod.phone.render.PhoneHand.ARM_X = -0.07f; dev.phonemod.phone.render.PhoneHand.ARM_Y = 0f; }, null, 1, 0);
         step("32_held_home", mc -> { Phone.get().unlock(); Phone.get().goHome(); }, null, 15, 0);
         step(null, mc -> Phone.get().open("messages"), null, 5, 0);
         step("33_held_messages", mc -> MessagesApp.INSTANCE.openThread(BOB), null, 20, 0);

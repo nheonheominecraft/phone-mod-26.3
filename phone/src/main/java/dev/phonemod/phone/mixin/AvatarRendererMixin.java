@@ -23,9 +23,9 @@ public abstract class AvatarRendererMixin {
             if (h == null) return;
             HumanoidModel.ArmPose pose = h.state() == 2 ? HumanoidModel.ArmPose.SPYGLASS : HumanoidModel.ArmPose.ITEM;
             if (state.mainArm == HumanoidArm.RIGHT) {
-                state.rightArmPose = pose;
-            } else {
                 state.leftArmPose = pose;
+            } else {
+                state.rightArmPose = pose;
             }
         } catch (Throwable ignored) {
         }
