@@ -1,2 +1,0 @@
-net.minecraft.client.renderer.rendertype.RenderTypes
-net.minecraft.client.renderer.entity.state.ArmedEntityRenderState
