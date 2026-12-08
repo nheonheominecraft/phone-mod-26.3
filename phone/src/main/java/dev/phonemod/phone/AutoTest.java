@@ -45,7 +45,17 @@ public final class AutoTest {
             Settings.get().caseColor = 0xFFD8202A;
             Settings.get().wallpaper = "w:meadow";
             RelayClient.get().reconnect();
-            CreateWorldScreen.testWorld(mc, () -> mc.setScreen(new TitleScreen()));
+            CreateWorldScreen.openFresh(mc, () -> mc.setScreen(new TitleScreen()));
+        }, mc -> mc.screen instanceof CreateWorldScreen, 40, 20 * 60 * 3);
+        step(null, mc -> {
+            CreateWorldScreen cws = (CreateWorldScreen) mc.screen;
+            var ui = cws.getUiState();
+            for (var e : ui.getNormalPresetList())
+                if (e.preset() != null && e.preset().is(net.minecraft.world.level.levelgen.presets.WorldPresets.FLAT)) ui.setWorldType(e);
+            for (var e : ui.getAltPresetList())
+                if (e.preset() != null && e.preset().is(net.minecraft.world.level.levelgen.presets.WorldPresets.FLAT)) ui.setWorldType(e);
+            ui.setGameMode(net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode.CREATIVE);
+            press(cws, "selectWorld.create");
         }, mc -> mc.level != null && mc.player != null && mc.screen == null, 100, 20 * 60 * 15);
         step("30_world", mc -> { mc.player.setYRot(200); mc.player.setXRot(5); }, null, 20, 0);
         step(null, mc -> Net.addContact("Notch"), mc -> PhoneData.get().contacts.containsKey(BOB), 40, 600);
@@ -71,6 +81,20 @@ public final class AutoTest {
 
     private static void step(String shot, Consumer<Minecraft> action, Predicate<Minecraft> until, int ticks, int timeout) {
         STEPS.add(new Step(shot, action, until, ticks, timeout));
+    }
+
+    /** presses the button whose label is the given translation key */
+    private static void press(net.minecraft.client.gui.screens.Screen screen, String key) {
+        for (var child : screen.children()) {
+            if (child instanceof net.minecraft.client.gui.components.AbstractButton b
+                && b.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                && t.getKey().equals(key)) {
+                b.onPress(new net.minecraft.client.input.KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
+                log("pressed " + key);
+                return;
+            }
+        }
+        log("button not found: " + key);
     }
 
     private static void log(String s) { System.out.println("[phone-autotest] " + s); }
