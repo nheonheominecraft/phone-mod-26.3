@@ -2,6 +2,7 @@ package dev.phonemod.phone.mixin;
 
 import dev.phonemod.phone.media.ViewCapture;
 import dev.phonemod.phone.render.PhoneScreenTexture;
+import dev.phonemod.phone.render.SelfieCam;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
@@ -20,8 +21,17 @@ public abstract class GameRendererMixin {
     }
 
     /** after the world, before hands: grab the view for the camera/FaceTime, without the phone in it */
-    @Inject(method = "renderItemInHand(FZLorg/joml/Matrix4f;)V", at = @At("HEAD"), require = 0)
+    @Inject(method = "renderItemInHand(FZLorg/joml/Matrix4f;)V", at = @At("HEAD"), cancellable = true, require = 0)
     private void phone$capture(float partialTick, boolean sleeping, Matrix4f projection, CallbackInfo ci) {
+        // the front camera's own picture of the world has no first-person hands in it
+        if (SelfieCam.inPass()) { ci.cancel(); return; }
         ViewCapture.frame();
+    }
+
+    /** the front camera's lens: a fixed wide angle, no sprint/zoom effects */
+    @Inject(method = "getFov(Lnet/minecraft/client/Camera;FZ)F", at = @At("HEAD"), cancellable = true, require = 0)
+    private void phone$selfieFov(net.minecraft.client.Camera camera, float partialTick, boolean useFovSetting,
+                                 org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Float> cir) {
+        if (SelfieCam.inPass()) cir.setReturnValue(SelfieCam.FOV);
     }
 }

@@ -21,6 +21,12 @@ public final class PhotosApp extends BaseApp {
     public PhotosApp() { super("photos", "Photos"); }
 
     @Override
+    protected int pageDepth() { return open == null ? 0 : sharing ? 2 : 1; }
+
+    @Override
+    protected Object pageKey() { return open + ":" + sharing; }
+
+    @Override
     public boolean back() {
         if (sharing) { sharing = false; return true; }
         if (open != null) { open = null; confirmDelete = false; return true; }

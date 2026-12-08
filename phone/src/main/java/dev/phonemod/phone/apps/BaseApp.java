@@ -38,13 +38,70 @@ public abstract class BaseApp extends App {
 
     protected void hit(int x, int y, int w, int h, Runnable r) { hits.add(new Hit(x, y, w, h, r)); }
 
+    // ---------- page slide animation ----------
+    private Object lastPage;
+    private int lastDepth;
+    private long navStart;
+    private int navDir;
+    private static final float NAV_MS = 300f;
+
+    /** how deep the app is in its own pages (list = 0, detail = 1, ...); a change slides the page */
+    protected int pageDepth() { return 0; }
+
+    /** which page is showing; when it changes the new page slides in */
+    protected Object pageKey() { return pageDepth(); }
+
     @Override
     public final void render(G g, int mx, int my, float pt) {
         hits.clear();
         scroll += (scrollTarget - scroll) * 0.5f;
         if (Math.abs(scrollTarget - scroll) < 0.3f) scroll = scrollTarget;
-        draw(g, mx, my, pt);
+
+        Object key = pageKey();
+        int depth = pageDepth();
+        if (lastPage != null && !java.util.Objects.equals(key, lastPage)) {
+            navStart = System.nanoTime();
+            navDir = depth >= lastDepth ? 1 : -1;
+        }
+        lastPage = key;
+        lastDepth = depth;
+        float t = Math.min(1f, (System.nanoTime() - navStart) / 1e6f / NAV_MS);
+        if (t < 1f) {
+            float e = 1f - (float) Math.pow(1f - t, 3);
+            // forward: the new page comes in from the right over a darkened screen;
+            // back: the page underneath slides back from the left
+            g.fill(0, 0, G.W, G.H, 0xFF000000);
+            var pose = g.g.pose();
+            pose.pushMatrix();
+            pose.translate(navDir > 0 ? (1 - e) * G.W : -(1 - e) * G.W * 0.35f, 0);
+            draw(g, mx, my, pt);
+            pose.popMatrix();
+            if (navDir > 0) {
+                float x = (1 - e) * G.W;
+                for (int i = 0; i < 6; i++) g.fill(Math.round(x) - 6 + i, 0, 1, G.H, ((int) (6 + i * 5 * (1 - e)) << 24));
+            } else {
+                g.fill(0, 0, G.W, G.H, ((int) (90 * (1 - e)) << 24));
+            }
+            hits.clear(); // no taps while it moves
+        } else {
+            draw(g, mx, my, pt);
+            pressHighlight(g);
+        }
     }
+
+    /** the thing under your finger darkens a little while you press it */
+    private void pressHighlight(G g) {
+        if (!pressed || moved || System.currentTimeMillis() - pressAt > 1500) return;
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Hit h = hits.get(i);
+            if (G.in(pressX, pressY, h.x, h.y, h.w, h.h)) {
+                if (h.w < G.W - 4 || h.h < 60) g.round(h.x, h.y, h.w, h.h, Math.min(8, Math.min(h.w, h.h) / 2), Theme.dark() ? 0x22FFFFFF : 0x1A000000);
+                return;
+            }
+        }
+    }
+
+    private long pressAt;
 
     protected abstract void draw(G g, int mx, int my, float pt);
 
@@ -63,7 +120,7 @@ public abstract class BaseApp extends App {
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         if (button != 0) return false;
-        pressX = x; pressY = y; pressed = true; moved = false;
+        pressX = x; pressY = y; pressed = true; moved = false; pressAt = System.currentTimeMillis();
         press(x, y);
         return true;
     }

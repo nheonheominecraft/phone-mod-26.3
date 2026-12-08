@@ -21,6 +21,7 @@ public final class Settings {
     public float heldSize = 1.0f;
     public boolean notifyWhenAway = true;
     public boolean sounds = true;
+    public boolean keyClicks = true;
     public float callVolume = 1.0f;
     public boolean shareServer = true;
     public boolean showFps = false;

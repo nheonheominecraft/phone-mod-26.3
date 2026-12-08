@@ -49,6 +49,9 @@ public final class SelfieView {
 
     private SelfieView() {}
 
+    /** true when the picture comes from the real 3D camera (no blurred background needed) */
+    public static boolean real() { return SelfieCam.usable(); }
+
     public static boolean active() {
         return (camera || call) && Minecraft.getInstance().level != null;
     }
@@ -66,10 +69,17 @@ public final class SelfieView {
     public static void setBackground(Images.Pixels px) { pendingBg = px; }
 
     /** draw the selfie into the corner of the main framebuffer, copy it out, then clear the framebuffer */
-    static void update(GameRenderer gameRenderer, float pt) {
+    static void update(GameRenderer gameRenderer, net.minecraft.client.DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null) return;
+        float pt = delta.getGameTimeDeltaPartialTick(false);
+        if (SelfieCam.usable()) {
+            RenderTarget main = mc.getMainRenderTarget();
+            int ph = main.height, pw = Math.min(main.width, Math.round(ph * 9f / 16f));
+            ensure(pw, ph);
+            if (SelfieCam.render(gameRenderer, delta, target, pw, ph)) return;
+        }
         try {
             RenderTarget main = mc.getMainRenderTarget();
             int gs = mc.getWindow().getGuiScale();

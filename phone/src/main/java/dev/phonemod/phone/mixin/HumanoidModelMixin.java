@@ -18,8 +18,14 @@ public abstract class HumanoidModelMixin {
         HumanoidModel<?> m = (HumanoidModel<?>) (Object) this;
         boolean left = SelfieView.phoneLeft();
         ModelPart arm = left ? m.leftArm : m.rightArm;
-        arm.xRot = SelfieView.ARM_X;
-        arm.yRot = (left ? 1 : -1) * SelfieView.ARM_Y;
+        if (dev.phonemod.phone.render.SelfieCam.inPass()) {
+            // the arm points straight at the camera, which is where the phone (in that hand) is
+            arm.xRot = -(float) Math.PI / 2 + 0.05f;
+            arm.yRot = m.head.yRot;
+        } else {
+            arm.xRot = SelfieView.ARM_X;
+            arm.yRot = (left ? 1 : -1) * SelfieView.ARM_Y;
+        }
         arm.zRot = 0;
     }
 }

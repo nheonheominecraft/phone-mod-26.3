@@ -59,7 +59,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
     public static void update(GameRenderer gameRenderer, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        if (SelfieView.active()) SelfieView.update(gameRenderer, delta.getGameTimeDeltaPartialTick(false));
+        if (SelfieView.active()) SelfieView.update(gameRenderer, delta);
         // with a shader pack and the back camera on, the phone is drawn flat on the HUD instead
         if (!Phone.get().visible() || PhoneHand.overlay()) return;
         try {

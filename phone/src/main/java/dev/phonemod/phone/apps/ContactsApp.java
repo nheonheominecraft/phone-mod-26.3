@@ -40,6 +40,12 @@ public final class ContactsApp extends BaseApp {
     @Override public boolean typing() { return addField.focused; }
 
     @Override
+    protected int pageDepth() { return view == View.LIST ? 0 : 1; }
+
+    @Override
+    protected Object pageKey() { return view; }
+
+    @Override
     public boolean back() {
         addField.focused = false;
         if (view != View.LIST) { view = View.LIST; return true; }

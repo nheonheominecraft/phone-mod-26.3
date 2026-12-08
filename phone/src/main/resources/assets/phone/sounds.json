@@ -1,0 +1,146 @@
+{
+ "beep": {
+  "sounds": [
+   {
+    "name": "phone:beep",
+    "stream": false
+   }
+  ]
+ },
+ "close": {
+  "sounds": [
+   {
+    "name": "phone:close",
+    "stream": false
+   }
+  ]
+ },
+ "coin": {
+  "sounds": [
+   {
+    "name": "phone:coin",
+    "stream": false
+   }
+  ]
+ },
+ "connect": {
+  "sounds": [
+   {
+    "name": "phone:connect",
+    "stream": false
+   }
+  ]
+ },
+ "dialing": {
+  "sounds": [
+   {
+    "name": "phone:dialing",
+    "stream": false
+   }
+  ]
+ },
+ "end": {
+  "sounds": [
+   {
+    "name": "phone:end",
+    "stream": false
+   }
+  ]
+ },
+ "key_delete": {
+  "sounds": [
+   {
+    "name": "phone:key_delete",
+    "stream": false
+   }
+  ]
+ },
+ "lock": {
+  "sounds": [
+   {
+    "name": "phone:lock",
+    "stream": false
+   }
+  ]
+ },
+ "notify": {
+  "sounds": [
+   {
+    "name": "phone:notify",
+    "stream": false
+   }
+  ]
+ },
+ "open": {
+  "sounds": [
+   {
+    "name": "phone:open",
+    "stream": false
+   }
+  ]
+ },
+ "receive": {
+  "sounds": [
+   {
+    "name": "phone:receive",
+    "stream": false
+   }
+  ]
+ },
+ "ringtone": {
+  "sounds": [
+   {
+    "name": "phone:ringtone",
+    "stream": true
+   }
+  ]
+ },
+ "send": {
+  "sounds": [
+   {
+    "name": "phone:send",
+    "stream": false
+   }
+  ]
+ },
+ "shutter": {
+  "sounds": [
+   {
+    "name": "phone:shutter",
+    "stream": false
+   }
+  ]
+ },
+ "sparkle": {
+  "sounds": [
+   {
+    "name": "phone:sparkle",
+    "stream": false
+   }
+  ]
+ },
+ "tap": {
+  "sounds": [
+   {
+    "name": "phone:tap",
+    "stream": false
+   }
+  ]
+ },
+ "toggle": {
+  "sounds": [
+   {
+    "name": "phone:toggle",
+    "stream": false
+   }
+  ]
+ },
+ "unlock": {
+  "sounds": [
+   {
+    "name": "phone:unlock",
+    "stream": false
+   }
+  ]
+ }
+}

@@ -139,7 +139,7 @@ public final class Net {
                 MessagesApp.INSTANCE.openThread(from);
             });
         } else {
-            Phone.playSound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BELL.value(), 2f, 0.3f);
+            dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.RECEIVE, 1f, 0.6f);
         }
     }
 

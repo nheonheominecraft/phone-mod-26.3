@@ -23,6 +23,8 @@ public final class ViewCapture {
         final Consumer<Images.Pixels> sink;
         long last;
         public volatile boolean active = true;
+        /** zoom: the part of the frame used, 1 = all of it (smaller = zoomed in) */
+        public volatile float crop = 1f;
 
         public Feed(int width, int height, int fps, Consumer<Images.Pixels> sink) {
             this.width = width;
@@ -34,6 +36,7 @@ public final class ViewCapture {
 
     private static final List<Feed> FEEDS = new CopyOnWriteArrayList<>();
     private static volatile Consumer<Images.Pixels> photoRequest;
+    private static volatile float photoAspect = 9f / 16f, photoCrop = 1f;
     private static volatile boolean busy;
     private static long lastFrameNanos;
 
@@ -53,6 +56,13 @@ public final class ViewCapture {
 
     /** full-resolution portrait photo, delivered on a worker thread */
     public static void takePhoto(Consumer<Images.Pixels> sink) {
+        takePhoto(9f / 16f, 1f, sink);
+    }
+
+    /** a photo of width:height = aspect, zoomed so only `crop` of the frame is used */
+    public static void takePhoto(float aspect, float crop, Consumer<Images.Pixels> sink) {
+        photoAspect = aspect;
+        photoCrop = Math.max(0.05f, Math.min(1f, crop));
         photoRequest = sink;
     }
 
@@ -74,7 +84,7 @@ public final class ViewCapture {
         boolean selfie = SelfieView.active();
 
         // the blurry background behind you on the front camera
-        if (selfie && !bgBusy && now - lastBg > 400) {
+        if (selfie && !SelfieView.real() && !bgBusy && now - lastBg > 400) {
             lastBg = now;
             bgBusy = true;
             try {
@@ -93,6 +103,7 @@ public final class ViewCapture {
 
         if (busy) return;
         Consumer<Images.Pixels> photo = photoRequest;
+        float aspect = photoAspect, pcrop = photoCrop;
         boolean due = photo != null;
         for (Feed f : FEEDS) if (f.active && now - f.last >= f.intervalMs) due = true;
         if (!due) return;
@@ -105,11 +116,14 @@ public final class ViewCapture {
         try {
             Screenshot.takeScreenshot(source, image -> Images.WORKER.submit(() -> {
                 try {
-                    for (Feed f : feeds) if (f.active) f.sink.accept(sample(image, f.width, f.height));
+                    for (Feed f : feeds) if (f.active) f.sink.accept(sample(image, f.width, f.height, f.crop));
                     if (photo != null) {
-                        int h = image.getHeight();
-                        int w = Math.min(image.getWidth(), Math.round(h * 9f / 16f));
-                        photo.accept(sample(image, w, h));
+                        int iw = image.getWidth(), ih = image.getHeight();
+                        int w = Math.min(iw, Math.round(ih * aspect));
+                        int h = Math.min(ih, Math.round(w / aspect));
+                        // keep photos a sensible size; zooming in doesn't add detail
+                        float scale = Math.min(1f, Math.max(pcrop, 0.5f));
+                        photo.accept(sample(image, Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), pcrop));
                     }
                 } catch (Throwable t) {
                     System.err.println("[phone] capture failed: " + t);
@@ -124,11 +138,15 @@ public final class ViewCapture {
     }
 
     /** portrait (9:16) centre crop of the screen, box-filtered down to w x h */
-    static Images.Pixels sample(NativeImage img, int w, int h) {
+    static Images.Pixels sample(NativeImage img, int w, int h) { return sample(img, w, h, 1f); }
+
+    static Images.Pixels sample(NativeImage img, int w, int h, float crop) {
         int iw = img.getWidth(), ih = img.getHeight();
         float aspect = (float) w / h;
         int cw = Math.min(iw, Math.round(ih * aspect));
         int ch = Math.min(ih, Math.round(cw / aspect));
+        cw = Math.max(1, Math.round(cw * crop));
+        ch = Math.max(1, Math.round(ch * crop));
         int x0 = (iw - cw) / 2, y0 = (ih - ch) / 2;
         int[] out = new int[w * h];
         float sx = (float) cw / w, sy = (float) ch / h;

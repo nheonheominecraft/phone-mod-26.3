@@ -16,6 +16,14 @@ public final class HomeApp extends BaseApp {
 
     public HomeApp() { super("home", "Home"); }
 
+    /** where each app's icon was last drawn, for the open/close animation */
+    private final java.util.Map<String, float[]> rects = new java.util.HashMap<>();
+
+    public float[] iconRect(String id) {
+        float[] r = rects.get(id);
+        return r != null ? r : new float[]{G.W / 2f - ICON / 2f, G.H / 2f - ICON / 2f, ICON, ICON};
+    }
+
     @Override public boolean lightStatusBar() { return true; }
 
     @Override
@@ -55,6 +63,7 @@ public final class HomeApp extends BaseApp {
     }
 
     private void icon(G g, App app, int x, int y, int mx, int my) {
+        rects.put(app.id(), new float[]{x, y, ICON, ICON});
         boolean hover = mx >= x && my >= y && mx < x + ICON && my < y + ICON;
         g.image(app.icon(), x, y, ICON, ICON, 128, 128);
         if (hover) g.round(x, y, ICON, ICON, 8, 0x30000000);

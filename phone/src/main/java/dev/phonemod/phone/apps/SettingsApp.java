@@ -35,6 +35,12 @@ public final class SettingsApp extends BaseApp {
     @Override public boolean typing() { return relayField.focused; }
 
     @Override
+    protected int pageDepth() { return page == Page.MAIN ? 0 : 1; }
+
+    @Override
+    protected Object pageKey() { return page; }
+
+    @Override
     public boolean back() {
         relayField.focused = false;
         if (page != Page.MAIN) { page = Page.MAIN; scroll = scrollTarget = 0; return true; }
@@ -76,12 +82,24 @@ public final class SettingsApp extends BaseApp {
         if (r != null) hit(10, Math.max(ry, viewTop), G.W - 20, 22, r);
     }
 
+    private final java.util.Map<String, Float> knobs = new java.util.HashMap<>();
+
     private void toggleRow(G g, int i, int rows, String icon, int iconBg, String label, Supplier<Boolean> get, Consumer<Boolean> set) {
-        row(g, i, rows, icon, iconBg, label, null, () -> { set.accept(!get.get()); Settings.get().save(); });
+        row(g, i, rows, icon, iconBg, label, null, () -> {
+            set.accept(!get.get());
+            Settings.get().save();
+            dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.TOGGLE);
+        });
         int ry = y + i * 22;
         boolean on = get.get();
-        g.round(G.W - 40, ry + 5, 24, 13, 7, on ? Theme.GREEN : Theme.line());
-        g.circle(on ? G.W - 22 : G.W - 34, ry + 11, 5, 0xFFFFFFFF);
+        // the knob slides and the track fades between grey and green
+        float a = knobs.getOrDefault(label, on ? 1f : 0f);
+        a += ((on ? 1f : 0f) - a) * 0.3f;
+        if (Math.abs((on ? 1f : 0f) - a) < 0.01f) a = on ? 1f : 0f;
+        knobs.put(label, a);
+        g.round(G.W - 40, ry + 5, 24, 13, 7, Theme.line());
+        if (a > 0) g.round(G.W - 40, ry + 5, 24, 13, 7, ((int) (a * 255) << 24) | (Theme.GREEN & 0xFFFFFF));
+        g.circle(Math.round(G.W - 34 + 12 * a), ry + 11, 5, 0xFFFFFFFF);
     }
 
     private void stepRow(G g, int i, int rows, String icon, int iconBg, String label, String value, Runnable minus, Runnable plus) {
@@ -133,12 +151,13 @@ public final class SettingsApp extends BaseApp {
             () -> s.heldSize = Math.max(0.6f, s.heldSize - 0.1f), () -> s.heldSize = Math.min(1.6f, s.heldSize + 0.1f));
         y += 3 * 22 + 10;
 
-        group(g, 3);
-        toggleRow(g, 0, 3, "bell", Theme.RED, "Notify when put away", () -> s.notifyWhenAway, v -> s.notifyWhenAway = v);
-        toggleRow(g, 1, 3, "sound", 0xFFFF2D55, "Sounds", () -> s.sounds, v -> s.sounds = v);
-        stepRow(g, 2, 3, "speaker", 0xFF34C759, "Call Volume", Math.round(s.callVolume * 100) + "%",
+        group(g, 4);
+        toggleRow(g, 0, 4, "bell", Theme.RED, "Notify when put away", () -> s.notifyWhenAway, v -> s.notifyWhenAway = v);
+        toggleRow(g, 1, 4, "sound", 0xFFFF2D55, "Sounds", () -> s.sounds, v -> s.sounds = v);
+        toggleRow(g, 3, 4, "sound", 0xFF8E8E93, "Keyboard Clicks", () -> s.keyClicks, v -> s.keyClicks = v);
+        stepRow(g, 2, 4, "speaker", 0xFF34C759, "Call Volume", Math.round(s.callVolume * 100) + "%",
             () -> s.callVolume = Math.max(0.2f, s.callVolume - 0.1f), () -> s.callVolume = Math.min(2.5f, s.callVolume + 0.1f));
-        y += 3 * 22 + 10;
+        y += 4 * 22 + 10;
 
         g.text("Take out / put away: " + PhoneMod.PHONE_KEY.getTranslatedKeyMessage().getString(), 16, y, Theme.sub(), 0.55f);
         g.text("Use phone (cursor): " + PhoneMod.USE_KEY.getTranslatedKeyMessage().getString(), 16, y + 9, Theme.sub(), 0.55f);

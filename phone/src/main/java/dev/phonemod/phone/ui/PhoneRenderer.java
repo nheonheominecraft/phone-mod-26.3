@@ -47,7 +47,21 @@ public final class PhoneRenderer {
             pose.translate(-G.W / 2f, -G.H / 2f);
         }
         try {
-            app.render(g, mx, my, pt);
+            float ap = phone.animProgress();
+            if (phone.anim == Phone.Anim.OPEN && app == phone.animApp) {
+                zoomApp(g, phone, app, ease(ap), mx, my, pt);
+            } else if (phone.anim == Phone.Anim.CLOSE && app == phone.home && phone.animApp != null) {
+                zoomApp(g, phone, phone.animApp, 1 - ease(ap), mx, my, pt);
+            } else if (phone.anim == Phone.Anim.UNLOCK) {
+                float e = ease(ap);
+                scaled(g, 1.12f - 0.12f * e, () -> app.render(g, mx, my, pt));
+                pose.pushMatrix();
+                pose.translate(0, -e * G.H);
+                phone.lock.render(g, -1, -1, pt);
+                pose.popMatrix();
+            } else {
+                app.render(g, mx, my, pt);
+            }
         } catch (Throwable t) {
             g.fill(0, 0, G.W, G.H, 0xFF300000);
             g.text("App crashed:", 8, 40, 0xFFFFFFFF);
@@ -64,6 +78,48 @@ public final class PhoneRenderer {
 
         cornerMask(g, 0, 0, G.W, G.H, 26, 0xFF0B0B0C);
     }
+
+    private static float ease(float t) {
+        // quick start, soft landing (like iOS)
+        return 1f - (float) Math.pow(1f - t, 3.2);
+    }
+
+    private static void scaled(G g, float s, Runnable draw) {
+        var pose = g.g.pose();
+        pose.pushMatrix();
+        pose.translate(G.W / 2f, G.H / 2f);
+        pose.scale(s, s);
+        pose.translate(-G.W / 2f, -G.H / 2f);
+        draw.run();
+        pose.popMatrix();
+    }
+
+    /**
+     * App opening from / closing into its home-screen icon. e = 0: just the icon, 1: full screen.
+     * Home sits behind, zoomed in a little and dimmed while the app is big.
+     */
+    private static void zoomApp(G g, Phone phone, App app, float e, int mx, int my, float pt) {
+        scaled(g, 1f + 0.1f * e, () -> phone.home.render(g, -1, -1, pt));
+        g.fill(0, 0, G.W, G.H, (int) (e * 70) << 24);
+        float[] r = phone.animRect != null ? phone.animRect : new float[]{G.W / 2f - 17, G.H / 2f - 17, 34, 34};
+        float x = lerp(r[0], 0, e), y = lerp(r[1], 0, e), w = lerp(r[2], G.W, e), h = lerp(r[3], G.H, e);
+        float s = w / G.W;
+        var pose = g.g.pose();
+        g.clip(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+        pose.pushMatrix();
+        pose.translate(x + w / 2f, y + h / 2f);
+        pose.scale(s, s);
+        pose.translate(-G.W / 2f, -G.H / 2f);
+        g.fill(0, 0, G.W, G.H, 0xFF000000);
+        app.render(g, -1, -1, pt);
+        pose.popMatrix();
+        g.unclip();
+        // the icon fades away as the app grows (and back in as it shrinks)
+        float ia = Math.max(0, 1 - e * 2.2f);
+        if (ia > 0) g.image(app.icon(), Math.round(x), Math.round(y), Math.round(w), Math.round(h), 128, 128, ((int) (ia * 255) << 24) | 0xFFFFFF);
+    }
+
+    private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 
     /** fills the four corners outside a rounded rect, to round off the screen */
     private static void cornerMask(G g, int x, int y, int w, int h, int r, int color) {

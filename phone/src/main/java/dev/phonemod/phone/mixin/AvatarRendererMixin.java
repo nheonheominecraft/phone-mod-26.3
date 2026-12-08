@@ -18,6 +18,13 @@ public abstract class AvatarRendererMixin {
         at = @At("TAIL"), require = 0)
     private void phone$holdPhone(Avatar entity, AvatarRenderState state, float partialTick, CallbackInfo ci) {
         try {
+            if (dev.phonemod.phone.render.SelfieCam.inPass() && entity == net.minecraft.client.Minecraft.getInstance().player) {
+                // you, seen by your own front camera: the phone arm reaches out to it and there's no phone drawn
+                if (dev.phonemod.phone.render.SelfieView.phoneLeft()) state.leftArmPose = HumanoidModel.ArmPose.EMPTY;
+                else state.rightArmPose = HumanoidModel.ArmPose.EMPTY;
+                state.id = dev.phonemod.phone.render.SelfieView.STATE_ID;
+                return;
+            }
             PhoneSeen.Holding h = PhoneSeen.of(entity.getUUID());
             PhoneSeen.rememberEntity(state.id, h);
             if (h == null) return;

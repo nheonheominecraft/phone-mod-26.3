@@ -41,6 +41,7 @@ public final class MessagesApp extends BaseApp {
         input.onSubmit = text -> {
             if (thread != null) {
                 Net.sendText(thread, text);
+                dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.SEND);
                 input.text = "";
                 scrollToEndNext = true;
             }
@@ -79,6 +80,12 @@ public final class MessagesApp extends BaseApp {
 
     @Override
     public boolean typing() { return input.focused || search.focused || emojiSearch.focused; }
+
+    @Override
+    protected int pageDepth() { return switch (view) { case LIST -> 0; case THREAD, NEW -> 1; default -> 2; }; }
+
+    @Override
+    protected Object pageKey() { return view + ":" + thread; }
 
     @Override
     public boolean back() {
@@ -474,6 +481,7 @@ public final class MessagesApp extends BaseApp {
             Path p = photos.get(i);
             hit(x, Math.max(y, gy), cell, cell, () -> {
                 Net.sendPhoto(thread, p);
+                dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.SEND);
                 view = View.THREAD;
                 scrollToEndNext = true;
             });

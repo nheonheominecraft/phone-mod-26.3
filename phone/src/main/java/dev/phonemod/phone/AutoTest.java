@@ -67,6 +67,9 @@ public final class AutoTest {
         step("34_held_railrunners", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_UP, 0), null, 40, 0);
         step("35_raising", mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 3, 0);
         step("36_focus_home", mc -> {}, null, 20, 0);
+        step("36a_open_anim", mc -> Phone.get().open("photos"), null, 3, 0);
+        step("36a2_close_anim", mc -> Phone.get().goHome(), null, 3, 0);
+        step(null, mc -> {}, null, 10, 0);
         // real clicks through the screen's mouse handling, at the dock icons' positions on the 3D phone
         step(null, mc -> Phone.get().goHome(), null, 5, 0);
         step("36b_click_messages", mc -> click(mc, 69, dev.phonemod.phone.ui.G.H - 35), null, 15, 0);
@@ -80,9 +83,12 @@ public final class AutoTest {
         step("37b_dark_corner", mc -> { Settings.get().darkMode = true; Settings.get().caseColor = 0xFF7B3FE4; Phone.get().goHome(); }, null, 15, 0);
         step(null, mc -> { Settings.get().darkMode = false; Settings.get().caseColor = 0xFFD8202A; }, null, 1, 0);
         step("38_focus_camera", mc -> Phone.get().open("camera"), null, 30, 0);
-        step("38b_camera_selfie", mc -> click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 44), null, 40, 0);
+        step("38a_camera_shot", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_SPACE, 0), null, 16, 0);
+        step("38b_camera_selfie", mc -> click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 50), null, 40, 0);
+        step("38b2_selfie_shot", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_SPACE, 0), null, 20, 0);
+        step("38b3_portrait", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_RIGHT, 0), null, 25, 0);
         step(null, mc -> log("selfie ready = " + dev.phonemod.phone.render.SelfieView.ready()), null, 1, 0);
-        step("38c_shaders_back_camera", mc -> { click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 44);
+        step("38c_shaders_back_camera", mc -> { Phone.get().current().keyPressed(GLFW.GLFW_KEY_LEFT, 0); Phone.get().current().keyPressed(GLFW.GLFW_KEY_LEFT, 0);
             dev.phonemod.phone.render.Shaders.fake = true; }, null, 30, 0);
         step("38d_shaders_held_camera", mc -> mc.setScreen(null), null, 25, 0);
         step("38e_shaders_home", mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 25, 0);

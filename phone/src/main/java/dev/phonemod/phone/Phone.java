@@ -53,6 +53,30 @@ public final class Phone {
 
     private App lastVisible;
 
+    // ---------- screen transitions (drawn by PhoneRenderer) ----------
+    public enum Anim { NONE, OPEN, CLOSE, UNLOCK }
+    public Anim anim = Anim.NONE;
+    public long animStart;
+    /** the app opening/closing, and the home-screen icon it grows from / shrinks into */
+    public App animApp;
+    public float[] animRect;
+    public static final long ANIM_MS = 360;
+
+    /** 0..1 progress of the current transition, or 1 if none */
+    public float animProgress() {
+        if (anim == Anim.NONE) return 1f;
+        float t = (System.nanoTime() - animStart) / 1e6f / ANIM_MS;
+        if (t >= 1f) { anim = Anim.NONE; return 1f; }
+        return t;
+    }
+
+    private void startAnim(Anim a, App app) {
+        anim = a;
+        animApp = app;
+        animRect = app == null ? null : home.iconRect(app.id());
+        animStart = System.nanoTime();
+    }
+
     private Phone() {}
 
     // ---------- apps ----------
@@ -84,19 +108,29 @@ public final class Phone {
 
     public void open(App app) {
         if (app == null) return;
+        boolean fromHome = current() == home;
         unlock();
         App cur = stack.peek();
         if (cur == app) return;
         stack.remove(app);
         stack.push(app);
-        openAnim = openAnimPrev = 0f;
+        if (fromHome && anim != Anim.UNLOCK) {
+            startAnim(Anim.OPEN, app); // grows out of its icon
+        } else {
+            openAnim = openAnimPrev = 0f;
+        }
+        Sounds.play(Sounds.OPEN);
     }
 
     public void open(String id) { open(apps.get(id)); }
 
     public void goHome() {
+        App cur = stack.peek();
         stack.clear();
-        openAnim = openAnimPrev = 0f;
+        if (cur != null && !locked()) {
+            startAnim(Anim.CLOSE, cur); // shrinks back into its icon
+            Sounds.play(Sounds.CLOSE);
+        }
     }
 
     /** back gesture / Esc inside the phone. @return false if there was nothing to go back from */
@@ -105,7 +139,12 @@ public final class Phone {
         if (cur == lock || cur == home) return false;
         if (cur.back()) return true;
         stack.pop();
-        openAnim = openAnimPrev = 0f;
+        if (stack.isEmpty()) {
+            startAnim(Anim.CLOSE, cur);
+            Sounds.play(Sounds.CLOSE);
+        } else {
+            openAnim = openAnimPrev = 0f;
+        }
         return true;
     }
 
@@ -113,7 +152,13 @@ public final class Phone {
 
     public void lock() { locked = true; }
 
-    public void unlock() { locked = false; }
+    public void unlock() {
+        if (locked() && mode != Mode.AWAY) {
+            startAnim(Anim.UNLOCK, null); // lock screen slides up
+            Sounds.play(Sounds.UNLOCK);
+        }
+        locked = false;
+    }
 
     public boolean locked() { return locked && Settings.get().lockScreen; }
 
@@ -134,7 +179,10 @@ public final class Phone {
     public void putAway() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof PhoneScreen) mc.setScreen(null);
-        if (mode != Mode.AWAY) playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.2f, 0.5f);
+        if (mode != Mode.AWAY) {
+            playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.2f, 0.5f);
+            Sounds.play(Sounds.LOCK, 1f, 0.7f);
+        }
         mode = Mode.AWAY;
     }
 
@@ -198,7 +246,7 @@ public final class Phone {
             while (hudBanners.size() > 3) hudBanners.remove(hudBanners.size() - 1);
         }
         lock.addNotification(b);
-        playSound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.5f, 0.7f);
+        Sounds.play(Sounds.NOTIFY);
     }
 
     public void dismissBanner(Banner b) {

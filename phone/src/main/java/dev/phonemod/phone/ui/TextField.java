@@ -52,6 +52,7 @@ public final class TextField {
                 return true;
             }
             case GLFW.GLFW_KEY_BACKSPACE -> {
+                if (!text.isEmpty()) dev.phonemod.phone.Sounds.key(true);
                 if (ctrl) {
                     String t = text.stripTrailing();
                     int i = t.lastIndexOf(' ');
@@ -83,6 +84,7 @@ public final class TextField {
     public boolean chr(char c) {
         if (!focused) return false;
         if (c < 32 || c == 127) return true;
+        dev.phonemod.phone.Sounds.key(false);
         insert(String.valueOf(c));
         return true;
     }

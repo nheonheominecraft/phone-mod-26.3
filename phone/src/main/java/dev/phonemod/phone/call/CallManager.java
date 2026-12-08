@@ -241,9 +241,9 @@ public final class CallManager {
 
     public void tick() {
         if (state == State.INCOMING) {
-            if (ringTicks++ % 40 == 0) ring(true);
+            if (ringTicks++ % 62 == 0) ring(true);
         } else if (state == State.OUTGOING) {
-            if (ringTicks++ % 60 == 0) ring(false);
+            if (ringTicks++ % 80 == 0) ring(false);
         } else if (state == State.ENDED) {
             if (System.currentTimeMillis() - stateSince > 1800) {
                 state = State.IDLE;
@@ -253,16 +253,20 @@ public final class CallManager {
         SelfieView.call = state == State.ACTIVE && camOn && front;
     }
 
+    private net.minecraft.client.resources.sounds.SoundInstance ringing;
+
     private void ring(boolean in) {
-        if (in) {
-            Phone.playSound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.0f, 0.8f);
-            Phone.playSound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.26f, 0.8f);
-        } else {
-            Phone.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 0.7f, 0.25f);
-        }
+        dev.phonemod.phone.Sounds.stop(ringing);
+        ringing = dev.phonemod.phone.Sounds.start(in ? dev.phonemod.phone.Sounds.RINGTONE : dev.phonemod.phone.Sounds.DIALING, 1f, in ? 0.9f : 0.5f);
     }
 
     private void setState(State s) {
+        if (s != state) {
+            dev.phonemod.phone.Sounds.stop(ringing);
+            ringing = null;
+            if (s == State.ACTIVE) dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.CONNECT);
+            if (s == State.ENDED && (state == State.ACTIVE || state == State.OUTGOING)) dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.END);
+        }
         state = s;
         stateSince = System.currentTimeMillis();
         ringTicks = 0;
