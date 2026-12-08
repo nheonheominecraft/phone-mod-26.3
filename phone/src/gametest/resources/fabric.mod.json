@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "phone-gametest",
+  "version": "1.0.0",
+  "name": "Phone Mod in-game test",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["dev.phonemod.phone.test.PhoneClientTest"]
+  },
+  "depends": { "phone": "*" }
+}

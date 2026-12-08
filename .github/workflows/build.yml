@@ -2,7 +2,11 @@ name: build
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -34,17 +38,49 @@ jobs:
       - name: Probe APIs
         if: hashFiles('probe.txt') != ''
         continue-on-error: true
-        run: gradle ${{ steps.v.outputs.args }} :phone:probe -Pclasses="$(tr '\n' ',' < probe.txt)" --stacktrace -q
+        run: gradle ${{ steps.v.outputs.args }} :phone:probe -Pclasses="$(tr '\n' ',' < probe.txt)" -q > probe-out.txt 2>&1; cat probe-out.txt
 
       - name: Build
-        run: gradle ${{ steps.v.outputs.args }} build --stacktrace
+        id: build
+        run: gradle ${{ steps.v.outputs.args }} build --stacktrace 2>&1 | tee build-out.txt; exit ${PIPESTATUS[0]}
 
-      - uses: actions/upload-artifact@v4
-        if: success()
-        with:
-          name: jars
-          path: |
-            phone/build/libs/phone-*.jar
-            railrunners/build/libs/railrunners-*.jar
-            relay/build/libs/phone-relay-*.jar
-            !**/*-sources.jar
+      - name: Start relay and scripted second player
+        if: steps.build.outcome == 'success'
+        run: |
+          mkdir -p /tmp/relay && cd /tmp/relay
+          printf 'port=25590\nonline-mode=false\nmax-image-kb=1024\n' > relay.properties
+          nohup java -jar $GITHUB_WORKSPACE/relay/build/libs/phone-relay-*.jar > relay.log 2>&1 &
+          sleep 2
+          nohup python3 -u $GITHUB_WORKSPACE/ci/bob.py > bob.log 2>&1 &
+
+      - name: In-game test (real client, screenshots)
+        id: gametest
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          sudo apt-get install -y -qq xvfb > /dev/null
+          xvfb-run -a -s "-screen 0 1280x720x24" gradle ${{ steps.v.outputs.args }} :phone:runClientGameTest --stacktrace 2>&1 | tee gametest-out.txt
+          exit ${PIPESTATUS[0]}
+
+      - name: Publish jars, screenshots and logs to the ci-output branch
+        if: always()
+        run: |
+          mkdir -p /tmp/out/screenshots /tmp/out/logs
+          cp phone/build/libs/phone-*.jar railrunners/build/libs/railrunners-*.jar relay/build/libs/phone-relay-*.jar /tmp/out/ 2>/dev/null || true
+          rm -f /tmp/out/*-sources.jar
+          find . -path '*screenshots*' -name '*.png' -exec cp {} /tmp/out/screenshots/ \; 2>/dev/null || true
+          cp probe-out.txt build-out.txt gametest-out.txt /tmp/out/logs/ 2>/dev/null || true
+          find . -path '*clientGameTest*' -name 'latest.log' -exec cp {} /tmp/out/logs/client.log \; 2>/dev/null || true
+          find . -path '*clientGameTest*' -name 'crash-*.txt' -exec cp {} /tmp/out/logs/ \; 2>/dev/null || true
+          cp /tmp/relay/relay.log /tmp/relay/bob.log /tmp/out/logs/ 2>/dev/null || true
+          echo "${{ github.sha }} build=${{ steps.build.outcome }} gametest=${{ steps.gametest.outcome }}" > /tmp/out/RESULT.txt
+          cd /tmp/out
+          git init -q -b ci-output
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git add -A && git commit -qm "CI output for ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output
+
+      - name: Fail if the build failed
+        if: steps.build.outcome != 'success'
+        run: exit 1
