@@ -14,7 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Raises a player's off-hand arm while they hold or use their phone. */
 @Mixin(AvatarRenderer.class)
 public abstract class AvatarRendererMixin {
-    private static int dbg = 3;
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V",
         at = @At("TAIL"), require = 0)
     private void phone$holdPhone(Avatar entity, AvatarRenderState state, float partialTick, CallbackInfo ci) {
@@ -24,8 +23,6 @@ public abstract class AvatarRendererMixin {
                 if (dev.phonemod.phone.render.SelfieView.phoneLeft()) state.leftArmPose = HumanoidModel.ArmPose.EMPTY;
                 else state.rightArmPose = HumanoidModel.ArmPose.EMPTY;
                 state.id = dev.phonemod.phone.render.SelfieView.STATE_ID;
-                if (dbg-- > 0) System.out.println("[phone] selfie player state pos=" + state.x + "," + state.y + "," + state.z
-                    + " body=" + state.bodyRot + " yRot=" + state.yRot + " xRot=" + state.xRot + " scale=" + state.scale + " crouch=" + state.isCrouching);
                 return;
             }
             PhoneSeen.Holding h = PhoneSeen.of(entity.getUUID());

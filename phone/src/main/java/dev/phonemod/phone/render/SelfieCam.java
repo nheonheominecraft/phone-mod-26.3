@@ -22,8 +22,6 @@ public final class SelfieCam {
     /** where the phone is, from your eyes: forward, to the side of the phone hand, down */
     public static float FORWARD = 0.85f, SIDE = 0.31f, DOWN = 0.24f;
     private static boolean pass;
-    private static int debugLeft = 3;
-    private static boolean dumpNext = true;
     private static long last;
     private static boolean warned, failed;
 
@@ -69,12 +67,6 @@ public final class SelfieCam {
             acc.phone$setPosition(pos);
             acc.phone$setRotation(camYaw, Mth.clamp(camPitch, -89f, 89f));
             acc.phone$setDetached(true);
-            if (debugLeft > 0) {
-                debugLeft--;
-                System.out.println("[phone] selfie cam eye=" + eye + " yaw=" + yaw + " pos=" + pos + " camYaw=" + camYaw + " camPitch=" + camPitch
-                    + " -> cam.pos=" + cam.position() + " cam.yRot=" + cam.yRot() + " cam.xRot=" + cam.xRot() + " detached=" + cam.isDetached()
-                    + " target=" + pw + "x" + ph);
-            }
             pass = true;
             gr.renderLevel(delta);
         } catch (Throwable e) {
@@ -90,19 +82,8 @@ public final class SelfieCam {
 
         RenderTarget main = mc.getMainRenderTarget();
         CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
-        if (dumpNext && System.getenv("PHONE_AUTOTEST") != null) {
-            dumpNext = false;
-            try {
-                com.mojang.blaze3d.pipeline.TextureTarget dbg = new com.mojang.blaze3d.pipeline.TextureTarget("phone dbg", main.width, main.height, false);
-                enc.copyTextureToTexture(main.getColorTexture(), dbg.getColorTexture(), 0, 0, 0, 0, 0, main.width, main.height);
-                net.minecraft.client.Screenshot.takeScreenshot(dbg, img -> {
-                    try { img.writeToFile(java.nio.file.Path.of("phone-autotest", "selfie_full.png")); } catch (Exception e) { e.printStackTrace(); }
-                    img.close();
-                });
-            } catch (Throwable e) { e.printStackTrace(); }
-        }
-        int sx = Math.max(0, (main.width - pw) / 2), sy = Math.max(0, (main.height - ph) / 2);
-        enc.copyTextureToTexture(main.getColorTexture(), target.getColorTexture(), 0, 0, 0, sx, sy, pw, ph);
+        // the whole frame; whoever shows it crops the middle (copying from an offset smeared on some drivers)
+        enc.copyTextureToTexture(main.getColorTexture(), target.getColorTexture(), 0, 0, 0, 0, 0, pw, ph);
         enc.clearColorAndDepthTextures(main.getColorTexture(), 0, main.getDepthTexture(), 1.0);
         return true;
     }

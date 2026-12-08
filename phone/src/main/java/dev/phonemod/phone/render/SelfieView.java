@@ -76,7 +76,7 @@ public final class SelfieView {
         float pt = delta.getGameTimeDeltaPartialTick(false);
         if (SelfieCam.usable()) {
             RenderTarget main = mc.getMainRenderTarget();
-            int ph = main.height, pw = Math.min(main.width, Math.round(ph * 9f / 16f));
+            int ph = main.height, pw = main.width;
             ensure(pw, ph);
             if (SelfieCam.render(gameRenderer, delta, target, pw, ph)) return;
         }
