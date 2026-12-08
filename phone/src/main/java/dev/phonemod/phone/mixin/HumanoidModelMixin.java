@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class HumanoidModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V", at = @At("TAIL"), require = 0)
     private void phone$selfieArm(HumanoidRenderState state, CallbackInfo ci) {
-        if (state.id != SelfieView.STATE_ID) return;
+        if (!(state instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState a) || a.id != SelfieView.STATE_ID) return;
         HumanoidModel<?> m = (HumanoidModel<?>) (Object) this;
         boolean left = SelfieView.phoneLeft();
         ModelPart arm = left ? m.leftArm : m.rightArm;
