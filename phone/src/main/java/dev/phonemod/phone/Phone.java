@@ -146,6 +146,13 @@ public final class Phone {
         if (!(mc.screen instanceof PhoneScreen)) mc.setScreen(new PhoneScreen());
     }
 
+    /** free the mouse to tap the phone where it is, without raising it */
+    public void cursor() {
+        takeOut();
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.screen instanceof PhoneScreen)) mc.setScreen(new PhoneScreen());
+    }
+
     /** called by PhoneScreen when it closes */
     public void unfocused() {
         if (mode == Mode.FOCUS) mode = Mode.HELD;

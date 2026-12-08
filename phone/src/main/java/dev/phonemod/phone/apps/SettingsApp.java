@@ -142,10 +142,11 @@ public final class SettingsApp extends BaseApp {
 
         g.text("Take out / put away: " + PhoneMod.PHONE_KEY.getTranslatedKeyMessage().getString(), 16, y, Theme.sub(), 0.55f);
         g.text("Use phone (cursor): " + PhoneMod.USE_KEY.getTranslatedKeyMessage().getString(), 16, y + 9, Theme.sub(), 0.55f);
-        g.text("Back: Backspace or right-click.  Home: H", 16, y + 18, Theme.sub(), 0.55f);
+        g.text("Mouse without raising: " + PhoneMod.CURSOR_KEY.getTranslatedKeyMessage().getString(), 16, y + 18, Theme.sub(), 0.55f);
+        g.text("Back: Backspace or right-click.  Home: H", 16, y + 27, Theme.sub(), 0.55f);
         g.text("Voice in calls: " + (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("voicechat")
-            ? "Simple Voice Chat mic" : "your default mic"), 16, y + 27, Theme.sub(), 0.55f);
-        y += 40;
+            ? "Simple Voice Chat mic" : "your default mic"), 16, y + 36, Theme.sub(), 0.55f);
+        y += 49;
         contentHeight = y + (int) scroll - viewTop;
         g.unclip();
 

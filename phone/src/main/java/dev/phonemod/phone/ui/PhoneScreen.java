@@ -156,7 +156,12 @@ public final class PhoneScreen extends Screen {
             Phone.get().putAway();
             return true;
         }
-        if (PhoneMod.USE_KEY.matches(e)) { onClose(); return true; }
+        if (PhoneMod.USE_KEY.matches(e)) {
+            // J while the cursor is out in the hand: raise it; while raised: lower it
+            if (Phone.get().mode() == Phone.Mode.HELD) Phone.get().focus(); else onClose();
+            return true;
+        }
+        if (PhoneMod.CURSOR_KEY.matches(e)) { onClose(); return true; }
         return true;
     }
 

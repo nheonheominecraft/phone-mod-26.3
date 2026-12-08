@@ -116,9 +116,11 @@ public final class PhoneHand {
         float gw = mc.getWindow().getGuiScaledWidth(), gh = mc.getWindow().getGuiScaledHeight();
         float aspect = (float) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
         float fy = 1f / (float) Math.tan(Math.toRadians(HAND_FOV / 2));
+        // Minecraft splits the hand's transform between the pose stack and the model-view matrix
+        Matrix4f full = new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getModelViewStack()).mul(pose);
         float[][] out = new float[pts.length][];
         for (int i = 0; i < pts.length; i++) {
-            Vector4f v = pose.transform(new Vector4f(pts[i][0], pts[i][1], pts[i][2], 1));
+            Vector4f v = full.transform(new Vector4f(pts[i][0], pts[i][1], pts[i][2], 1));
             float zz = Math.max(0.01f, -v.z);
             float nx = v.x / zz * fy / aspect, ny = v.y / zz * fy;
             out[i] = new float[]{(nx + 1) / 2 * gw, (1 - ny) / 2 * gh};
@@ -126,26 +128,41 @@ public final class PhoneHand {
         return out;
     }
 
-    /** GUI point -> phone screen units, or null if it's off the screen */
+    /** homography from the unit square (u right, v down) to the screen quad on the GUI */
+    private static double[] homography(float[][] c) {
+        double x0 = c[0][0], y0 = c[0][1], x1 = c[1][0], y1 = c[1][1], x2 = c[2][0], y2 = c[2][1], x3 = c[3][0], y3 = c[3][1];
+        double dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
+        double dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+        double den = dx1 * dy2 - dx2 * dy1;
+        double g = (dx3 * dy2 - dx2 * dy3) / den, h = (dx1 * dy3 - dx3 * dy1) / den;
+        return new double[]{x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h, 1};
+    }
+
+    /** phone screen units -> GUI point */
+    public static double[] toGui(double px, double py) {
+        float[][] c = corners;
+        if (c == null) return null;
+        double[] m = homography(c);
+        double u = px / dev.phonemod.phone.ui.G.W, v = py / dev.phonemod.phone.ui.G.H;
+        double w = m[6] * u + m[7] * v + m[8];
+        return new double[]{(m[0] * u + m[1] * v + m[2]) / w, (m[3] * u + m[4] * v + m[5]) / w};
+    }
+
+    /** GUI point -> phone screen units, or null if the phone isn't on screen */
     public static double[] toPhone(double gx, double gy) {
         float[][] c = corners;
         if (c == null) return null;
-        // invert the bilinear map from the unit square to the quad (TL, TR, BR, BL) with a few Newton steps
-        double u = 0.5, v = 0.5;
-        for (int it = 0; it < 12; it++) {
-            double px = (1 - u) * (1 - v) * c[0][0] + u * (1 - v) * c[1][0] + u * v * c[2][0] + (1 - u) * v * c[3][0];
-            double py = (1 - u) * (1 - v) * c[0][1] + u * (1 - v) * c[1][1] + u * v * c[2][1] + (1 - u) * v * c[3][1];
-            double dxu = (1 - v) * (c[1][0] - c[0][0]) + v * (c[2][0] - c[3][0]);
-            double dyu = (1 - v) * (c[1][1] - c[0][1]) + v * (c[2][1] - c[3][1]);
-            double dxv = (1 - u) * (c[3][0] - c[0][0]) + u * (c[2][0] - c[1][0]);
-            double dyv = (1 - u) * (c[3][1] - c[0][1]) + u * (c[2][1] - c[1][1]);
-            double det = dxu * dyv - dxv * dyu;
-            if (Math.abs(det) < 1e-9) break;
-            double ex = gx - px, ey = gy - py;
-            u += (ex * dyv - ey * dxv) / det;
-            v += (ey * dxu - ex * dyu) / det;
-        }
-        return new double[]{u * dev.phonemod.phone.ui.G.W, v * dev.phonemod.phone.ui.G.H};
+        double[] m = homography(c);
+        // invert the 3x3 matrix
+        double a = m[0], b = m[1], cc = m[2], d = m[3], e = m[4], f = m[5], g = m[6], h = m[7], i = m[8];
+        double A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+        double D = -(b * i - cc * h), E = a * i - cc * g, F = -(a * h - b * g);
+        double Gm = b * f - cc * e, H = -(a * f - cc * d), I = a * e - b * d;
+        double det = a * A + b * B + cc * C;
+        if (Math.abs(det) < 1e-12) return null;
+        double u = (A * gx + D * gy + Gm) / det, v = (B * gx + E * gy + H) / det, w = (C * gx + F * gy + I) / det;
+        if (Math.abs(w) < 1e-12) return null;
+        return new double[]{u / w * dev.phonemod.phone.ui.G.W, v / w * dev.phonemod.phone.ui.G.H};
     }
 
     /** is a GUI point over the phone (with a margin for the case) */

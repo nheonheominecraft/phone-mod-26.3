@@ -67,6 +67,15 @@ public final class AutoTest {
         step("34_held_railrunners", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_UP, 0), null, 40, 0);
         step("35_raising", mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 3, 0);
         step("36_focus_home", mc -> {}, null, 20, 0);
+        // real clicks through the screen's mouse handling, at the dock icons' positions on the 3D phone
+        step(null, mc -> Phone.get().goHome(), null, 5, 0);
+        step("36b_click_messages", mc -> click(mc, 69, dev.phonemod.phone.ui.G.H - 35), null, 15, 0);
+        step(null, mc -> log("after click, open app = " + Phone.get().current().id()), null, 1, 0);
+        step(null, mc -> { Phone.get().goHome(); mc.setScreen(null); }, null, 15, 0);
+        step(null, mc -> Phone.get().cursor(), null, 10, 0);
+        step("36c_cursor_click_settings", mc -> click(mc, 151, dev.phonemod.phone.ui.G.H - 35), null, 15, 0);
+        step(null, mc -> log("after cursor click, open app = " + Phone.get().current().id() + ", mode = " + Phone.get().mode()), null, 1, 0);
+        step(null, mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 20, 0);
         step("37_focus_messages", mc -> { Phone.get().open("messages"); MessagesApp.INSTANCE.openThread(BOB); MessagesApp.INSTANCE.openEmoji(); }, null, 25, 0);
         step("38_focus_camera", mc -> Phone.get().open("camera"), null, 30, 0);
         step("39_held_blue", mc -> { Phone.get().goHome(); mc.setScreen(null); Settings.get().caseColor = 0xFF2F5BD3; }, null, 25, 0);
@@ -81,6 +90,16 @@ public final class AutoTest {
 
     private static void step(String shot, Consumer<Minecraft> action, Predicate<Minecraft> until, int ticks, int timeout) {
         STEPS.add(new Step(shot, action, until, ticks, timeout));
+    }
+
+    /** a left click at a point on the phone screen, sent through the open screen like a real mouse */
+    private static void click(Minecraft mc, double px, double py) {
+        double[] g = dev.phonemod.phone.render.PhoneHand.toGui(px, py);
+        if (g == null || mc.screen == null) { log("click: phone not on screen"); return; }
+        log("click phone (" + px + "," + py + ") -> gui (" + (int) g[0] + "," + (int) g[1] + ")");
+        var ev = new net.minecraft.client.input.MouseButtonEvent(g[0], g[1], new net.minecraft.client.input.MouseButtonInfo(0, 0));
+        mc.screen.mouseClicked(ev, false);
+        mc.screen.mouseReleased(ev);
     }
 
     /** presses the button whose label is the given translation key */
