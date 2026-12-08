@@ -13,7 +13,7 @@ public final class RelayPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         try {
-            relay = new RelayServer(getDataFolder().toPath());
+            relay = new RelayServer(getDataFolder().toPath(), 25036);
         } catch (Exception e) {
             getLogger().severe("Could not start the phone relay: " + e);
             return;

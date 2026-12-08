@@ -34,6 +34,8 @@ public final class Settings {
                 instance.relay = defaultRelay();
             }
             if (instance.installed == null) instance.installed = new HashSet<>();
+            // nothing typed in yet: use the relay built into the jar
+            if (instance.relay == null || instance.relay.isBlank()) instance.relay = defaultRelay();
         }
         return instance;
     }

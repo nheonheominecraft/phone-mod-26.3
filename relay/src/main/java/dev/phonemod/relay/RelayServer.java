@@ -50,21 +50,28 @@ public final class RelayServer {
     }
 
     /** @param base folder for relay.properties and relay-data (the plugin's data folder when run as a plugin) */
-    public RelayServer(Path base) throws IOException {
+    public RelayServer(Path base) throws IOException { this(base, 25590); }
+
+    public RelayServer(Path base, int defaultPort) throws IOException {
         this.base = base;
         Files.createDirectories(base);
         Path cfg = base.resolve("relay.properties");
+        if (Files.exists(cfg) && defaultPort != 25590) {
+            // a file written by an older version with the old default port: move it to the new default
+            String old = Files.readString(cfg);
+            if (old.contains("\nport=25590\n")) Files.writeString(cfg, old.replace("\nport=25590\n", "\nport=" + defaultPort + "\n"));
+        }
         if (!Files.exists(cfg)) {
             Files.writeString(cfg, """
                 # Phone relay settings
-                # Port the phones connect to. Open it in your VPS firewall (TCP).
-                port=25590
+                # Port the phones connect to. It must be a port allocated to this server (TCP).
+                port=%d
                 # true = check every login with Mojang, like an online-mode server.
                 # Only set false if your players use offline/cracked accounts (anyone could then pretend to be anyone).
                 online-mode=true
                 # Biggest photo a player can send, in kilobytes
                 max-image-kb=1024
-                """);
+                """.formatted(defaultPort));
             System.out.println("[relay] wrote default relay.properties");
         }
         try (InputStream in = Files.newInputStream(cfg)) { config.load(in); }
