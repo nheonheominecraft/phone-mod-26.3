@@ -1,5 +1,7 @@
 package dev.phonemod.phone;
 
+import dev.phonemod.phone.render.PhoneHand;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.phonemod.phone.api.App;
 import dev.phonemod.phone.apps.*;
@@ -116,6 +118,7 @@ public final class PhoneMod implements ClientModInitializer {
 
     private static void renderHud(GuiGraphics g, DeltaTracker delta) {
         Phone phone = Phone.get();
+        if (PhoneHand.overlay()) PhoneHand.renderFlat(g, delta.getGameTimeDeltaPartialTick(false));
         if (phone.mode() == Phone.Mode.AWAY) PhoneRenderer.renderHudBanners(g);
         incomingCallHud(g, g.guiWidth());
     }

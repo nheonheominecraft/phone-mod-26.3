@@ -16,7 +16,13 @@ public final class DynImage {
     private DynamicTexture tex;
     private int w, h;
 
-    public DynImage(String name) {
+    private final boolean smooth;
+
+    public DynImage(String name) { this(name, false); }
+
+    /** @param smooth filter the image smoothly when it's drawn bigger or smaller (photos, video) */
+    public DynImage(String name, boolean smooth) {
+        this.smooth = smooth;
         this.id = Ids.of("dyn/" + name.toLowerCase().replaceAll("[^a-z0-9_./-]", "_") + "_" + COUNTER.incrementAndGet());
     }
 
@@ -29,7 +35,10 @@ public final class DynImage {
         if (tex == null || width != w || height != h) {
             if (tex != null) Minecraft.getInstance().getTextureManager().release(id);
             NativeImage img = new NativeImage(width, height, false);
-            tex = new DynamicTexture(id::toString, img);
+            tex = smooth ? new DynamicTexture(id::toString, img) {
+                { sampler = com.mojang.blaze3d.systems.RenderSystem.getSamplerCache()
+                    .getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR); }
+            } : new DynamicTexture(id::toString, img);
             Minecraft.getInstance().getTextureManager().register(id, tex);
             w = width;
             h = height;

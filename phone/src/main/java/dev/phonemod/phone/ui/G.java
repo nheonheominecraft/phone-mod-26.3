@@ -26,6 +26,7 @@ public final class G {
     public static final int H = 380;
 
     private static final Identifier CIRCLE = Ids.of("textures/ui/circle.png");
+    private static final Identifier MASK = Ids.of("textures/ui/corner_mask.png");
     /** the font comes in several sharpness levels; we pick the one closest to 1:1 on screen */
     private static final int[] OVERSAMPLE = {2, 3, 4, 5, 6, 8};
     private static final Style[] TEXT = new Style[OVERSAMPLE.length], BOLD = new Style[OVERSAMPLE.length];
@@ -70,6 +71,19 @@ public final class G {
         g.fill(x + r, y, x + w - r, y + h, argb);
         g.fill(x, y + r, x + r, y + h - r, argb);
         g.fill(x + w - r, y + r, x + w, y + h - r, argb);
+    }
+
+    /** paints argb just outside the rounded corners of the rect, rounding off whatever is under it */
+    public void roundCorners(float x, float y, float w, float h, float r, int argb) {
+        var pose = g.pose();
+        float[][] at = {{x, y, 0, 0}, {x + w - r, y, 128, 0}, {x, y + h - r, 0, 128}, {x + w - r, y + h - r, 128, 128}};
+        for (float[] c : at) {
+            pose.pushMatrix();
+            pose.translate(c[0], c[1]);
+            pose.scale(r / 128f, r / 128f);
+            g.blit(RenderPipelines.GUI_TEXTURED, MASK, 0, 0, c[2], c[3], 128, 128, 128, 128, 256, 256, argb);
+            pose.popMatrix();
+        }
     }
 
     private void corner(int x, int y, int r, int u, int v, int argb) {
@@ -242,6 +256,24 @@ public final class G {
         pose.scale(w / rw, h / rh);
         g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, (float) u, (float) v, rw, rh, texW, texH);
         pose.popMatrix();
+    }
+
+    /** the texture's (u0,v0)-(u1,v1) part (0..1, may be flipped) stretched into the rect */
+    public void imageUV(Identifier tex, float x, float y, float w, float h, float u0, float u1, float v0, float v1) {
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(x, y);
+        pose.scale(w / 1000f, h / 1000f);
+        g.blit(tex, 0, 0, 1000, 1000, u0, u1, v0, v1);
+        pose.popMatrix();
+    }
+
+    /** like {@link #imageUV} but cropped to fill the rect, for a texture of aspect texW:texH */
+    public void coverUV(Identifier tex, float x, float y, float w, float h, float texW, float texH, boolean flipV) {
+        float s = Math.max(w / texW, h / texH);
+        float du = (1 - w / s / texW) / 2, dv = (1 - h / s / texH) / 2;
+        float v0 = dv, v1 = 1 - dv;
+        imageUV(tex, x, y, w, h, du, 1 - du, flipV ? v1 : v0, flipV ? v0 : v1);
     }
 
     /** image cropped to fill the rect (like CSS object-fit: cover) */

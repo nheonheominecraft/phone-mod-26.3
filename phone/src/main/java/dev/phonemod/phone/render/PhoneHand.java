@@ -45,6 +45,7 @@ public final class PhoneHand {
         if (hand != phoneHand) return false;
         float out = phone.outPrev + (phone.out - phone.outPrev) * pt;
         if (out <= 0.002f) { corners = null; return false; }
+        if (overlay()) return true; // drawn flat on the HUD (see PhoneMod#renderHud)
         float focus = phone.focusPrev + (phone.focus - phone.focusPrev) * pt;
         float e = focus * focus * (3 - 2 * focus);
         float o = 1 - (1 - out) * (1 - out);
@@ -87,6 +88,50 @@ public final class PhoneHand {
         corners = project(ps.last().pose(), PhoneMesh.screenCorners(w, DEPTH));
         ps.popPose();
         return true;
+    }
+
+    /**
+     * With a shader pack the hand is drawn into the finished picture, so the back camera would film
+     * the phone itself (a tunnel of phones). While it's on, the phone is drawn flat over the HUD instead.
+     */
+    public static boolean overlay() {
+        return Shaders.active() && dev.phonemod.phone.media.ViewCapture.worldFeed() && Phone.get().visible();
+    }
+
+    /** the flat phone for {@link #overlay()}: low in the corner while held, in the middle while in use */
+    public static void renderFlat(net.minecraft.client.gui.GuiGraphics gg, float pt) {
+        Phone phone = Phone.get();
+        Settings set = Settings.get();
+        Minecraft mc = Minecraft.getInstance();
+        float out = phone.outPrev + (phone.out - phone.outPrev) * pt;
+        float focus = phone.focusPrev + (phone.focus - phone.focusPrev) * pt;
+        float e = focus * focus * (3 - 2 * focus);
+        float o = 1 - (1 - out) * (1 - out);
+        int sw = gg.guiWidth(), sh = gg.guiHeight();
+        float ph = sh * (0.55f + 0.37f * e) * Math.min(1.4f, set.heldSize);
+        float k = ph / dev.phonemod.phone.ui.PhoneRenderer.OUT_H;
+        float pw = dev.phonemod.phone.ui.PhoneRenderer.OUT_W * k;
+        float side = set.rightHand ? sw - pw * 0.75f - sw * 0.04f : sw * 0.04f + pw * 0.25f;
+        float cx = lerp(side, sw / 2f, e);
+        float top = lerp(sh - ph * 0.62f, (sh - ph) / 2f, e) + (1 - o) * sh * 0.7f;
+        float x0 = cx - pw / 2, y0 = top;
+
+        dev.phonemod.phone.ui.G g = new dev.phonemod.phone.ui.G(gg, 1f);
+        int ri = Math.round(34 * k);
+        g.round(Math.round(x0), Math.round(y0), Math.round(pw), Math.round(ph), ri, set.caseColor | 0xFF000000);
+        float c = dev.phonemod.phone.ui.PhoneRenderer.CASE * k;
+        g.round(Math.round(x0 + c), Math.round(y0 + c), Math.round(pw - 2 * c), Math.round(ph - 2 * c),
+            Math.round((34 - dev.phonemod.phone.ui.PhoneRenderer.CASE) * k), 0xFF0B0B0C);
+        float in = (dev.phonemod.phone.ui.PhoneRenderer.CASE + dev.phonemod.phone.ui.PhoneRenderer.BEZEL) * k;
+        float sx = x0 + in, sy = y0 + in;
+        float sW = dev.phonemod.phone.ui.G.W * k, sH = dev.phonemod.phone.ui.G.H * k;
+        corners = new float[][]{{sx, sy}, {sx + sW, sy}, {sx + sW, sy + sH}, {sx, sy + sH}};
+        var pose = gg.pose();
+        pose.pushMatrix();
+        pose.translate(sx, sy);
+        dev.phonemod.phone.ui.PhoneRenderer.renderScreen(gg, k, mouseX, mouseY, pt);
+        pose.popMatrix();
+        g.roundCorners(sx, sy, sW, sH, 24 * k, 0xFF0B0B0C);
     }
 
     /** vanilla's first-person arm (ItemInHandRenderer#renderPlayerArm with no swing) */

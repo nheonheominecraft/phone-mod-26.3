@@ -7,10 +7,9 @@ import dev.phonemod.phone.data.PhoneData;
 import dev.phonemod.phone.media.DynImage;
 import dev.phonemod.phone.media.Images;
 import dev.phonemod.phone.media.ViewCapture;
+import dev.phonemod.phone.render.SelfieView;
 import dev.phonemod.phone.net.Frames;
 import dev.phonemod.phone.net.RelayClient;
-import net.minecraft.client.CameraType;
-import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvents;
 
 import java.util.UUID;
@@ -22,7 +21,7 @@ public final class CallManager {
     private static final CallManager INSTANCE = new CallManager();
     public static CallManager get() { return INSTANCE; }
 
-    public static final int VIDEO_W = 144, VIDEO_H = 256;
+    public static final int VIDEO_W = 252, VIDEO_H = 448;
 
     private State state = State.IDLE;
     private String callId, peer, peerName;
@@ -33,13 +32,12 @@ public final class CallManager {
     // controls
     private boolean muted, speaker, camOn, front;
     private boolean peerCam, peerMuted;
-    private CameraType savedCamera;
 
     // media
     private ViewCapture.Feed feed;
     private AudioIO audio;
-    private final DynImage remote = new DynImage("call_remote");
-    private final DynImage self = new DynImage("call_self");
+    private final DynImage remote = new DynImage("call_remote", true);
+    private final DynImage self = new DynImage("call_self", true);
     private volatile Images.Pixels pendingRemote, pendingSelf;
     private volatile long lastRemoteFrame;
     private int ringTicks;
@@ -252,11 +250,7 @@ public final class CallManager {
                 if (Phone.get().current() == CallApp.INSTANCE) Phone.get().back();
             }
         }
-        if (state == State.ACTIVE && camOn && front) {
-            // keep the selfie view if something else switched it
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.options.getCameraType() != CameraType.THIRD_PERSON_FRONT) mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
-        }
+        SelfieView.call = state == State.ACTIVE && camOn && front;
     }
 
     private void ring(boolean in) {
@@ -297,10 +291,10 @@ public final class CallManager {
     private void updateFeed() {
         if (camOn && feed == null) {
             final String id = callId;
-            feed = ViewCapture.open(VIDEO_W, VIDEO_H, 5, px -> {
+            feed = ViewCapture.open(VIDEO_W, VIDEO_H, 12, px -> {
                 pendingSelf = px;
                 try {
-                    byte[] jpg = Images.jpeg(Images.fromPixels(px.argb(), px.w(), px.h()), 0.5f);
+                    byte[] jpg = Images.jpeg(Images.fromPixels(px.argb(), px.w(), px.h()), 0.7f);
                     JsonObject o = RelayClient.msg("v");
                     o.addProperty("callId", id);
                     RelayClient.get().send(o, jpg);
@@ -313,15 +307,7 @@ public final class CallManager {
     }
 
     private void applyCameraView() {
-        Minecraft mc = Minecraft.getInstance();
-        boolean wantSelfie = state == State.ACTIVE && camOn && front;
-        if (wantSelfie) {
-            if (savedCamera == null) savedCamera = mc.options.getCameraType();
-            mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
-        } else if (savedCamera != null) {
-            mc.options.setCameraType(savedCamera);
-            savedCamera = null;
-        }
+        SelfieView.call = state == State.ACTIVE && camOn && front;
     }
 
     private void sendState() {

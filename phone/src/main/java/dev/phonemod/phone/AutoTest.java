@@ -80,6 +80,18 @@ public final class AutoTest {
         step("37b_dark_corner", mc -> { Settings.get().darkMode = true; Settings.get().caseColor = 0xFF7B3FE4; Phone.get().goHome(); }, null, 15, 0);
         step(null, mc -> { Settings.get().darkMode = false; Settings.get().caseColor = 0xFFD8202A; }, null, 1, 0);
         step("38_focus_camera", mc -> Phone.get().open("camera"), null, 30, 0);
+        step("38b_camera_selfie", mc -> click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 44), null, 40, 0);
+        step(null, mc -> log("selfie ready = " + dev.phonemod.phone.render.SelfieView.ready()), null, 1, 0);
+        step("38c_shaders_back_camera", mc -> { click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 44);
+            dev.phonemod.phone.render.Shaders.fake = true; }, null, 30, 0);
+        step("38d_shaders_held_camera", mc -> mc.setScreen(null), null, 25, 0);
+        step("38e_shaders_home", mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 25, 0);
+        step(null, mc -> { dev.phonemod.phone.render.Shaders.fake = false; dev.phonemod.phone.call.CallManager.get().call(BOB, "Notch", true); },
+            mc -> dev.phonemod.phone.call.CallManager.get().state() == dev.phonemod.phone.call.CallManager.State.ACTIVE, 20, 600);
+        step("38f_facetime_back", mc -> {}, null, 40, 0);
+        step("38g_facetime_selfie", mc -> dev.phonemod.phone.call.CallManager.get().flip(), null, 60, 0);
+        step(null, mc -> dev.phonemod.phone.call.CallManager.get().hangUp(), null, 50, 0);
+        step(null, mc -> Phone.get().open("camera"), null, 5, 0);
         step("39_held_blue", mc -> { Phone.get().goHome(); mc.setScreen(null); Settings.get().caseColor = 0xFF2F5BD3; }, null, 25, 0);
         step("40_look_down", mc -> mc.player.setXRot(50), null, 10, 0);
         step("41_third_person", mc -> { mc.player.setXRot(5); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 20, 0);

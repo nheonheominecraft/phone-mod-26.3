@@ -105,7 +105,7 @@ public final class Images {
         String key = path.toString() + "@" + maxSize;
         Entry e = CACHE.get(key);
         if (e == null) {
-            Entry ne = new Entry(new DynImage(path.getFileName().toString()));
+            Entry ne = new Entry(new DynImage(path.getFileName().toString(), true));
             CACHE.put(key, ne);
             WORKER.submit(() -> {
                 try {

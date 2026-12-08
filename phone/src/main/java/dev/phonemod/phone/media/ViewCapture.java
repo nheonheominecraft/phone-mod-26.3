@@ -1,6 +1,8 @@
 package dev.phonemod.phone.media;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.NativeImage;
+import dev.phonemod.phone.render.SelfieView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 
@@ -54,25 +56,54 @@ public final class ViewCapture {
         photoRequest = sink;
     }
 
-    /** call once per frame from GUI rendering */
+    /** true while something wants the back camera (what's in front of you) */
+    public static boolean worldFeed() {
+        return !FEEDS.isEmpty() && !SelfieView.active();
+    }
+
+    private static volatile boolean bgBusy;
+    private static long lastBg;
+
+    /** call once per frame, after the world and before the hand and GUI are drawn */
     public static void frame() {
         long nanos = System.nanoTime();
         if (nanos - lastFrameNanos < 2_000_000L) return; // already handled this frame
         lastFrameNanos = nanos;
-        if (busy) return;
+        Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
+        boolean selfie = SelfieView.active();
+
+        // the blurry background behind you on the front camera
+        if (selfie && !bgBusy && now - lastBg > 400) {
+            lastBg = now;
+            bgBusy = true;
+            try {
+                Screenshot.takeScreenshot(mc.getMainRenderTarget(), image -> Images.WORKER.submit(() -> {
+                    try {
+                        SelfieView.setBackground(sample(image, 27, 48));
+                    } finally {
+                        image.close();
+                        bgBusy = false;
+                    }
+                }));
+            } catch (Throwable t) {
+                bgBusy = false;
+            }
+        }
+
+        if (busy) return;
         Consumer<Images.Pixels> photo = photoRequest;
         boolean due = photo != null;
         for (Feed f : FEEDS) if (f.active && now - f.last >= f.intervalMs) due = true;
         if (!due) return;
+        RenderTarget source = selfie && SelfieView.ready() ? SelfieView.target() : mc.getMainRenderTarget();
 
         busy = true;
         photoRequest = null;
         List<Feed> feeds = FEEDS.stream().filter(f -> f.active && now - f.last >= f.intervalMs).toList();
         for (Feed f : feeds) f.last = now;
-        Minecraft mc = Minecraft.getInstance();
         try {
-            Screenshot.takeScreenshot(mc.getMainRenderTarget(), image -> Images.WORKER.submit(() -> {
+            Screenshot.takeScreenshot(source, image -> Images.WORKER.submit(() -> {
                 try {
                     for (Feed f : feeds) if (f.active) f.sink.accept(sample(image, f.width, f.height));
                     if (photo != null) {
@@ -101,23 +132,25 @@ public final class ViewCapture {
         int x0 = (iw - cw) / 2, y0 = (ih - ch) / 2;
         int[] out = new int[w * h];
         float sx = (float) cw / w, sy = (float) ch / h;
-        boolean box = sx >= 2 && sy >= 2;
+        // average every source pixel under each output pixel (sharp, no shimmering)
+        int stepX = Math.max(1, (int) sx), stepY = Math.max(1, (int) sy);
+        int maxX = x0 + cw - 1, maxY = y0 + ch - 1;
         for (int y = 0; y < h; y++) {
             int py = y0 + (int) (y * sy);
             for (int x = 0; x < w; x++) {
                 int px = x0 + (int) (x * sx);
-                int c;
-                if (box) {
-                    int a = img.getPixel(px, py), b = img.getPixel(px + 1, py);
-                    int d = img.getPixel(px, py + 1), e = img.getPixel(px + 1, py + 1);
-                    int r = ((a >> 16 & 255) + (b >> 16 & 255) + (d >> 16 & 255) + (e >> 16 & 255)) >> 2;
-                    int gg = ((a >> 8 & 255) + (b >> 8 & 255) + (d >> 8 & 255) + (e >> 8 & 255)) >> 2;
-                    int bb = ((a & 255) + (b & 255) + (d & 255) + (e & 255)) >> 2;
-                    c = 0xFF000000 | r << 16 | gg << 8 | bb;
-                } else {
-                    c = 0xFF000000 | img.getPixel(px, py);
+                int r = 0, gg = 0, bb = 0, n = 0;
+                for (int dy = 0; dy < stepY; dy++) {
+                    int yy = Math.min(maxY, py + dy);
+                    for (int dx = 0; dx < stepX; dx++) {
+                        int c = img.getPixel(Math.min(maxX, px + dx), yy);
+                        r += c >> 16 & 255;
+                        gg += c >> 8 & 255;
+                        bb += c & 255;
+                        n++;
+                    }
                 }
-                out[y * w + x] = c;
+                out[y * w + x] = 0xFF000000 | (r / n) << 16 | (gg / n) << 8 | (bb / n);
             }
         }
         return new Images.Pixels(out, w, h);

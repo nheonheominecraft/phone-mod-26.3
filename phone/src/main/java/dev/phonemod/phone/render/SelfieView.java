@@ -1,0 +1,151 @@
+package dev.phonemod.phone.render;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import dev.phonemod.phone.Ids;
+import dev.phonemod.phone.media.DynImage;
+import dev.phonemod.phone.media.Images;
+import dev.phonemod.phone.mixin.GameRendererAccessor;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.fog.FogRenderer;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/**
+ * The front camera: your own player, head and shoulders, facing you, in front of a soft blurred
+ * background. Drawn every frame it's needed into its own texture, which the camera and FaceTime show
+ * and which photos and the video sent to the other person are read from.
+ */
+public final class SelfieView {
+    public static final Identifier ID = Ids.of("dyn/selfie");
+    /** who wants the front camera right now */
+    public static volatile boolean camera, call;
+
+    private static TextureTarget target;
+    private static Tex tex;
+    private static final DynImage background = new DynImage("selfie_bg", true);
+    private static volatile Images.Pixels pendingBg;
+    private static boolean warned;
+
+    private SelfieView() {}
+
+    public static boolean active() {
+        return (camera || call) && Minecraft.getInstance().level != null;
+    }
+
+    /** the texture (rows are bottom-up, so draw with V flipped), or null before the first frame */
+    public static RenderTarget target() { return target; }
+
+    public static boolean ready() { return target != null; }
+
+    public static int width() { return target == null ? 9 : target.width; }
+
+    public static int height() { return target == null ? 16 : target.height; }
+
+    /** a small capture of the world, used blurred behind you */
+    public static void setBackground(Images.Pixels px) { pendingBg = px; }
+
+    /** draw the selfie into the corner of the main framebuffer, copy it out, then clear the framebuffer */
+    static void update(GameRenderer gameRenderer, float pt) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null) return;
+        try {
+            RenderTarget main = mc.getMainRenderTarget();
+            int gs = mc.getWindow().getGuiScale();
+            int ph = Math.min(960, main.height);
+            int pw = Math.min(main.width, Math.round(ph * 9f / 16f));
+            int bw = Math.max(9, pw / gs), bh = Math.max(16, Math.round(bw * 16f / 9f));
+            pw = bw * gs;
+            ph = bh * gs;
+            if (ph > main.height || pw > main.width) return;
+            ensure(pw, ph);
+
+            Images.Pixels p = pendingBg;
+            if (p != null) { pendingBg = null; background.set(p.argb(), p.w(), p.h()); }
+
+            GameRendererAccessor acc = (GameRendererAccessor) gameRenderer;
+            GuiRenderState state = acc.phone$guiRenderState();
+            state.reset();
+            GuiGraphics gg = new GuiGraphics(mc, state, -1, -1);
+            if (background.ready()) {
+                // mirrored: it's what's behind you
+                gg.blit(background.id, 0, 0, bw, bh, 1f, 0f, 0f, 1f);
+                gg.fill(0, 0, bw, bh, 0x22000000);
+            } else {
+                gg.fillGradient(0, 0, bw, bh, 0xFF7FA8D8, 0xFFB9CDE0);
+            }
+
+            EntityRenderer<? super LocalPlayer, ?> renderer = mc.getEntityRenderDispatcher().getRenderer(player);
+            EntityRenderState rs = renderer.createRenderState(player, pt);
+            rs.lightCoords = 0xF000F0;
+            rs.shadowPieces.clear();
+            rs.outlineColor = 0;
+            if (rs instanceof LivingEntityRenderState l) {
+                // facing the phone; the head follows where you look a little
+                float headYaw = Mth.wrapDegrees(player.getYHeadRot() - player.yBodyRot);
+                l.bodyRot = 180f;
+                l.yRot = Mth.clamp(-headYaw * 0.5f, -25f, 25f);
+                l.xRot = Mth.clamp(player.getXRot() * 0.35f, -12f, 18f);
+                l.boundingBoxWidth /= l.scale;
+                l.boundingBoxHeight /= l.scale;
+                l.scale = 1f;
+            }
+            // eyes a bit above the middle, shoulders at the bottom
+            float scale = bw * 1.15f;
+            float eye = player.getEyeHeight() / Math.max(0.01f, player.getScale());
+            Vector3f translate = new Vector3f(0, eye - 0.12f, 0);
+            gg.submitEntityRenderState(rs, scale, translate, new Quaternionf().rotateZ((float) Math.PI), new Quaternionf(),
+                0, 0, bw, bh);
+
+            acc.phone$guiRenderer().render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
+            state.reset();
+
+            CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
+            enc.copyTextureToTexture(main.getColorTexture(), target.getColorTexture(), 0, 0, 0, 0, main.height - ph, pw, ph);
+            enc.clearColorAndDepthTextures(main.getColorTexture(), 0, main.getDepthTexture(), 1.0);
+        } catch (Throwable t) {
+            if (!warned) { warned = true; System.err.println("[phone] selfie failed: " + t); t.printStackTrace(); }
+        }
+    }
+
+    private static void ensure(int w, int h) {
+        if (target != null && target.width == w && target.height == h) return;
+        if (target != null) target.destroyBuffers();
+        target = new TextureTarget("Phone selfie", w, h, false);
+        if (tex == null) {
+            tex = new Tex();
+            Minecraft.getInstance().getTextureManager().register(ID, tex);
+        }
+        tex.point(target);
+    }
+
+    /** shows the selfie target's colour texture under {@link #ID} */
+    private static final class Tex extends AbstractTexture {
+        void point(RenderTarget t) {
+            texture = t.getColorTexture();
+            textureView = t.getColorTextureView();
+            sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        }
+
+        @Override
+        public void close() {
+            // the render target owns the texture
+            texture = null;
+            textureView = null;
+        }
+    }
+}

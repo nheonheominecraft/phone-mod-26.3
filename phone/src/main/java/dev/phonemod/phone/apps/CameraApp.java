@@ -7,8 +7,7 @@ import dev.phonemod.phone.media.Images;
 import dev.phonemod.phone.media.Photos;
 import dev.phonemod.phone.media.ViewCapture;
 import dev.phonemod.phone.ui.G;
-import net.minecraft.client.CameraType;
-import net.minecraft.client.Minecraft;
+import dev.phonemod.phone.render.SelfieView;
 import net.minecraft.sounds.SoundEvents;
 
 import java.nio.file.Path;
@@ -16,10 +15,9 @@ import java.util.List;
 
 public final class CameraApp extends BaseApp {
     private ViewCapture.Feed feed;
-    private final DynImage view = new DynImage("viewfinder");
+    private final DynImage view = new DynImage("viewfinder", true);
     private volatile Images.Pixels pending;
     private boolean selfie;
-    private CameraType saved;
     private long flashAt;
     private volatile boolean saving;
 
@@ -30,7 +28,7 @@ public final class CameraApp extends BaseApp {
 
     @Override
     public void onOpen() {
-        if (feed == null) feed = ViewCapture.open(180, 320, 15, px -> pending = px);
+        if (feed == null) feed = ViewCapture.open(360, 640, 20, px -> pending = px);
         applyView();
     }
 
@@ -42,17 +40,11 @@ public final class CameraApp extends BaseApp {
     }
 
     private void applyView() {
-        if (!selfie) { restoreView(); return; }
-        Minecraft mc = Minecraft.getInstance();
-        if (saved == null) saved = mc.options.getCameraType();
-        mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+        SelfieView.camera = selfie;
     }
 
     private void restoreView() {
-        if (saved != null) {
-            Minecraft.getInstance().options.setCameraType(saved);
-            saved = null;
-        }
+        SelfieView.camera = false;
     }
 
     @Override
@@ -61,7 +53,11 @@ public final class CameraApp extends BaseApp {
         Images.Pixels p = pending;
         if (p != null) { pending = null; view.set(p.argb(), p.w(), p.h()); }
         int vy = 34, vh = G.H - 34 - 86;
-        if (view.ready()) g.cover(view.id, 0, vy, G.W, vh, view.width(), view.height());
+        if (selfie && SelfieView.ready()) {
+            g.coverUV(SelfieView.ID, 0, vy, G.W, vh, SelfieView.width(), SelfieView.height(), true);
+        } else if (!selfie && view.ready()) {
+            g.cover(view.id, 0, vy, G.W, vh, view.width(), view.height());
+        }
 
         long since = System.currentTimeMillis() - flashAt;
         if (since < 180) g.fill(0, vy, G.W, vh, ((int) (255 * (1 - since / 180f)) << 24) | 0xFFFFFF);
