@@ -26,8 +26,17 @@ public final class G {
     public static final int H = 380;
 
     private static final Identifier CIRCLE = Ids.of("textures/ui/circle.png");
-    private static final Style TEXT = Style.EMPTY.withFont(new FontDescription.Resource(Ids.of("text")));
-    private static final Style BOLD = Style.EMPTY.withFont(new FontDescription.Resource(Ids.of("bold")));
+    /** the font comes in several sharpness levels; we pick the one closest to 1:1 on screen */
+    private static final int[] OVERSAMPLE = {2, 3, 4, 5, 6, 8};
+    private static final Style[] TEXT = new Style[OVERSAMPLE.length], BOLD = new Style[OVERSAMPLE.length];
+    static {
+        for (int i = 0; i < OVERSAMPLE.length; i++) {
+            TEXT[i] = Style.EMPTY.withFont(new FontDescription.Resource(Ids.of("text_" + OVERSAMPLE[i])));
+            BOLD[i] = Style.EMPTY.withFont(new FontDescription.Resource(Ids.of("bold_" + OVERSAMPLE[i])));
+        }
+    }
+    /** index into OVERSAMPLE for the text being drawn right now */
+    private int sharp = 3;
     /** emoji box size and advance relative to the text size */
     private static final float EMOJI = 9.5f, EMOJI_ADV = 10.5f;
 
@@ -76,8 +85,16 @@ public final class G {
 
     // ---------- text ----------
 
-    private static Component run(String s, boolean bold) {
-        return Component.literal(s).withStyle(bold ? BOLD : TEXT);
+    private Component run(String s, boolean bold) {
+        return Component.literal(s).withStyle(bold ? BOLD[sharp] : TEXT[sharp]);
+    }
+
+    /** real screen pixels per text unit, for picking the font sharpness */
+    private void pickSharpness(float size) {
+        double px = scale * size * Minecraft.getInstance().getWindow().getGuiScale();
+        int best = 0;
+        for (int i = 1; i < OVERSAMPLE.length; i++) if (Math.abs(OVERSAMPLE[i] - px) < Math.abs(OVERSAMPLE[best] - px)) best = i;
+        sharp = best;
     }
 
     /** width at size 1 */
@@ -114,6 +131,7 @@ public final class G {
     public void bold(String s, float x, float y, int argb, float size) { draw(s, x, y, argb, size, true); }
 
     private void draw(String s, float x, float y, int argb, float size, boolean bold) {
+        pickSharpness(size);
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(x, y);
