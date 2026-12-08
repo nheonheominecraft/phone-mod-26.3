@@ -69,7 +69,7 @@ public final class SettingsApp extends BaseApp {
     private void row(G g, int i, int rows, String icon, int iconBg, String label, String value, Runnable r) {
         int ry = y + i * 22;
         g.round(16, ry + 4, 14, 14, 3, iconBg);
-        if (icon != null) g.image(Ids.of("textures/ui/" + icon + ".png"), 18, ry + 6, 10, 10, 32, 32);
+        if (icon != null) g.image(Ids.of("textures/ui/" + icon + ".png"), 18, ry + 6, 10, 10, 64, 64);
         g.text(label, 36, ry + 7, Theme.text(), 0.7f);
         if (value != null) g.right(g.ellipsize(value, 60, 0.6f) + "  >", G.W - 16, ry + 8, Theme.sub(), 0.6f);
         if (i < rows - 1) g.hline(36, ry + 21, G.W - 46, Theme.line());

@@ -183,7 +183,7 @@ public final class ContactsApp extends BaseApp {
         for (int i = 0; i < 3; i++) {
             int bx = 12 + i * (bw + 6);
             g.round(bx, by, bw, 32, 7, Theme.card());
-            g.image(Ids.of("textures/ui/" + icons[i] + ".png"), bx + bw / 2f - 6, by + 5, 12, 12, 32, 32);
+            g.image(Ids.of("textures/ui/" + icons[i] + ".png"), bx + bw / 2f - 6, by + 5, 12, 12, 64, 64);
             g.center(labels[i], bx + bw / 2f, by + 21, Theme.BLUE, 0.55f);
             final int k = i;
             hit(bx, by, bw, 32, () -> {

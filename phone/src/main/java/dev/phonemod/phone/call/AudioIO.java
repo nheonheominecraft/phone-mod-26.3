@@ -22,7 +22,7 @@ public final class AudioIO {
     private volatile boolean muted;
     private volatile float volume = 1f;
     private Thread micThread, playThread;
-    private final ArrayBlockingQueue<byte[]> playQueue = new ArrayBlockingQueue<>(25);
+    private final ArrayBlockingQueue<byte[]> playQueue = new ArrayBlockingQueue<>(40);
     private final Consumer<byte[]> sender;
     private volatile String micProblem;
 
@@ -70,6 +70,7 @@ public final class AudioIO {
         try {
             long gateUntil = 0;
             byte[] buf = new byte[CHUNK];
+            byte[] prev = null; // one chunk of pre-roll so word starts aren't clipped
             while (running) {
                 if (VoiceBridge.active()) {
                     // Simple Voice Chat is feeding us; release our own mic
@@ -100,8 +101,13 @@ public final class AudioIO {
                 }
                 double rms = Math.sqrt(sum / (buf.length / 2.0));
                 long now = System.currentTimeMillis();
-                if (rms > 250) gateUntil = now + 400;
-                if (now < gateUntil) sender.accept(buf.clone());
+                boolean wasOpen = now < gateUntil;
+                if (rms > 160) gateUntil = now + 800;
+                if (now < gateUntil) {
+                    if (!wasOpen && prev != null) sender.accept(prev);
+                    sender.accept(buf.clone());
+                }
+                prev = buf.clone();
             }
         } catch (InterruptedException ignored) {
         } finally {
@@ -122,26 +128,31 @@ public final class AudioIO {
         SourceDataLine line = null;
         try {
             line = AudioSystem.getSourceDataLine(FORMAT);
-            line.open(FORMAT, CHUNK * 12);
+            line.open(FORMAT, CHUNK * 16);
             line.start();
             boolean primed = false;
+            int missed = 0;
+            byte[] last = null;
             while (running) {
                 if (!primed) {
-                    if (playQueue.size() < 3) { Thread.sleep(10); continue; }
+                    // wait until ~100 ms is buffered, so small network hiccups don't cause gaps
+                    if (playQueue.size() < 5) { Thread.sleep(5); continue; }
                     primed = true;
+                    missed = 0;
                 }
-                byte[] chunk = playQueue.poll(200, TimeUnit.MILLISECONDS);
-                if (chunk == null) { primed = false; continue; }
+                // keep latency bounded: if we fell far behind, skip ahead
+                while (playQueue.size() > 14) playQueue.poll();
+                byte[] chunk = playQueue.poll(30, TimeUnit.MILLISECONDS);
+                if (chunk == null) {
+                    // nothing arrived in time: fill with a faded copy of the last chunk instead of a hard gap
+                    if (++missed > 8 || last == null) { primed = false; last = null; continue; }
+                    chunk = fade(last, 1f - missed / 8f);
+                } else {
+                    missed = 0;
+                    last = chunk;
+                }
                 float v = volume * Settings.get().callVolume;
-                if (v != 1f) {
-                    chunk = chunk.clone();
-                    for (int i = 0; i + 1 < chunk.length; i += 2) {
-                        int s = (short) ((chunk[i] & 255) | (chunk[i + 1] << 8));
-                        s = Math.max(-32768, Math.min(32767, Math.round(s * v)));
-                        chunk[i] = (byte) s;
-                        chunk[i + 1] = (byte) (s >> 8);
-                    }
-                }
+                if (v != 1f) chunk = fade(chunk, v);
                 line.write(chunk, 0, chunk.length);
             }
         } catch (InterruptedException ignored) {
@@ -150,5 +161,17 @@ public final class AudioIO {
         } finally {
             if (line != null) { line.drain(); line.close(); }
         }
+    }
+
+    private static byte[] fade(byte[] in, float v) {
+        byte[] out = new byte[in.length];
+        for (int i = 0; i + 1 < in.length; i += 2) {
+            int s = (short) ((in[i] & 255) | (in[i + 1] << 8));
+            s = Math.max(-32768, Math.min(32767, Math.round(s * v)));
+            out[i] = (byte) s;
+            out[i + 1] = (byte) (s >> 8);
+        }
+        return out;
+    }
     }
 }

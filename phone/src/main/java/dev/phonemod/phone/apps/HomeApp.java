@@ -56,7 +56,7 @@ public final class HomeApp extends BaseApp {
 
     private void icon(G g, App app, int x, int y, int mx, int my) {
         boolean hover = mx >= x && my >= y && mx < x + ICON && my < y + ICON;
-        g.image(app.icon(), x, y, ICON, ICON, 64, 64);
+        g.image(app.icon(), x, y, ICON, ICON, 128, 128);
         if (hover) g.round(x, y, ICON, ICON, 8, 0x30000000);
         int badge = badge(app);
         if (badge > 0) {

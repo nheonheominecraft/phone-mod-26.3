@@ -29,10 +29,10 @@ public final class TextField {
         }
         // show the end of the text if it's too long
         String shown = text;
-        while (shown.length() > 0 && g.textWidth(shown) * size > inner - 4) shown = shown.substring(1);
+        while (shown.length() > 0 && g.width(shown, size, false) > inner - 4) shown = shown.substring(shown.offsetByCodePoints(0, 1));
         g.text(shown, tx, ty, Theme.text(), size);
         if (focused && (System.currentTimeMillis() / 500) % 2 == 0) {
-            int cx = (int) (tx + g.textWidth(shown) * size + 1);
+            int cx = (int) (tx + g.width(shown, size, false) + 1);
             g.fill(cx, ty - 1, 1, (int) (9 * size) + 1, Theme.BLUE);
         }
     }
@@ -57,7 +57,10 @@ public final class TextField {
                     int i = t.lastIndexOf(' ');
                     text = i < 0 ? "" : t.substring(0, i + 1);
                 } else if (!text.isEmpty()) {
-                    text = text.substring(0, text.length() - 1);
+                    int cut = text.offsetByCodePoints(text.length(), -1);
+                    // also drop a variation selector / joiner left behind
+                    while (cut > 0 && Emoji.isJoiner(text.codePointBefore(cut))) cut = text.offsetByCodePoints(cut, -1);
+                    text = text.substring(0, cut);
                 }
                 return true;
             }
@@ -84,8 +87,8 @@ public final class TextField {
         return true;
     }
 
-    private void insert(String s) {
+    public void insert(String s) {
         text = (text + s);
-        if (text.length() > maxLength) text = text.substring(0, maxLength);
+        if (text.length() > maxLength) text = text.substring(0, text.offsetByCodePoints(0, Math.min(text.codePointCount(0, text.length()), maxLength)));
     }
 }

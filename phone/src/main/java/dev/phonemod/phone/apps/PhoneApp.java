@@ -45,7 +45,7 @@ public final class PhoneApp extends BaseApp {
                     if (c.seconds > 0) kind += "  " + c.seconds / 60 + ":" + String.format("%02d", c.seconds % 60);
                     g.text(kind, 40, y + 17, Theme.sub(), 0.5f);
                     g.right(ago(c.ts), G.W - 22, y + 11, Theme.sub(), 0.55f);
-                    g.image(Ids.of("textures/ui/" + (c.video ? "facetime_blue" : "phone_blue") + ".png"), G.W - 18, y + 9, 10, 10, 32, 32);
+                    g.image(Ids.of("textures/ui/" + (c.video ? "facetime_blue" : "phone_blue") + ".png"), G.W - 18, y + 9, 10, 10, 64, 64);
                     String uuid = c.uuid, name = d.nameOf(c.uuid).equals("Unknown") ? c.name : d.nameOf(c.uuid);
                     hit(0, Math.max(y, viewTop), G.W, 30, () -> CallManager.get().call(uuid, name, facetime || c.video));
                     g.hline(40, y + 30, G.W - 40, Theme.line());
@@ -62,8 +62,8 @@ public final class PhoneApp extends BaseApp {
                     dot(g, 31, y + 24, p.online);
                     g.text(g.ellipsize(p.name, 100, 0.8f), 40, y + 7, Theme.text(), 0.8f);
                     g.text(p.online ? "Online" : "Offline", 40, y + 18, Theme.sub(), 0.5f);
-                    g.image(Ids.of("textures/ui/phone_blue.png"), G.W - 42, y + 9, 12, 12, 32, 32);
-                    g.image(Ids.of("textures/ui/facetime_blue.png"), G.W - 22, y + 9, 12, 12, 32, 32);
+                    g.image(Ids.of("textures/ui/phone_blue.png"), G.W - 42, y + 9, 12, 12, 64, 64);
+                    g.image(Ids.of("textures/ui/facetime_blue.png"), G.W - 22, y + 9, 12, 12, 64, 64);
                     String uuid = p.uuid, name = p.name;
                     hit(0, Math.max(y, viewTop), G.W - 50, 30, () -> CallManager.get().call(uuid, name, facetime));
                     hit(G.W - 48, Math.max(y, viewTop), 22, 30, () -> CallManager.get().call(uuid, name, false));

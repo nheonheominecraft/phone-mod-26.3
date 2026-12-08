@@ -24,7 +24,6 @@ public final class RelayClient {
     private volatile String stateText = "No relay server set";
     private volatile Socket socket;
     private volatile DataOutputStream out;
-    private final Object writeLock = new Object();
     private Thread thread;
     private volatile boolean wake;
     private Consumer<Frames.Frame> listener = f -> {};
@@ -62,19 +61,39 @@ public final class RelayClient {
         send(o, null);
     }
 
+    private record Out(JsonObject json, byte[] data) {}
+    /** control messages and voice go first; video waits and old video frames are dropped */
+    private final java.util.concurrent.LinkedBlockingDeque<Out> urgent = new java.util.concurrent.LinkedBlockingDeque<>();
+    private final java.util.concurrent.LinkedBlockingDeque<Out> video = new java.util.concurrent.LinkedBlockingDeque<>();
+    private final Object outSignal = new Object();
+
     /** @return false if not connected (the frame is dropped) */
     public boolean send(JsonObject json, byte[] data) {
-        DataOutputStream o = out;
-        if (o == null || state != State.CONNECTED) return false;
-        synchronized (writeLock) {
-            try {
-                Frames.write(o, json, data);
-                return true;
-            } catch (IOException e) {
-                Socket s = socket;
-                if (s != null) try { s.close(); } catch (IOException ignored) {}
-                return false;
+        if (out == null || state != State.CONNECTED) return false;
+        String t = json.has("t") ? json.get("t").getAsString() : "";
+        if (t.equals("v")) {
+            video.offer(new Out(json, data));
+            while (video.size() > 1) video.pollFirst();
+        } else {
+            urgent.offer(new Out(json, data));
+        }
+        synchronized (outSignal) { outSignal.notifyAll(); }
+        return true;
+    }
+
+    private void writerLoop(Socket s, DataOutputStream o) {
+        try {
+            while (socket == s && !s.isClosed()) {
+                Out next = urgent.poll();
+                if (next == null) next = video.poll();
+                if (next == null) {
+                    synchronized (outSignal) { if (urgent.isEmpty() && video.isEmpty()) outSignal.wait(200); }
+                    continue;
+                }
+                Frames.write(o, next.json(), next.data());
             }
+        } catch (Exception e) {
+            try { s.close(); } catch (IOException ignored) {}
         }
     }
 
@@ -176,8 +195,13 @@ public final class RelayClient {
         if (!first.type().equals("welcome")) throw new IOException("unexpected " + first.type());
         myUuid = first.str("uuid");
         myName = first.str("name");
+        urgent.clear();
+        video.clear();
         out = o;
         setState(State.CONNECTED, "Connected");
+        Thread writer = new Thread(() -> writerLoop(s, o), "phone-relay-writer");
+        writer.setDaemon(true);
+        writer.start();
         Minecraft.getInstance().execute(() -> listener.accept(first));
 
         // keepalive

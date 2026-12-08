@@ -63,6 +63,9 @@ public final class PhoneClientTest implements FabricClientGameTest {
         ctx.waitFor(mc -> PhoneData.get().thread(BOB, null).messages.size() >= 4, 400);
         ctx.waitTicks(30);
         shot(ctx, "04_messages");
+        ctx.runOnClient(mc -> { Net.sendText(BOB, "\uD83D\uDD25 that's crazy \uD83D\uDE02\uD83D\uDE02"); MessagesApp.INSTANCE.openEmoji(); });
+        ctx.waitTicks(30);
+        shot(ctx, "04b_emoji_keyboard");
         ctx.runOnClient(mc -> MessagesApp.INSTANCE.back());
         ctx.waitTicks(5);
         shot(ctx, "05_message_list");

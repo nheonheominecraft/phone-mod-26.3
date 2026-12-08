@@ -8,6 +8,7 @@ import dev.phonemod.phone.media.Images;
 import dev.phonemod.phone.media.Photos;
 import dev.phonemod.phone.net.Net;
 import dev.phonemod.phone.net.RelayClient;
+import dev.phonemod.phone.ui.Emoji;
 import dev.phonemod.phone.ui.G;
 import dev.phonemod.phone.ui.TextField;
 import dev.phonemod.phone.ui.Theme;
@@ -27,6 +28,11 @@ public final class MessagesApp extends BaseApp {
     private final TextField input = new TextField("iMessage");
     private final TextField search = new TextField("Search");
     private int lastCount = -1;
+    private boolean emojiOpen;
+    private float emojiScroll;
+    private String emojiJump;
+    private final TextField emojiSearch = new TextField("Search Emoji");
+    private static final int EMOJI_H = 172;
     private float pickerScroll;
 
     public MessagesApp() {
@@ -47,6 +53,9 @@ public final class MessagesApp extends BaseApp {
         return Phone.get().mode() != Phone.Mode.AWAY && Phone.get().current() == this
             && (view == View.THREAD || view == View.PICKER) && uuid.equals(thread);
     }
+
+    /** opens the emoji keyboard (used by the in-game test) */
+    public void openEmoji() { emojiOpen = true; emojiScroll = 0; }
 
     public void openThread(String uuid) {
         thread = uuid;
@@ -69,10 +78,11 @@ public final class MessagesApp extends BaseApp {
     }
 
     @Override
-    public boolean typing() { return input.focused || search.focused; }
+    public boolean typing() { return input.focused || search.focused || emojiSearch.focused; }
 
     @Override
     public boolean back() {
+        if (emojiOpen) { emojiOpen = false; emojiSearch.focused = false; return true; }
         input.focused = false;
         search.focused = false;
         switch (view) {
@@ -84,18 +94,26 @@ public final class MessagesApp extends BaseApp {
 
     @Override
     protected void press(double x, double y) {
-        if (view == View.THREAD) input.click(x, y);
+        if (view == View.THREAD) {
+            boolean wasSearch = emojiSearch.focused;
+            if (emojiOpen) emojiSearch.click(x, y);
+            if (!emojiSearch.focused) input.click(x, y);
+            if (emojiSearch.focused) input.focused = false;
+            if (wasSearch && !emojiSearch.focused && !input.focused && y > G.H - EMOJI_H) emojiSearch.focused = false;
+        }
         if (view == View.LIST) search.click(x, y);
     }
 
     @Override
     public boolean keyPressed(int key, int mods) {
+        if (emojiSearch.key(key, mods)) return true;
         if (input.key(key, mods)) return true;
         return search.key(key, mods);
     }
 
     @Override
     public boolean charTyped(char c) {
+        if (emojiSearch.chr(c)) { emojiScroll = 0; return true; }
         if (input.chr(c)) return true;
         return search.chr(c);
     }
@@ -197,7 +215,7 @@ public final class MessagesApp extends BaseApp {
         PhoneData.Person person = d.contacts.get(thread);
 
         int top = App.STATUS + 42;
-        int bottom = G.H - 34;
+        int bottom = G.H - 34 - (emojiOpen ? EMOJI_H - 10 : 0);
         viewTop = top;
         viewBottom = bottom;
 
@@ -301,8 +319,8 @@ public final class MessagesApp extends BaseApp {
         if (person != null && person.status != null && person.online)
             g.center(g.ellipsize(person.status, 120, 0.45f), G.W / 2f, App.STATUS + 31, Theme.sub(), 0.45f);
         // call + facetime buttons
-        g.image(dev.phonemod.phone.Ids.of("textures/ui/facetime_blue.png"), G.W - 42, App.STATUS + 6, 14, 14, 32, 32);
-        g.image(dev.phonemod.phone.Ids.of("textures/ui/phone_blue.png"), G.W - 22, App.STATUS + 6, 14, 14, 32, 32);
+        g.image(dev.phonemod.phone.Ids.of("textures/ui/facetime_blue.png"), G.W - 42, App.STATUS + 6, 14, 14, 64, 64);
+        g.image(dev.phonemod.phone.Ids.of("textures/ui/phone_blue.png"), G.W - 22, App.STATUS + 6, 14, 14, 64, 64);
         String tid = thread;
         hit(G.W - 44, App.STATUS + 2, 18, 22, () -> dev.phonemod.phone.call.CallManager.get().call(tid, name, true));
         hit(G.W - 24, App.STATUS + 2, 18, 22, () -> dev.phonemod.phone.call.CallManager.get().call(tid, name, false));
@@ -314,13 +332,114 @@ public final class MessagesApp extends BaseApp {
         // input row
         g.fill(0, bottom, G.W, G.H - bottom, Theme.bg());
         g.circle(16, bottom + 13, 9, Theme.field());
-        g.center("+", 16, bottom + 9, Theme.sub(), 1f);
-        hit(6, bottom + 3, 20, 20, () -> { view = View.PICKER; pickerScroll = 0; input.focused = false; });
-        input.render(g, 30, bottom + 5, G.W - 58, 17, 0.75f);
+        g.center("+", 16, bottom + 8.5f, Theme.sub(), 1.1f);
+        hit(6, bottom + 3, 20, 20, () -> { view = View.PICKER; pickerScroll = 0; input.focused = false; emojiOpen = false; });
+        input.render(g, 30, bottom + 5, G.W - 58, 17, 0.8f);
+        // emoji button inside the right end of the field
+        Emoji.Entry smile = Emoji.get(0x1F600);
+        if (smile != null) {
+            Emoji.draw(g, smile, G.W - 44, bottom + 7.5f, 12);
+        }
+        hit(G.W - 48, bottom + 3, 20, 20, () -> { emojiOpen = !emojiOpen; emojiScroll = 0; if (emojiOpen) input.focused = true; });
         boolean canSend = !input.text.isBlank();
         g.circle(G.W - 16, bottom + 13, 8, canSend ? Theme.BLUE : Theme.line());
-        g.center("^", G.W - 16, bottom + 10, 0xFFFFFFFF, 0.9f);
+        g.center("\u2191", G.W - 16, bottom + 8.5f, 0xFFFFFFFF, 1f);
         if (canSend) hit(G.W - 26, bottom + 3, 20, 20, () -> input.onSubmit.accept(input.text.trim()));
+
+        if (emojiOpen) drawEmoji(g, bottom + 26);
+    }
+
+    // ---------- emoji keyboard ----------
+
+    private void drawEmoji(G g, int top) {
+        int h = G.H - top;
+        g.fill(0, top, G.W, h, Theme.dark() ? 0xFF1C1C1E : 0xFFF2F2F6);
+        g.hline(0, top, G.W, Theme.line());
+        emojiSearch.render(g, 8, top + 5, G.W - 16, 15, 0.7f);
+
+        int gridX = 24, gridTop = top + 25, gridBottom = G.H - 12;
+        int cols = 8;
+        float cell = (G.W - gridX - 6) / (float) cols;
+
+        // category rail
+        int[] railIcons = {0x1F552, 0x1F600, 0x1F44B, 0x2764, 0x1F43B, 0x1F354, 0x26BD};
+        for (int i = 0; i < Emoji.CATEGORIES.size(); i++) {
+            int ry = gridTop + 2 + i * 17;
+            Emoji.Entry e = Emoji.get(railIcons[i]);
+            String cat = Emoji.CATEGORIES.get(i);
+            if (e != null) Emoji.draw(g, e, 6, ry, 12);
+            else g.center("\u25F7", 12, ry + 2, Theme.sub(), 1f);
+            hit(2, ry - 2, 20, 16, () -> { emojiJump = cat; emojiSearch.text = ""; });
+        }
+
+        // grid content: sections, or search results
+        java.util.List<Object> items = new java.util.ArrayList<>(); // String = section title, Entry = emoji
+        String q = emojiSearch.text.trim();
+        if (!q.isEmpty()) {
+            items.add("RESULTS");
+            items.addAll(Emoji.search(q));
+        } else {
+            java.util.List<Emoji.Entry> recent = new java.util.ArrayList<>();
+            for (int cp : dev.phonemod.phone.data.Settings.get().recentEmoji) { Emoji.Entry e = Emoji.get(cp); if (e != null) recent.add(e); }
+            if (recent.isEmpty()) for (int cp : new int[]{0x1F62D, 0x1F602, 0x1F60D, 0x2764, 0x1F480, 0x1F525, 0x1F64F, 0x1F44D, 0x2728, 0x1F440, 0x1F4AF, 0x1F389, 0x1F923, 0x1F97A, 0x1F60E, 0x1F914}) {
+                Emoji.Entry e = Emoji.get(cp); if (e != null) recent.add(e);
+            }
+            items.add("recent");
+            items.addAll(recent);
+            for (String c : Emoji.CATEGORIES) {
+                if (c.equals("recent")) continue;
+                items.add(c);
+                items.addAll(Emoji.category(c));
+            }
+        }
+
+        // lay out to find section offsets (for jumping) and total height
+        float y = 0;
+        int col = 0;
+        java.util.Map<String, Float> sectionY = new java.util.HashMap<>();
+        java.util.List<float[]> pos = new java.util.ArrayList<>();
+        for (Object o : items) {
+            if (o instanceof String sec) {
+                if (col != 0) { y += cell; col = 0; }
+                sectionY.put(sec, y);
+                pos.add(new float[]{0, y});
+                y += 12;
+            } else {
+                pos.add(new float[]{col * cell, y});
+                if (++col == cols) { col = 0; y += cell; }
+            }
+        }
+        float total = y + (col != 0 ? cell : 0);
+        float maxScroll = Math.max(0, total - (gridBottom - gridTop));
+        if (emojiJump != null) { Float sy = sectionY.get(emojiJump); if (sy != null) emojiScroll = sy; emojiJump = null; }
+        emojiScroll = Math.max(0, Math.min(maxScroll, emojiScroll));
+
+        g.clip(gridX, gridTop, G.W - gridX, gridBottom - gridTop);
+        for (int i = 0; i < items.size(); i++) {
+            float[] p = pos.get(i);
+            float ey = gridTop + p[1] - emojiScroll;
+            if (ey > gridBottom || ey + cell < gridTop) continue;
+            Object o = items.get(i);
+            if (o instanceof String sec) {
+                g.text(Emoji.TITLES.getOrDefault(sec, sec), gridX + 2, ey + 2, Theme.sub(), 0.55f);
+            } else {
+                Emoji.Entry e = (Emoji.Entry) o;
+                float ex = gridX + p[0];
+                Emoji.draw(g, e, ex + 2, ey + 2, cell - 4);
+                if (ey >= gridTop - 2) hit((int) ex, (int) ey, (int) cell, (int) cell, () -> useEmoji(e));
+            }
+        }
+        g.unclip();
+    }
+
+    private void useEmoji(Emoji.Entry e) {
+        input.focused = true;
+        input.insert(e.text());
+        java.util.List<Integer> r = dev.phonemod.phone.data.Settings.get().recentEmoji;
+        r.remove((Integer) e.codepoint());
+        r.add(0, e.codepoint());
+        while (r.size() > 24) r.remove(r.size() - 1);
+        dev.phonemod.phone.data.Settings.get().save();
     }
 
     private static String dayStamp(long ts) {
@@ -363,8 +482,19 @@ public final class MessagesApp extends BaseApp {
     }
 
     @Override
+    public boolean mouseDragged(double x, double y, double dx, double dy) {
+        if (emojiOpen && y > G.H - EMOJI_H) {
+            emojiScroll -= (float) dy;
+            super.mouseDragged(x, y, 0, 0); // still counts as movement so it isn't a tap
+            return true;
+        }
+        return super.mouseDragged(x, y, dx, dy);
+    }
+
+    @Override
     public boolean mouseScrolled(double x, double y, double amount) {
         if (view == View.PICKER) { pickerScroll -= (float) amount * 20; return true; }
+        if (emojiOpen && y > G.H - EMOJI_H) { emojiScroll -= (float) amount * 22; return true; }
         return super.mouseScrolled(x, y, amount);
     }
 

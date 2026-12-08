@@ -9,7 +9,7 @@ import java.util.List;
 
 /** Built-in wallpapers (assets/phone/textures/wallpaper) and photo wallpapers. */
 public final class Wallpapers {
-    public static final int TEX_W = 360, TEX_H = 760;
+    public static final int TEX_W = 540, TEX_H = 1140;
     public static final List<String> BUILT_IN = List.of("meadow", "aurora", "sunset", "ocean", "nether", "end", "cherry", "midnight");
 
     private Wallpapers() {}

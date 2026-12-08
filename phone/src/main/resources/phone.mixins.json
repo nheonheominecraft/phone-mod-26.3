@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.phonemod.phone.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["AvatarRendererMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

@@ -22,6 +22,10 @@ final class Conn {
 
     String uuid, name;
     volatile String status;
+    /** hash of the Minecraft server this player is on, and whether their phone is out (0 no, 1 held, 2 in use) */
+    volatile String srv;
+    volatile int phone;
+    volatile int caseColor = 0xFFD8202A;
 
     // media budget: bytes allowed per second, refilled continuously
     private double mediaBudget = 400_000;
@@ -34,14 +38,37 @@ final class Conn {
 
     void close() { RelayServer.closeQuietly(socket); }
 
+    private record Out(JsonObject json, byte[] data) {}
+    private final java.util.concurrent.LinkedBlockingDeque<Out> urgent = new java.util.concurrent.LinkedBlockingDeque<>();
+    private final java.util.concurrent.LinkedBlockingDeque<Out> video = new java.util.concurrent.LinkedBlockingDeque<>();
+    private final java.util.concurrent.Semaphore pending = new java.util.concurrent.Semaphore(0);
+
+    /** queues a frame; voice and control first, and only the newest video frame is kept */
     void send(JsonObject json, byte[] data) {
-        synchronized (writeLock) {
-            if (out == null) return;
-            try {
-                Frames.write(out, json, data);
-            } catch (IOException e) {
-                RelayServer.closeQuietly(socket);
+        if (json.has("t") && json.get("t").getAsString().equals("v")) {
+            video.offer(new Out(json, data));
+            while (video.size() > 1) video.pollFirst();
+        } else {
+            if (urgent.size() > 2000) { close(); return; } // a client that stopped reading
+            urgent.offer(new Out(json, data));
+        }
+        pending.release();
+    }
+
+    private void writerLoop() {
+        try {
+            while (!socket.isClosed()) {
+                pending.acquire();
+                Out o = urgent.poll();
+                if (o == null) o = video.poll();
+                if (o == null) continue;
+                synchronized (writeLock) {
+                    if (out == null) continue;
+                    Frames.write(out, o.json(), o.data());
+                }
             }
+        } catch (Exception e) {
+            close();
         }
     }
 
@@ -63,6 +90,7 @@ final class Conn {
             synchronized (writeLock) {
                 out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
             }
+            Thread.ofVirtual().start(this::writerLoop);
             if (!handshake(in)) return;
             loop(in);
         } catch (IOException ignored) {
@@ -71,6 +99,7 @@ final class Conn {
         } finally {
             if (uuid != null) {
                 if (relay.online.remove(uuid, this)) {
+                    if (srv != null && phone != 0) relay.broadcastPhone(this, srv, 0);
                     RelayServer.Call c = relay.activeCallOf(uuid);
                     if (c != null) relay.endCall(c, "disconnected", uuid);
                     relay.broadcastPresence(uuid);
@@ -156,6 +185,7 @@ final class Conn {
             switch (f.type()) {
                 case "ping" -> send(msg("pong"), null);
                 case "status" -> { status = f.str("status"); relay.broadcastPresence(uuid); }
+                case "pstate" -> onPhoneState(f);
                 case "add" -> onAdd(f);
                 case "accept" -> onAccept(f);
                 case "decline" -> { String from = f.str("uuid"); if (from != null) relay.store.clearRequest(from, uuid); }
@@ -173,6 +203,34 @@ final class Conn {
                 default -> {}
             }
         }
+    }
+
+    private void onPhoneState(Frames.Frame f) {
+        String newSrv = f.str("srv");
+        int newState = f.json().has("s") ? f.json().get("s").getAsInt() : 0;
+        if (f.json().has("case")) caseColor = f.json().get("case").getAsInt();
+        String oldSrv = srv;
+        if (oldSrv != null && !oldSrv.equals(newSrv) && phone != 0) relay.broadcastPhone(this, oldSrv, 0);
+        srv = newSrv;
+        phone = newState;
+        if (newSrv == null) return;
+        if (!newSrv.equals(oldSrv)) {
+            // tell this player who on their new server already has a phone out
+            JsonArray list = new JsonArray();
+            for (Conn c : relay.online.values()) {
+                if (c != this && newSrv.equals(c.srv) && c.phone != 0) {
+                    JsonObject o = new JsonObject();
+                    o.addProperty("uuid", c.uuid);
+                    o.addProperty("s", c.phone);
+                    o.addProperty("case", c.caseColor);
+                    list.add(o);
+                }
+            }
+            JsonObject snap = msg("pstates");
+            snap.add("list", list);
+            send(snap, null);
+        }
+        relay.broadcastPhone(this, newSrv, newState);
     }
 
     private void onAdd(Frames.Frame f) {

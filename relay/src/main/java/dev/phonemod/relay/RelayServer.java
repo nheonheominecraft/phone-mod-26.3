@@ -186,6 +186,15 @@ public final class RelayServer {
         for (String other : store.contacts(uuid)) send(other, p, null);
     }
 
+    void broadcastPhone(Conn from, String srv, int state) {
+        JsonObject o = new JsonObject();
+        o.addProperty("t", "pstate");
+        o.addProperty("uuid", from.uuid);
+        o.addProperty("s", state);
+        o.addProperty("case", from.caseColor);
+        for (Conn c : online.values()) if (c != from && srv.equals(c.srv)) c.send(o, null);
+    }
+
     Call activeCallOf(String uuid) {
         for (Call c : calls.values()) if (c.caller.equals(uuid) || c.callee.equals(uuid)) return c;
         return null;

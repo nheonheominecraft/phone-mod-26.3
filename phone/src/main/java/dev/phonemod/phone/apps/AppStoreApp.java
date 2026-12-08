@@ -33,7 +33,7 @@ public final class AppStoreApp extends BaseApp {
         }
         for (App a : store) {
             g.round(10, y, G.W - 20, 74, 10, Theme.bg2());
-            g.image(a.icon(), 18, y + 8, 36, 36, 64, 64);
+            g.image(a.icon(), 18, y + 8, 36, 36, 128, 128);
             g.text(g.ellipsize(a.name(), 80, 0.85f), 60, y + 10, Theme.text(), 0.85f);
             g.text(g.ellipsize(a.developer(), 80, 0.55f), 60, y + 22, Theme.sub(), 0.55f);
             int ty = y + 50;

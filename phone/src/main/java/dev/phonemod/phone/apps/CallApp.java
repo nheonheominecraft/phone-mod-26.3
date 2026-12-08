@@ -88,7 +88,7 @@ public final class CallApp extends BaseApp {
 
     private void toggle(G g, int cx, int cy, String icon, String label, boolean on, Runnable r) {
         g.circle(cx, cy, 13, on ? 0xFFFFFFFF : 0x66FFFFFF);
-        g.image(Ids.of("textures/ui/" + icon + ".png"), cx - 8, cy - 8, 16, 16, 32, 32);
+        g.image(Ids.of("textures/ui/" + icon + ".png"), cx - 8, cy - 8, 16, 16, 64, 64);
         if (on) g.circle(cx, cy, 13, 0x00000000);
         g.center(label, cx, cy + 16, 0xDDFFFFFF, 0.5f);
         hit(cx - 14, cy - 14, 28, 34, r);
@@ -96,7 +96,7 @@ public final class CallApp extends BaseApp {
 
     private void circleButton(G g, int cx, int cy, int r, int color, String icon, String label, Runnable run) {
         g.circle(cx, cy, r, color);
-        g.image(Ids.of("textures/ui/" + icon + ".png"), cx - r * 0.6f, cy - r * 0.6f, r * 1.2f, r * 1.2f, 32, 32);
+        g.image(Ids.of("textures/ui/" + icon + ".png"), cx - r * 0.6f, cy - r * 0.6f, r * 1.2f, r * 1.2f, 64, 64);
         g.center(label, cx, cy + r + 3, 0xDDFFFFFF, 0.55f);
         hit(cx - r, cy - r, r * 2, r * 2 + 10, run);
     }

@@ -25,6 +25,8 @@ public final class Settings {
     public boolean shareServer = true;
     public boolean showFps = false;
     public Set<String> installed = new HashSet<>();
+    /** most recently used emoji, newest first */
+    public java.util.List<Integer> recentEmoji = new java.util.ArrayList<>();
 
     public static Settings get() {
         if (instance == null) {
@@ -34,6 +36,7 @@ public final class Settings {
                 instance.relay = defaultRelay();
             }
             if (instance.installed == null) instance.installed = new HashSet<>();
+            if (instance.recentEmoji == null) instance.recentEmoji = new java.util.ArrayList<>();
             // nothing typed in yet: use the relay built into the jar
             if (instance.relay == null || instance.relay.isBlank()) instance.relay = defaultRelay();
         }

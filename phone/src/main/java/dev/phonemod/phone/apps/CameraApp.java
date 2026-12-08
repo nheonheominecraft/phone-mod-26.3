@@ -88,7 +88,7 @@ public final class CameraApp extends BaseApp {
         }
 
         g.circle(G.W - 35, cy, 14, 0x55FFFFFF);
-        g.image(Ids.of("textures/ui/flip.png"), G.W - 43, cy - 8, 16, 16, 32, 32);
+        g.image(Ids.of("textures/ui/flip.png"), G.W - 43, cy - 8, 16, 16, 64, 64);
         hit(G.W - 50, cy - 15, 30, 30, () -> { selfie = !selfie; applyView(); });
     }
 

@@ -16,7 +16,12 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import dev.phonemod.phone.net.PhoneSeen;
+import dev.phonemod.phone.render.PhoneLayer;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -48,11 +53,21 @@ public final class PhoneMod implements ClientModInitializer {
         p.register(new PhotosApp(), false);
         p.register(new AppStoreApp(), false);
 
-        RelayClient.get().setListener(Net::handle);
+        RelayClient.get().setListener(f -> { PhoneSeen.handle(f); Net.handle(f); });
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> RelayClient.get().start());
         ClientTickEvents.END_CLIENT_TICK.register(PhoneMod::tick);
 
         HudElementRegistry.addLast(Ids.of("phone"), PhoneMod::renderHud);
+
+        // a phone in the hand of every player who has theirs out
+        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+            if (renderer instanceof AvatarRenderer<?> avatar) registerLayer(helper, avatar);
+        });
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void registerLayer(LivingEntityFeatureRendererRegistrationCallback.RegistrationHelper helper, AvatarRenderer<?> avatar) {
+        helper.register(new PhoneLayer((RenderLayerParent) avatar));
     }
 
     private static void tick(Minecraft mc) {
@@ -80,6 +95,7 @@ public final class PhoneMod implements ClientModInitializer {
 
         CallManager.get().tick();
         phone.tick();
+        PhoneSeen.tick();
 
         if (++statusTimer >= 100) {
             statusTimer = 0;

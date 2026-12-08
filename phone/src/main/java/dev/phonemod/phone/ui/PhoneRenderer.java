@@ -59,6 +59,10 @@ public final class PhoneRenderer {
         pose.translate(x, y);
         pose.scale(scale, scale);
         G g = new G(gg, scale);
+        boolean mirror = Settings.get().rightHand;
+        if (mirror) { pose.translate(OUT_W, 0); pose.scale(-1, 1); }
+        arm(g);
+        if (mirror) { pose.translate(OUT_W, 0); pose.scale(-1, 1); }
 
         // body: case, bezel
         int caseColor = Settings.get().caseColor | 0xFF000000;
@@ -77,7 +81,69 @@ public final class PhoneRenderer {
             my = (int) Math.floor((mouseY - lastY) / scale);
         }
         drawScreen(g, mx, my, pt);
+        pose.translate(-(BEZEL + CASE), -(BEZEL + CASE));
+        if (mirror) { pose.translate(OUT_W, 0); pose.scale(-1, 1); }
+        fingers(g);
         pose.popMatrix();
+    }
+
+    // ---------- the hand holding the phone (your own skin) ----------
+
+    private static int[] skinPixels() {
+        var s = dev.phonemod.phone.media.Skins.get(dev.phonemod.phone.api.PhoneApi.me());
+        return s == null ? null : s.pixels;
+    }
+
+    private static boolean slim() {
+        var s = dev.phonemod.phone.media.Skins.get(dev.phonemod.phone.api.PhoneApi.me());
+        return s != null && s.slim;
+    }
+
+    private static int skinColor(int x, int y, int fallback) {
+        int[] px = skinPixels();
+        if (px == null) return fallback;
+        int c = px[y * 64 + x];
+        return (c >>> 24) < 128 ? fallback : c | 0xFF000000;
+    }
+
+    /** the forearm, drawn behind the phone, coming up from the bottom of the screen */
+    private static void arm(G g) {
+        var skin = dev.phonemod.phone.media.Skins.texture(dev.phonemod.phone.api.PhoneApi.me());
+        var pose = g.g.pose();
+        pose.pushMatrix();
+        // the hand sits behind the lower-left part of the phone
+        pose.translate(OUT_W * 0.30f, OUT_H * 0.80f);
+        pose.rotate(0.42f);
+        int aw = slim() ? 3 : 4;
+        float w = 74, len = 260;
+        if (skin != null) {
+            pose.pushMatrix();
+            pose.scale(1, -1);
+            // left arm, front face: hand end at our anchor, shoulder off the bottom of the screen
+            g.region(skin, -w / 2, -len, w, len, 32 + 4, 48 + 4, aw, 12, 64, 64);
+            g.region(skin, -w / 2, -len, w, len, 48 + 4, 48 + 4, aw, 12, 64, 64);
+            pose.popMatrix();
+        } else {
+            g.fill((int) (-w / 2), 0, (int) w, (int) len, 0xFFC69680);
+        }
+        pose.popMatrix();
+    }
+
+    /** thumb and fingers, drawn over the phone's edges */
+    private static void fingers(G g) {
+        int skinC = skinColor(37, 62, 0xFFC69680);
+        int shadow = darken(skinC, 0.78f);
+        // thumb over the left edge
+        block(g, -12, (int) (OUT_H * 0.64f), 26, 40, skinC, shadow);
+        // fingers curling round the right edge
+        for (int i = 0; i < 3; i++) {
+            block(g, OUT_W - 10, (int) (OUT_H * 0.60f) + i * 30, 20, 26, skinC, shadow);
+        }
+    }
+
+    private static void block(G g, int x, int y, int w, int h, int c, int shadow) {
+        g.round(x, y + 2, w, h, 6, shadow);
+        g.round(x, y, w, h - 2, 6, c);
     }
 
     private static void drawScreen(G g, int mx, int my, float pt) {
@@ -186,7 +252,7 @@ public final class PhoneRenderer {
         g.round(x, y, w, 36, 10, Theme.dark() ? 0xF0303033 : 0xF2F4F4F6);
         if (b.face != null) g.face(b.face, b.title, x + 7, y + 7, 22);
         else if (b.appId != null && Phone.get().app(b.appId) != null) {
-            g.image(Phone.get().app(b.appId).icon(), x + 7, y + 7, 22, 22, 64, 64);
+            g.image(Phone.get().app(b.appId).icon(), x + 7, y + 7, 22, 22, 128, 128);
         }
         int tc = Theme.dark() ? 0xFFFFFFFF : 0xFF000000;
         g.text(g.ellipsize(b.title, w - 70, 0.75f), x + 35, y + 8, tc, 0.75f);

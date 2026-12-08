@@ -297,10 +297,10 @@ public final class CallManager {
     private void updateFeed() {
         if (camOn && feed == null) {
             final String id = callId;
-            feed = ViewCapture.open(VIDEO_W, VIDEO_H, 6, px -> {
+            feed = ViewCapture.open(VIDEO_W, VIDEO_H, 5, px -> {
                 pendingSelf = px;
                 try {
-                    byte[] jpg = Images.jpeg(Images.fromPixels(px.argb(), px.w(), px.h()), 0.55f);
+                    byte[] jpg = Images.jpeg(Images.fromPixels(px.argb(), px.w(), px.h()), 0.5f);
                     JsonObject o = RelayClient.msg("v");
                     o.addProperty("callId", id);
                     RelayClient.get().send(o, jpg);

@@ -1,0 +1,428 @@
+# codepoint index category name   (Noto Color Emoji, OFL/Apache-2.0)
+cols 16 size 64 count 426
+1f600 0 smileys grinning face
+1f603 1 smileys smiling face with open mouth
+1f604 2 smileys smiling face with open mouth and smiling eyes
+1f601 3 smileys grinning face with smiling eyes
+1f606 4 smileys smiling face with open mouth and tightly-closed eyes
+1f605 5 smileys smiling face with open mouth and cold sweat
+1f923 6 smileys rolling on the floor laughing
+1f602 7 smileys face with tears of joy
+1f642 8 smileys slightly smiling face
+1f643 9 smileys upside-down face
+1f609 10 smileys winking face
+1f60a 11 smileys smiling face with smiling eyes
+1f607 12 smileys smiling face with halo
+1f970 13 smileys smiling face with smiling eyes and three hearts
+1f60d 14 smileys smiling face with heart-shaped eyes
+1f929 15 smileys grinning face with star eyes
+1f618 16 smileys face throwing a kiss
+1f617 17 smileys kissing face
+1f61a 18 smileys kissing face with closed eyes
+1f619 19 smileys kissing face with smiling eyes
+1f60b 20 smileys face savouring delicious food
+1f61b 21 smileys face with stuck-out tongue
+1f61c 22 smileys face with stuck-out tongue and winking eye
+1f92a 23 smileys grinning face with one large and one small eye
+1f61d 24 smileys face with stuck-out tongue and tightly-closed eyes
+1f911 25 smileys money-mouth face
+1f917 26 smileys hugging face
+1f92d 27 smileys smiling face with smiling eyes and hand covering mouth
+1f92b 28 smileys face with finger covering closed lips
+1f914 29 smileys thinking face
+1f910 30 smileys zipper-mouth face
+1f928 31 smileys face with one eyebrow raised
+1f610 32 smileys neutral face
+1f611 33 smileys expressionless face
+1f636 34 smileys face without mouth
+1f60f 35 smileys smirking face
+1f612 36 smileys unamused face
+1f644 37 smileys face with rolling eyes
+1f62c 38 smileys grimacing face
+1f925 39 smileys lying face
+1f60c 40 smileys relieved face
+1f614 41 smileys pensive face
+1f62a 42 smileys sleepy face
+1f924 43 smileys drooling face
+1f634 44 smileys sleeping face
+1f637 45 smileys face with medical mask
+1f912 46 smileys face with thermometer
+1f915 47 smileys face with head-bandage
+1f922 48 smileys nauseated face
+1f92e 49 smileys face with open mouth vomiting
+1f927 50 smileys sneezing face
+1f975 51 smileys overheated face
+1f976 52 smileys freezing face
+1f974 53 smileys face with uneven eyes and wavy mouth
+1f635 54 smileys dizzy face
+1f92f 55 smileys shocked face with exploding head
+1f920 56 smileys face with cowboy hat
+1f973 57 smileys face with party horn and party hat
+1f60e 58 smileys smiling face with sunglasses
+1f913 59 smileys nerd face
+1f9d0 60 smileys face with monocle
+1f615 61 smileys confused face
+1f61f 62 smileys worried face
+1f641 63 smileys slightly frowning face
+1f62e 64 smileys face with open mouth
+1f62f 65 smileys hushed face
+1f632 66 smileys astonished face
+1f633 67 smileys flushed face
+1f97a 68 smileys face with pleading eyes
+1f626 69 smileys frowning face with open mouth
+1f627 70 smileys anguished face
+1f628 71 smileys fearful face
+1f630 72 smileys face with open mouth and cold sweat
+1f625 73 smileys disappointed but relieved face
+1f622 74 smileys crying face
+1f62d 75 smileys loudly crying face
+1f631 76 smileys face screaming in fear
+1f616 77 smileys confounded face
+1f623 78 smileys persevering face
+1f61e 79 smileys disappointed face
+1f613 80 smileys face with cold sweat
+1f629 81 smileys weary face
+1f62b 82 smileys tired face
+1f971 83 smileys yawning face
+1f624 84 smileys face with look of triumph
+1f621 85 smileys pouting face
+1f620 86 smileys angry face
+1f92c 87 smileys serious face with symbols covering mouth
+1f608 88 smileys smiling face with horns
+1f47f 89 smileys imp
+1f480 90 smileys skull
+1f4a9 91 smileys pile of poo
+1f921 92 smileys clown face
+1f479 93 smileys japanese ogre
+1f47a 94 smileys japanese goblin
+1f47b 95 smileys ghost
+1f47d 96 smileys extraterrestrial alien
+1f47e 97 smileys alien monster
+1f916 98 smileys robot face
+1f63a 99 smileys smiling cat face with open mouth
+1f638 100 smileys grinning cat face with smiling eyes
+1f639 101 smileys cat face with tears of joy
+1f63b 102 smileys smiling cat face with heart-shaped eyes
+1f63c 103 smileys cat face with wry smile
+1f63d 104 smileys kissing cat face with closed eyes
+1f640 105 smileys weary cat face
+1f63f 106 smileys crying cat face
+1f63e 107 smileys pouting cat face
+1f44b 108 people waving hand sign
+1f91a 109 people raised back of hand
+1f590 110 people raised hand with fingers splayed
+270b 111 people raised hand
+1f596 112 people raised hand with part between middle and ring fingers
+1f44c 113 people ok hand sign
+1f90c 114 people pinched fingers
+1f90f 115 people pinching hand
+270c 116 people victory hand
+1f91e 117 people hand with index and middle fingers crossed
+1f91f 118 people i love you hand sign
+1f918 119 people sign of the horns
+1f919 120 people call me hand
+1f448 121 people white left pointing backhand index
+1f449 122 people white right pointing backhand index
+1f446 123 people white up pointing backhand index
+1f595 124 people reversed hand with middle finger extended
+1f447 125 people white down pointing backhand index
+261d 126 people white up pointing index
+1f44d 127 people thumbs up sign
+1f44e 128 people thumbs down sign
+270a 129 people raised fist
+1f44a 130 people fisted hand sign
+1f91b 131 people left-facing fist
+1f91c 132 people right-facing fist
+1f44f 133 people clapping hands sign
+1f64c 134 people person raising both hands in celebration
+1f450 135 people open hands sign
+1f932 136 people palms up together
+1f91d 137 people handshake
+1f64f 138 people person with folded hands
+270d 139 people writing hand
+1f485 140 people nail polish
+1f933 141 people selfie
+1f4aa 142 people flexed biceps
+1f9be 143 people mechanical arm
+1f9b5 144 people leg
+1f9b6 145 people foot
+1f442 146 people ear
+1f9bb 147 people ear with hearing aid
+1f443 148 people nose
+1f9e0 149 people brain
+1f9b7 150 people tooth
+1f9b4 151 people bone
+1f440 152 people eyes
+1f441 153 people eye
+1f445 154 people tongue
+1f444 155 people mouth
+1f476 156 people baby
+1f9d2 157 people child
+1f466 158 people boy
+1f467 159 people girl
+1f9d1 160 people adult
+1f471 161 people person with blond hair
+1f468 162 people man
+1f9d4 163 people bearded person
+1f469 164 people woman
+1f9d3 165 people older adult
+1f474 166 people older man
+1f475 167 people older woman
+1f64d 168 people person frowning
+1f64e 169 people person with pouting face
+1f645 170 people face with no good gesture
+1f646 171 people face with ok gesture
+1f481 172 people information desk person
+1f64b 173 people happy person raising one hand
+1f9cf 174 people deaf person
+1f647 175 people person bowing deeply
+1f926 176 people face palm
+1f937 177 people shrug
+2764 178 hearts heavy black heart
+1f9e1 179 hearts orange heart
+1f49b 180 hearts yellow heart
+1f49a 181 hearts green heart
+1f499 182 hearts blue heart
+1f49c 183 hearts purple heart
+1f5a4 184 hearts black heart
+1f90d 185 hearts white heart
+1f90e 186 hearts brown heart
+1f494 187 hearts broken heart
+2763 188 hearts heavy heart exclamation mark ornament
+1f495 189 hearts two hearts
+1f49e 190 hearts revolving hearts
+1f493 191 hearts beating heart
+1f497 192 hearts growing heart
+1f496 193 hearts sparkling heart
+1f498 194 hearts heart with arrow
+1f49d 195 hearts heart with ribbon
+1f49f 196 hearts heart decoration
+1f4af 197 hearts hundred points symbol
+1f4a2 198 hearts anger symbol
+1f4a5 199 hearts collision symbol
+1f4ab 200 hearts dizzy symbol
+1f4a6 201 hearts splashing sweat symbol
+1f4a8 202 hearts dash symbol
+1f573 203 hearts hole
+1f4ac 204 hearts speech balloon
+1f4ad 205 hearts thought balloon
+1f4a4 206 hearts sleeping symbol
+1f525 207 hearts fire
+2728 208 hearts sparkles
+2b50 209 hearts white medium star
+1f31f 210 hearts glowing star
+26a1 211 hearts high voltage sign
+2744 212 hearts snowflake
+1f4a7 213 hearts droplet
+1f389 214 hearts party popper
+1f38a 215 hearts confetti ball
+1f388 216 hearts balloon
+2705 217 hearts white heavy check mark
+274c 218 hearts cross mark
+2753 219 hearts black question mark ornament
+2757 220 hearts heavy exclamation mark symbol
+26a0 221 hearts warning sign
+1f6ab 222 hearts no entry sign
+1f4b2 223 hearts heavy dollar sign
+1f436 224 nature dog face
+1f431 225 nature cat face
+1f42d 226 nature mouse face
+1f439 227 nature hamster face
+1f430 228 nature rabbit face
+1f98a 229 nature fox face
+1f43b 230 nature bear face
+1f43c 231 nature panda face
+1f428 232 nature koala
+1f42f 233 nature tiger face
+1f981 234 nature lion face
+1f42e 235 nature cow face
+1f437 236 nature pig face
+1f438 237 nature frog face
+1f435 238 nature monkey face
+1f648 239 nature see-no-evil monkey
+1f649 240 nature hear-no-evil monkey
+1f64a 241 nature speak-no-evil monkey
+1f414 242 nature chicken
+1f427 243 nature penguin
+1f426 244 nature bird
+1f424 245 nature baby chick
+1f986 246 nature duck
+1f985 247 nature eagle
+1f989 248 nature owl
+1f987 249 nature bat
+1f43a 250 nature wolf face
+1f417 251 nature boar
+1f434 252 nature horse face
+1f984 253 nature unicorn face
+1f41d 254 nature honeybee
+1f41b 255 nature bug
+1f98b 256 nature butterfly
+1f40c 257 nature snail
+1f41e 258 nature lady beetle
+1f41c 259 nature ant
+1f577 260 nature spider
+1f422 261 nature turtle
+1f40d 262 nature snake
+1f98e 263 nature lizard
+1f419 264 nature octopus
+1f991 265 nature squid
+1f990 266 nature shrimp
+1f980 267 nature crab
+1f421 268 nature blowfish
+1f420 269 nature tropical fish
+1f41f 270 nature fish
+1f42c 271 nature dolphin
+1f433 272 nature spouting whale
+1f988 273 nature shark
+1f40a 274 nature crocodile
+1f405 275 nature tiger
+1f418 276 nature elephant
+1f992 277 nature giraffe face
+1f335 278 nature cactus
+1f332 279 nature evergreen tree
+1f333 280 nature deciduous tree
+1f334 281 nature palm tree
+1f331 282 nature seedling
+1f33f 283 nature herb
+1f340 284 nature four leaf clover
+1f341 285 nature maple leaf
+1f342 286 nature fallen leaf
+1f338 287 nature cherry blossom
+1f33a 288 nature hibiscus
+1f33b 289 nature sunflower
+1f339 290 nature rose
+1f337 291 nature tulip
+1f30e 292 nature earth globe americas
+1f319 293 nature crescent moon
+2600 294 nature black sun with rays
+1f308 295 nature rainbow
+2601 296 nature cloud
+1f30a 297 nature water wave
+1f34f 298 food green apple
+1f34e 299 food red apple
+1f350 300 food pear
+1f34a 301 food tangerine
+1f34b 302 food lemon
+1f34c 303 food banana
+1f349 304 food watermelon
+1f347 305 food grapes
+1f353 306 food strawberry
+1f352 307 food cherries
+1f351 308 food peach
+1f96d 309 food mango
+1f34d 310 food pineapple
+1f965 311 food coconut
+1f95d 312 food kiwifruit
+1f345 313 food tomato
+1f346 314 food aubergine
+1f951 315 food avocado
+1f966 316 food broccoli
+1f955 317 food carrot
+1f33d 318 food ear of maize
+1f954 319 food potato
+1f35e 320 food bread
+1f950 321 food croissant
+1f9c0 322 food cheese wedge
+1f95a 323 food egg
+1f373 324 food cooking
+1f95e 325 food pancakes
+1f953 326 food bacon
+1f969 327 food cut of meat
+1f357 328 food poultry leg
+1f356 329 food meat on bone
+1f32d 330 food hot dog
+1f354 331 food hamburger
+1f35f 332 food french fries
+1f355 333 food slice of pizza
+1f96a 334 food sandwich
+1f32e 335 food taco
+1f32f 336 food burrito
+1f957 337 food green salad
+1f35d 338 food spaghetti
+1f35c 339 food steaming bowl
+1f363 340 food sushi
+1f364 341 food fried shrimp
+1f359 342 food rice ball
+1f35a 343 food cooked rice
+1f366 344 food soft ice cream
+1f369 345 food doughnut
+1f36a 346 food cookie
+1f382 347 food birthday cake
+1f370 348 food shortcake
+1f9c1 349 food cupcake
+1f36b 350 food chocolate bar
+1f36c 351 food candy
+1f36d 352 food lollipop
+1f37f 353 food popcorn
+1f964 354 food cup with straw
+1f9c3 355 food beverage box
+2615 356 food hot beverage
+1f37a 357 food beer mug
+1f37b 358 food clinking beer mugs
+1f95b 359 food glass of milk
+26bd 360 activity soccer ball
+1f3c0 361 activity basketball and hoop
+1f3c8 362 activity american football
+26be 363 activity baseball
+1f3be 364 activity tennis racquet and ball
+1f3d0 365 activity volleyball
+1f3c9 366 activity rugby football
+1f3b1 367 activity billiards
+1f3d3 368 activity table tennis paddle and ball
+1f3f8 369 activity badminton racquet and shuttlecock
+1f3d2 370 activity ice hockey stick and puck
+1f94a 371 activity boxing glove
+1f3af 372 activity direct hit
+1f3ae 373 activity video game
+1f579 374 activity joystick
+1f3b2 375 activity game die
+1f9e9 376 activity jigsaw puzzle piece
+1f3a8 377 activity artist palette
+1f3a4 378 activity microphone
+1f3a7 379 activity headphone
+1f3b8 380 activity guitar
+1f3b9 381 activity musical keyboard
+1f941 382 activity drum with drumsticks
+1f3ac 383 activity clapper board
+1f3c6 384 activity trophy
+1f947 385 activity first place medal
+1f948 386 activity second place medal
+1f949 387 activity third place medal
+1f3c5 388 activity sports medal
+1f381 389 activity wrapped present
+1f697 390 activity automobile
+1f695 391 activity taxi
+1f68c 392 activity bus
+1f693 393 activity police car
+1f691 394 activity ambulance
+1f692 395 activity fire engine
+1f680 396 activity rocket
+2708 397 activity airplane
+1f681 398 activity helicopter
+26f5 399 activity sailboat
+1f3e0 400 activity house building
+1f3f0 401 activity european castle
+26cf 402 activity pick
+1fa93 403 activity axe
+1f5e1 404 activity dagger knife
+2694 405 activity crossed swords
+1f6e1 406 activity shield
+1f3f9 407 activity bow and arrow
+1f528 408 activity hammer
+1f527 409 activity wrench
+1f48e 410 activity gem stone
+1f4b0 411 activity money bag
+1f4b8 412 activity money with wings
+1f4f1 413 activity mobile phone
+1f4bb 414 activity personal computer
+231a 415 activity watch
+1f4f7 416 activity camera
+1f526 417 activity electric torch
+1f4a1 418 activity electric light bulb
+1f4da 419 activity books
+270f 420 activity pencil
+1f4cc 421 activity pushpin
+1f511 422 activity key
+1f512 423 activity lock
+1f9ed 424 activity compass
+23f0 425 activity alarm clock
