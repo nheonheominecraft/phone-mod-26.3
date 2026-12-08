@@ -64,6 +64,11 @@ tasks.register('probe') {
                 println "===== ${n}\n" + found.sort().unique().join('\n')
                 return
             }
+            def pb = new ProcessBuilder('javap', '-public', '-cp', cp, n.trim())
+            pb.redirectErrorStream(true)
+            def proc = pb.start()
+            def text = proc.inputStream.text
+            proc.waitFor()
             println "===== ${n}\n${text}"
         }
     }
