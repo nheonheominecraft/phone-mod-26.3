@@ -134,16 +134,17 @@ public final class PhoneRenderer {
         int skinC = skinColor(37, 62, 0xFFC69680);
         int shadow = darken(skinC, 0.78f);
         // thumb over the left edge
-        block(g, -12, (int) (OUT_H * 0.64f), 26, 40, skinC, shadow);
-        // fingers curling round the right edge
+        block(g, -9, (int) (OUT_H * 0.66f), 17, 34, skinC, shadow);
+        // fingertips curling round the right edge
         for (int i = 0; i < 3; i++) {
-            block(g, OUT_W - 10, (int) (OUT_H * 0.60f) + i * 30, 20, 26, skinC, shadow);
+            block(g, OUT_W - 6, (int) (OUT_H * 0.62f) + i * 24, 12, 20, skinC, shadow);
         }
     }
 
     private static void block(G g, int x, int y, int w, int h, int c, int shadow) {
-        g.round(x, y + 2, w, h, 6, shadow);
-        g.round(x, y, w, h - 2, 6, c);
+        g.round(x - 1, y - 1, w + 2, h + 2, 6, 0x55000000);
+        g.round(x, y + 2, w, h - 2, 5, shadow);
+        g.round(x, y, w, h - 3, 5, c);
     }
 
     private static void drawScreen(G g, int mx, int my, float pt) {

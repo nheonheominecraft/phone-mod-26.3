@@ -1,6 +1,6 @@
 {
   "providers": [
-    { "type": "ttf", "file": "phone:inter_semibold.otf", "size": 9.5, "oversample": 6.0, "shift": [0, 0.5] },
+    { "type": "ttf", "file": "phone:inter_semibold.ttf", "size": 9.5, "oversample": 6.0, "shift": [0, 0.5] },
     { "type": "reference", "id": "minecraft:default" }
   ]
 }
