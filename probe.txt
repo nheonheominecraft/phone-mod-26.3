@@ -1,0 +1,9 @@
+net.minecraft.client.gui.screens.inventory.InventoryScreen
+code:net.minecraft.client.gui.screens.inventory.InventoryScreen
+net.minecraft.client.gui.GuiGraphics
+net.minecraft.client.renderer.entity.state.AvatarRenderState
+net.minecraft.client.renderer.entity.state.LivingEntityRenderState
+com.mojang.blaze3d.pipeline.TextureTarget
+com.mojang.blaze3d.pipeline.RenderTarget
+net.minecraft.client.Screenshot
+net.minecraft.client.renderer.rendertype.RenderTypes
