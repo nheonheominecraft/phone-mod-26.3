@@ -24,6 +24,14 @@ public final class PhoneClientTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        if (Boolean.getBoolean("phone.disable")) {
+            // comparison run: does a world load at all on this machine without the phone mod running?
+            try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+                sp.getClientWorld().waitForChunksRender();
+                shot(ctx, "baseline_world");
+            }
+            return;
+        }
         // ---------- part 1: on the title screen (phone in use is a screen, so it works without a world) ----------
         ctx.runOnClient(mc -> {
             Settings.get().relay = "127.0.0.1:25590";

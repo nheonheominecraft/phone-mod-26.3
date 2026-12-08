@@ -33,6 +33,7 @@ public final class PhoneMod implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        if (Boolean.getBoolean("phone.disable")) return; // only used by the CI comparison run
         KeyMapping.Category cat = KeyMapping.Category.register(Ids.of("phone"));
         PHONE_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.phone.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, cat));
         USE_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.phone.use", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, cat));

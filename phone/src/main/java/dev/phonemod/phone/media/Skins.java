@@ -92,6 +92,7 @@ public final class Skins {
             int h = Math.min(64, bi.getHeight());
             for (int y = 0; y < h; y++) for (int x = 0; x < 64; x++) px[y * 64 + x] = bi.getRGB(x, y);
             if (bi.getHeight() == 32) legacy(px);
+            notchHack(px);
             publish(uuid, px, slim);
         } catch (Exception e) {
             fallback(uuid);
@@ -104,6 +105,17 @@ public final class Skins {
     private static void legacy(int[] px) {
         for (int y = 16; y < 32; y++) for (int x = 0; x < 16; x++) px[(y + 32) * 64 + x + 16] = px[y * 64 + x];
         for (int y = 16; y < 32; y++) for (int x = 40; x < 56; x++) px[(y + 32) * 64 + x - 8] = px[y * 64 + x];
+    }
+
+    /**
+     * Like Minecraft: if the hat layer has no transparent pixel at all, it's an old skin that
+     * filled it with a solid colour, so hide it.
+     */
+    private static void notchHack(int[] px) {
+        for (int y = 0; y < 16; y++) for (int x = 32; x < 64; x++) {
+            if ((px[y * 64 + x] >>> 24) < 128) return;
+        }
+        for (int y = 0; y < 16; y++) for (int x = 32; x < 64; x++) px[y * 64 + x] = 0;
     }
 
     /** a plain Steve-ish skin so things still draw when the lookup fails */
