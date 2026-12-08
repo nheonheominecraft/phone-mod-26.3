@@ -52,6 +52,45 @@ public final class Sounds {
         if (inst != null) try { Minecraft.getInstance().getSoundManager().stop(inst); } catch (Throwable ignored) {}
     }
 
+    // ---------- notifications, ringtones and Do Not Disturb ----------
+
+    /** a message/notification sound, quieter or silent with Do Not Disturb */
+    public static void notifySound(float volume) {
+        int dnd = Settings.get().dnd;
+        if (dnd == 2) return;
+        play(NOTIFY, 1f, volume * (dnd == 1 ? 0.25f : 1f));
+    }
+
+    /** ringtones you can pick in Settings: the phone's own, or any music disc */
+    public static final String[][] RINGTONES = {
+        {"default", "Marimba (Default)"}, {"13", "13"}, {"cat", "Cat"}, {"blocks", "Blocks"}, {"chirp", "Chirp"},
+        {"far", "Far"}, {"mall", "Mall"}, {"mellohi", "Mellohi"}, {"stal", "Stal"}, {"strad", "Strad"},
+        {"ward", "Ward"}, {"11", "11"}, {"wait", "Wait"}, {"pigstep", "Pigstep"}, {"otherside", "Otherside"},
+        {"5", "5"}, {"relic", "Relic"}, {"creator", "Creator"}, {"creator_music_box", "Creator (Music Box)"},
+        {"precipice", "Precipice"}, {"tears", "Tears"}, {"lava_chicken", "Lava Chicken"},
+    };
+
+    public static String ringtoneName(String id) {
+        for (String[] r : RINGTONES) if (r[0].equals(id)) return r[1];
+        return RINGTONES[0][1];
+    }
+
+    public static SoundEvent ringtone(String id) {
+        if (id == null || id.equals("default")) return RINGTONE;
+        return SoundEvent.createVariableRangeEvent(net.minecraft.resources.Identifier.withDefaultNamespace("music_disc." + id));
+    }
+
+    /** starts the chosen ringtone (respecting Do Not Disturb); stop it with {@link #stop} */
+    public static net.minecraft.client.resources.sounds.SoundInstance startRingtone() {
+        int dnd = Settings.get().dnd;
+        if (dnd == 2) return null;
+        return start(ringtone(Settings.get().ringtone), 1f, dnd == 1 ? 0.25f : 0.9f);
+    }
+
+    public static boolean playing(net.minecraft.client.resources.sounds.SoundInstance inst) {
+        try { return inst != null && Minecraft.getInstance().getSoundManager().isActive(inst); } catch (Throwable t) { return false; }
+    }
+
     /** keyboard clicks, only if they're turned on */
     public static void key(boolean delete) {
         if (Settings.get().keyClicks) play(delete ? KEY_DELETE : TAP, 0.95f + (float) Math.random() * 0.1f, 0.6f);

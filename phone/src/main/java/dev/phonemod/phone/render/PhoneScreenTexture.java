@@ -64,9 +64,16 @@ public final class PhoneScreenTexture extends AbstractTexture {
         if (!Phone.get().visible() || PhoneHand.overlay()) return;
         try {
             PhoneScreenTexture tex = get();
+            boolean perf = dev.phonemod.phone.data.Settings.get().performance;
+            // performance mode: a smaller screen image, redrawn every other frame
+            if (perf && tex.ready() && (frame++ & 1) == 1) return;
             RenderTarget main = mc.getMainRenderTarget();
-            int th = Math.min(1140, main.height);
-            int tw = Math.round(th * (float) G.W / G.H);
+            int guiScale0 = mc.getWindow().getGuiScale();
+            // a whole number of GUI units on both sides (the phone is 9:19), so nothing gets clipped
+            int maxH = Math.min(perf ? 640 : 1140, main.height);
+            int n = maxH / (guiScale0 * 19);
+            if (n < 1) return;
+            int th = n * 19 * guiScale0, tw = n * 9 * guiScale0;
             if (th < 40 || tw > main.width) return;
             tex.ensure(tw, th);
 
@@ -91,4 +98,5 @@ public final class PhoneScreenTexture extends AbstractTexture {
     }
 
     private static boolean warned;
+    private static int frame;
 }

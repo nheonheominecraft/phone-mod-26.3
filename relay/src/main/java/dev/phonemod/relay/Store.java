@@ -26,6 +26,8 @@ public final class Store {
         public Map<String, Set<String>> requests = new HashMap<>();
         /** uuid -> undelivered messages */
         public Map<String, List<Queued>> queue = new HashMap<>();
+        /** profile picture version (time it was set) per player */
+        public Map<String, Long> avatars = new HashMap<>();
     }
 
     public static final class Queued {
@@ -55,6 +57,7 @@ public final class Store {
                 if (data.contacts == null) data.contacts = new HashMap<>();
                 if (data.requests == null) data.requests = new HashMap<>();
                 if (data.queue == null) data.queue = new HashMap<>();
+                if (data.avatars == null) data.avatars = new HashMap<>();
             } catch (Exception e) {
                 System.err.println("[relay] could not read " + file + ": " + e);
             }
@@ -139,6 +142,38 @@ public final class Store {
         Set<String> s = data.contacts.get(a); if (s != null) s.remove(b);
         s = data.contacts.get(b); if (s != null) s.remove(a);
         touch();
+    }
+
+    private java.nio.file.Path avatarFile(String uuid) {
+        return file.resolveSibling("avatars").resolve(uuid.replaceAll("[^0-9a-f-]", "") + ".img");
+    }
+
+    public synchronized long avatarVersion(String uuid) {
+        Long v = data.avatars.get(uuid);
+        return v == null ? 0 : v;
+    }
+
+    public synchronized byte[] avatar(String uuid) {
+        if (avatarVersion(uuid) == 0) return new byte[0];
+        try { return java.nio.file.Files.readAllBytes(avatarFile(uuid)); } catch (Exception e) { return new byte[0]; }
+    }
+
+    public synchronized void setAvatar(String uuid, byte[] img) {
+        try {
+            java.nio.file.Path p = avatarFile(uuid);
+            if (img.length == 0) {
+                java.nio.file.Files.deleteIfExists(p);
+                data.avatars.remove(uuid);
+            } else {
+                java.nio.file.Files.createDirectories(p.getParent());
+                java.nio.file.Files.write(p, img);
+                data.avatars.put(uuid, System.currentTimeMillis());
+            }
+            touch();
+            saveIfDirty();
+        } catch (Exception e) {
+            System.err.println("[relay] couldn't save picture: " + e);
+        }
     }
 
     public synchronized void enqueue(String to, String json, byte[] attachment) {

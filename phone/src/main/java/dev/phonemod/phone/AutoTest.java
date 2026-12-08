@@ -67,6 +67,8 @@ public final class AutoTest {
         step("34_held_railrunners", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_UP, 0), null, 40, 0);
         step("35_raising", mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 3, 0);
         step("36_focus_home", mc -> {}, null, 20, 0);
+        step("36d_focus_panel", mc -> { var h = Phone.get().current(); h.mouseClicked(90, 40, 0); h.mouseDragged(90, 120, 0, 80); h.mouseDragged(90, 190, 0, 70); h.mouseReleased(90, 190, 0); }, null, 15, 0);
+        step(null, mc -> { Phone.get().current().back(); }, null, 10, 0);
         step("36a_open_anim", mc -> Phone.get().open("photos"), null, 3, 0);
         step("36a2_close_anim", mc -> Phone.get().goHome(), null, 3, 0);
         step(null, mc -> {}, null, 10, 0);
@@ -80,6 +82,7 @@ public final class AutoTest {
         step(null, mc -> log("after cursor click, open app = " + Phone.get().current().id() + ", mode = " + Phone.get().mode()), null, 1, 0);
         step(null, mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 20, 0);
         step("37_focus_messages", mc -> { Phone.get().open("messages"); MessagesApp.INSTANCE.openThread(BOB); MessagesApp.INSTANCE.openEmoji(); }, null, 25, 0);
+        step("37a_typing", mc -> { dev.phonemod.phone.data.PhoneData.get().thread(BOB, null).typingUntil = System.currentTimeMillis() + 5000; MessagesApp.INSTANCE.back(); MessagesApp.INSTANCE.openThread(BOB); }, null, 20, 0);
         step("37b_dark_corner", mc -> { Settings.get().darkMode = true; Settings.get().caseColor = 0xFF7B3FE4; Phone.get().goHome(); }, null, 15, 0);
         step(null, mc -> { Settings.get().darkMode = false; Settings.get().caseColor = 0xFFD8202A; }, null, 1, 0);
         step("38_focus_camera", mc -> Phone.get().open("camera"), null, 30, 0);
@@ -96,13 +99,16 @@ public final class AutoTest {
         step("38e_shaders_home", mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 25, 0);
         step(null, mc -> { dev.phonemod.phone.render.Shaders.fake = false; dev.phonemod.phone.call.CallManager.get().call(BOB, "Notch", true); },
             mc -> dev.phonemod.phone.call.CallManager.get().state() == dev.phonemod.phone.call.CallManager.State.ACTIVE, 20, 600);
-        step("38f_facetime_back", mc -> {}, null, 40, 0);
+        step("38f_facetime_back", mc -> click(mc, dev.phonemod.phone.ui.G.W / 2 + 40, dev.phonemod.phone.ui.G.H - 52), null, 40, 0);
         step("38g_facetime_selfie", mc -> dev.phonemod.phone.call.CallManager.get().flip(), null, 60, 0);
         step(null, mc -> dev.phonemod.phone.call.CallManager.get().hangUp(), null, 50, 0);
         step(null, mc -> Phone.get().open("camera"), null, 5, 0);
         step("39_held_blue", mc -> { Phone.get().goHome(); mc.setScreen(null); Settings.get().caseColor = 0xFF2F5BD3; }, null, 25, 0);
         step("40_look_down", mc -> mc.player.setXRot(50), null, 10, 0);
         step("41_third_person", mc -> { mc.player.setXRot(5); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 20, 0);
+        step("41b_third_person_use", mc -> { mc.player.setYRot(mc.player.getYRot() + 40); Phone.get().focus(); }, null, 20, 0);
+        step("41c_third_person_use_flip", mc -> dev.phonemod.phone.render.PhoneLayer.UPRIGHT = 90f, null, 10, 0);
+        step(null, mc -> { dev.phonemod.phone.render.PhoneLayer.UPRIGHT = -90f; mc.setScreen(null); }, null, 2, 0);
         step(null, mc -> { mc.options.setCameraType(CameraType.FIRST_PERSON); Phone.get().putAway(); Net.sendText(BOB, "ping me"); },
             mc -> !Phone.get().hudBanners().isEmpty(), 8, 400);
         step("42_hud_banner", mc -> {}, null, 2, 0);

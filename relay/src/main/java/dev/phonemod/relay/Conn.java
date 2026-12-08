@@ -172,7 +172,7 @@ final class Conn {
 
     private boolean spendMedia(int bytes) {
         long now = System.nanoTime();
-        mediaBudget = Math.min(400_000, mediaBudget + (now - lastRefill) / 1e9 * 250_000);
+        mediaBudget = Math.min(900_000, mediaBudget + (now - lastRefill) / 1e9 * 600_000);
         lastRefill = now;
         if (mediaBudget < bytes) return false;
         mediaBudget -= bytes;
@@ -200,6 +200,10 @@ final class Conn {
                         relay.endCall(c, f.type().equals("hangup") ? (c.answered ? "ended" : "cancelled") : "declined", uuid);
                 }
                 case "cstate", "v", "a" -> onMedia(f);
+                case "typing" -> onTyping(f);
+                case "read" -> onRead(f);
+                case "set_avatar" -> onSetAvatar(f);
+                case "get_avatar" -> onGetAvatar(f);
                 default -> {}
             }
         }
@@ -326,6 +330,49 @@ final class Conn {
         send(ack, null);
     }
 
+    /** "is typing…" bubbles: passed straight on, never stored */
+    private void onTyping(Frames.Frame f) {
+        String to = f.str("to");
+        if (to == null || !relay.store.areContacts(uuid, to)) return;
+        JsonObject o = msg("typing");
+        o.addProperty("from", uuid);
+        o.addProperty("on", f.bool("on"));
+        relay.send(to, o, null);
+    }
+
+    /** read receipts: kept until the other person comes online */
+    private void onRead(Frames.Frame f) {
+        String to = f.str("to");
+        if (to == null || !relay.store.areContacts(uuid, to)) return;
+        JsonObject o = msg("read");
+        o.addProperty("from", uuid);
+        o.addProperty("ts", f.json().has("ts") ? f.json().get("ts").getAsLong() : System.currentTimeMillis());
+        o.addProperty("at", System.currentTimeMillis());
+        if (relay.online.containsKey(to)) relay.send(to, o, null);
+        else relay.store.enqueue(to, o.toString(), null);
+    }
+
+    /** profile pictures: a small square image per player (empty = back to their skin) */
+    private void onSetAvatar(Frames.Frame f) {
+        byte[] img = f.data();
+        if (img.length > 96 * 1024) { error("That picture is too big."); return; }
+        relay.store.setAvatar(uuid, img);
+        JsonObject ok = msg("avatar_ok");
+        ok.addProperty("av", relay.store.avatarVersion(uuid));
+        send(ok, null);
+        relay.broadcastPresence(uuid);
+    }
+
+    private void onGetAvatar(Frames.Frame f) {
+        String who = f.str("uuid");
+        if (who == null) return;
+        byte[] img = relay.store.avatar(who);
+        JsonObject o = msg("avatar");
+        o.addProperty("uuid", who);
+        o.addProperty("av", relay.store.avatarVersion(who));
+        send(o, img);
+    }
+
     private void onCall(Frames.Frame f) {
         String to = f.str("to");
         String callId = f.str("callId");
@@ -364,7 +411,8 @@ final class Conn {
     private void onMedia(Frames.Frame f) {
         RelayServer.Call c = relay.calls.get(f.str("callId"));
         if (c == null || !c.answered || !(c.caller.equals(uuid) || c.callee.equals(uuid))) return;
-        if (!spendMedia(f.data().length + 64)) return; // over budget: drop the frame
+        // voice always goes through; only video is held to the budget (it's the big one)
+        if (f.type().equals("v") && !spendMedia(f.data().length + 64)) return;
         relay.send(c.other(uuid), f.json(), f.data());
     }
 }

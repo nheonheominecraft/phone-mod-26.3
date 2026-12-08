@@ -23,6 +23,7 @@ public abstract class AvatarRendererMixin {
                 if (dev.phonemod.phone.render.SelfieView.phoneLeft()) state.leftArmPose = HumanoidModel.ArmPose.EMPTY;
                 else state.rightArmPose = HumanoidModel.ArmPose.EMPTY;
                 state.id = dev.phonemod.phone.render.SelfieView.STATE_ID;
+                state.nameTag = null; // no floating name in your own selfie
                 return;
             }
             PhoneSeen.Holding h = PhoneSeen.of(entity.getUUID());

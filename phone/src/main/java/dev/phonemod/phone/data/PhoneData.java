@@ -12,6 +12,7 @@ public final class PhoneData {
         public String name;
         public transient boolean online;
         public transient String status;
+        public transient long av;
 
         public Person() {}
         public Person(String uuid, String name) { this.uuid = uuid; this.name = name; }
@@ -35,6 +36,10 @@ public final class PhoneData {
         public String name;
         public List<Message> messages = new ArrayList<>();
         public int unread;
+        /** they've read my messages sent up to this time, at readAt */
+        public long readUpTo, readAt;
+        /** they're typing (shown until this time) */
+        public transient long typingUntil;
         public Message last() { return messages.isEmpty() ? null : messages.get(messages.size() - 1); }
     }
 

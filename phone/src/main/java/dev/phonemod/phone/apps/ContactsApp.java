@@ -17,7 +17,7 @@ import java.util.UUID;
 public final class ContactsApp extends BaseApp {
     public static ContactsApp INSTANCE;
 
-    private enum View { LIST, ADD, PERSON }
+    private enum View { LIST, ADD, PERSON, ME }
 
     private View view = View.LIST;
     private String person;
@@ -67,7 +67,54 @@ public final class ContactsApp extends BaseApp {
             case LIST -> drawList(g);
             case ADD -> drawAdd(g);
             case PERSON -> drawPerson(g);
+            case ME -> drawMe(g);
         }
+    }
+
+    private long savedAt;
+
+    /** My Card: pick the picture other players see for you */
+    private void drawMe(G g) {
+        bar(g, "My Card", "Contacts", null);
+        UUID me = net.minecraft.client.Minecraft.getInstance().getUser().getProfileId();
+        String myName = net.minecraft.client.Minecraft.getInstance().getUser().getName();
+        int y = App.STATUS + 34;
+        g.face(me, myName, G.W / 2 - 32, y, 64);
+        g.center(myName, G.W / 2f, y + 70, Theme.text(), 1.1f);
+        g.center("This is the picture your contacts see.", G.W / 2f, y + 84, Theme.sub(), 0.5f);
+        if (System.currentTimeMillis() - savedAt < 2500) g.center("Picture updated", G.W / 2f, y + 93, Theme.GREEN, 0.55f);
+        int by = y + 104;
+        button(g, "Use Minecraft skin", 14, by, G.W - 28, 17, Theme.field(), Theme.BLUE, () -> {
+            dev.phonemod.phone.media.Avatars.setMine(null);
+            savedAt = System.currentTimeMillis();
+        });
+        g.text("CHOOSE FROM PHOTOS", 14, by + 26, Theme.sub(), 0.55f);
+        List<java.nio.file.Path> photos = dev.phonemod.phone.media.Photos.list();
+        int top = by + 36;
+        viewTop = top;
+        viewBottom = G.H - 8;
+        if (photos.isEmpty()) {
+            g.center("No photos yet. Take one with the Camera.", G.W / 2f, top + 10, Theme.sub(), 0.55f);
+            return;
+        }
+        int cell = (G.W - 28 - 6) / 3;
+        g.clip(0, top, G.W, viewBottom - top);
+        int yy = top - (int) scroll;
+        for (int i = 0; i < photos.size(); i++) {
+            int cx = 14 + (i % 3) * (cell + 3), cy = yy + (i / 3) * (cell + 3);
+            if (cy + cell < top || cy > viewBottom) continue;
+            java.nio.file.Path ph = photos.get(i);
+            dev.phonemod.phone.media.DynImage img = dev.phonemod.phone.media.Images.file(ph, 160);
+            if (img != null) g.cover(img.id, cx, cy, cell, cell, img.width(), img.height());
+            else g.fill(cx, cy, cell, cell, Theme.field());
+            hit(cx, Math.max(cy, top), cell, cell, () -> {
+                dev.phonemod.phone.media.Avatars.setMine(ph);
+                savedAt = System.currentTimeMillis();
+                scroll = scrollTarget = 0;
+            });
+        }
+        g.unclip();
+        contentHeight = ((photos.size() + 2) / 3) * (cell + 3);
     }
 
     private void drawList(G g) {
@@ -83,6 +130,7 @@ public final class ContactsApp extends BaseApp {
         g.face(me, myName, 12, y + 2, 30);
         g.text(myName, 50, y + 6, Theme.text(), 0.9f);
         g.text("My Card", 50, y + 18, Theme.sub(), 0.6f);
+        hit(0, Math.max(y, viewTop), G.W, 36, () -> { view = View.ME; scroll = scrollTarget = 0; });
         y += 40;
         g.hline(12, y - 4, G.W - 12, Theme.line());
 

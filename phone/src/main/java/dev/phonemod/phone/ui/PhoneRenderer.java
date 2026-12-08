@@ -110,12 +110,11 @@ public final class PhoneRenderer {
         pose.translate(x + w / 2f, y + h / 2f);
         pose.scale(s, s);
         pose.translate(-G.W / 2f, -G.H / 2f);
-        g.fill(0, 0, G.W, G.H, 0xFF000000);
         app.render(g, -1, -1, pt);
         pose.popMatrix();
         g.unclip();
         // the icon fades away as the app grows (and back in as it shrinks)
-        float ia = Math.max(0, 1 - e * 2.2f);
+        float ia = Math.max(0, Math.min(1, 1.3f - e * 2.4f));
         if (ia > 0) g.image(app.icon(), Math.round(x), Math.round(y), Math.round(w), Math.round(h), 128, 128, ((int) (ia * 255) << 24) | 0xFFFFFF);
     }
 
@@ -136,11 +135,11 @@ public final class PhoneRenderer {
 
     private static void island(G g) {
         CallManager cm = CallManager.get();
-        if (cm.inCall() && !(Phone.get().current() instanceof dev.phonemod.phone.apps.CallApp)) {
+        if (cm.busy() && cm.state() != CallManager.State.ENDED && !(Phone.get().current() instanceof dev.phonemod.phone.apps.CallApp)) {
             // call in progress: wider green island with the timer
             g.round(G.W / 2 - 40, 5, 80, 13, 7, 0xFF000000);
             g.circle(G.W / 2 - 31, 11, 3, Theme.GREEN);
-            g.right(cm.durationText(), G.W / 2 + 34, 8, Theme.GREEN, 0.6f);
+            g.right(cm.inCall() ? cm.durationText() : "Calling", G.W / 2 + 34, 8, Theme.GREEN, 0.6f);
             return;
         }
         g.round(G.W / 2 - 26, 5, 52, 13, 7, 0xFF000000);
@@ -168,6 +167,8 @@ public final class PhoneRenderer {
         g.fill(wx + 2, 12, 4, 1, wc);
         g.fill(wx + 1, 10, 6, 1, wc);
         g.fill(wx, 8, 8, 1, wc);
+        // Do Not Disturb moon
+        if (Settings.get().dnd != 0) g.image(dev.phonemod.phone.Ids.of("textures/ui/moon.png"), x - 52, 7, 9, 9, 64, 64, light ? 0xFFFFFFFF : 0xFF5E5CE6);
         // signal bars
         int sx = x - 38;
         for (int i = 0; i < 4; i++) g.fill(sx + i * 3, 14 - i * 2, 2, 1 + i * 2, c);

@@ -286,9 +286,10 @@ public final class G {
     }
 
     /** a player's face (with hat layer), size x size units */
+    /** a player's round profile picture (their chosen photo, or their skin's face) */
     public void face(UUID uuid, String name, int x, int y, int size) {
-        Identifier skin = Skins.texture(uuid);
-        if (skin == null) {
+        Identifier pic = dev.phonemod.phone.media.Avatars.round(uuid);
+        if (pic == null) {
             int hue = name == null ? 0 : Math.abs(name.hashCode());
             int c = 0xFF000000 | java.awt.Color.HSBtoRGB((hue % 360) / 360f, 0.45f, 0.75f);
             circle(x + size / 2, y + size / 2, size / 2, c);
@@ -297,8 +298,7 @@ public final class G {
             center(ini, x + size / 2f, y + size / 2f - 4 * ts, 0xFFFFFFFF, ts);
             return;
         }
-        region(skin, x, y, size, size, 8, 8, 8, 8, 64, 64);
-        region(skin, x, y, size, size, 40, 8, 8, 8, 64, 64);
+        image(pic, x, y, size, size, 128, 128);
     }
 
     // ---------- clipping ----------

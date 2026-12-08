@@ -89,6 +89,13 @@ public final class PhoneScreen extends Screen {
         }
         if (e.button() == 1) { Phone.get().back(); return true; }
         if (e.button() == 3) { Phone.get().back(); return true; }
+        // the island shows a call that's still going: tap it to get back to the call
+        dev.phonemod.phone.call.CallManager cm = dev.phonemod.phone.call.CallManager.get();
+        if (cm.busy() && Phone.get().current() != dev.phonemod.phone.apps.CallApp.INSTANCE && !Phone.get().locked()
+            && py >= 2 && py <= 22 && px > G.W / 2f - 46 && px < G.W / 2f + 46) {
+            Phone.get().open(dev.phonemod.phone.apps.CallApp.INSTANCE);
+            return true;
+        }
         Phone.Banner b = PhoneRenderer.bannerAt(px, py);
         if (b != null) {
             Phone.get().dismissBanner(b);

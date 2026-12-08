@@ -19,7 +19,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class SettingsApp extends BaseApp {
-    private enum Page { MAIN, RELAY, WALLPAPER, CASE }
+    private enum Page { MAIN, RELAY, WALLPAPER, CASE, RINGTONE }
 
     public static final int[] CASE_COLORS = {
         0xFFD8202A, 0xFF1C1C1E, 0xFFF2F2F2, 0xFF2F5BD3, 0xFF7B3FE4, 0xFF2EA44F,
@@ -43,6 +43,8 @@ public final class SettingsApp extends BaseApp {
     @Override
     public boolean back() {
         relayField.focused = false;
+        dev.phonemod.phone.Sounds.stop(preview);
+        preview = null;
         if (page != Page.MAIN) { page = Page.MAIN; scroll = scrollTarget = 0; return true; }
         return false;
     }
@@ -61,6 +63,7 @@ public final class SettingsApp extends BaseApp {
             case RELAY -> drawRelay(g);
             case WALLPAPER -> drawWallpaper(g);
             case CASE -> drawCase(g);
+            case RINGTONE -> drawRingtone(g);
         }
     }
 
@@ -151,13 +154,21 @@ public final class SettingsApp extends BaseApp {
             () -> s.heldSize = Math.max(0.6f, s.heldSize - 0.1f), () -> s.heldSize = Math.min(1.6f, s.heldSize + 0.1f));
         y += 3 * 22 + 10;
 
-        group(g, 4);
-        toggleRow(g, 0, 4, "bell", Theme.RED, "Notify when put away", () -> s.notifyWhenAway, v -> s.notifyWhenAway = v);
-        toggleRow(g, 1, 4, "sound", 0xFFFF2D55, "Sounds", () -> s.sounds, v -> s.sounds = v);
-        toggleRow(g, 3, 4, "sound", 0xFF8E8E93, "Keyboard Clicks", () -> s.keyClicks, v -> s.keyClicks = v);
-        stepRow(g, 2, 4, "speaker", 0xFF34C759, "Call Volume", Math.round(s.callVolume * 100) + "%",
-            () -> s.callVolume = Math.max(0.2f, s.callVolume - 0.1f), () -> s.callVolume = Math.min(2.5f, s.callVolume + 0.1f));
-        y += 4 * 22 + 10;
+        group(g, 7);
+        toggleRow(g, 0, 7, "bell", Theme.RED, "Notify when put away", () -> s.notifyWhenAway, v -> s.notifyWhenAway = v);
+        toggleRow(g, 1, 7, "sound", 0xFFFF2D55, "Sounds", () -> s.sounds, v -> s.sounds = v);
+        toggleRow(g, 3, 7, "sound", 0xFF8E8E93, "Keyboard Clicks", () -> s.keyClicks, v -> s.keyClicks = v);
+        row(g, 4, 7, "bell", 0xFFFF2D55, "Ringtone", dev.phonemod.phone.Sounds.ringtoneName(s.ringtone), () -> { page = Page.RINGTONE; scroll = scrollTarget = 0; });
+        row(g, 5, 7, "moon", 0xFF5E5CE6, "Do Not Disturb", switch (s.dnd) { case 1 -> "Muffled"; case 2 -> "Silent"; default -> "Off"; }, () -> {
+            s.dnd = (s.dnd + 1) % 3; Settings.get().save(); dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.TOGGLE);
+        });
+        toggleRow(g, 6, 7, "size", 0xFF34C759, "Performance Mode", () -> s.performance, v -> s.performance = v);
+        stepRow(g, 2, 7, "speaker", 0xFF34C759, "Call Volume", Math.round(s.callVolume * 100) + "%",
+            () -> s.callVolume = Math.max(0.2f, s.callVolume - 0.1f), () -> s.callVolume = Math.min(3f, s.callVolume + 0.1f));
+        y += 7 * 22 + 4;
+        g.text("Performance Mode keeps the phone smooth on slower computers:", 16, y, Theme.sub(), 0.5f);
+        g.text("lighter screen, camera and video updates.", 16, y + 8, Theme.sub(), 0.5f);
+        y += 22;
 
         g.text("Take out / put away: " + PhoneMod.PHONE_KEY.getTranslatedKeyMessage().getString(), 16, y, Theme.sub(), 0.55f);
         g.text("Use phone (cursor): " + PhoneMod.USE_KEY.getTranslatedKeyMessage().getString(), 16, y + 9, Theme.sub(), 0.55f);
@@ -171,6 +182,40 @@ public final class SettingsApp extends BaseApp {
 
         g.fill(0, 0, G.W, viewTop, Theme.bg2());
         g.text("Settings", 12, App.STATUS + 6, Theme.text(), 1.6f);
+    }
+
+    private net.minecraft.client.resources.sounds.SoundInstance preview;
+
+    @Override
+    public void onClose() { dev.phonemod.phone.Sounds.stop(preview); preview = null; }
+
+    private void drawRingtone(G g) {
+        bar(g, "Ringtone", "Settings", () -> { dev.phonemod.phone.Sounds.stop(preview); preview = null; page = Page.MAIN; scroll = scrollTarget = 0; });
+        viewTop = App.STATUS + 24;
+        viewBottom = G.H - 6;
+        int yy = viewTop + 8 - (int) scroll;
+        g.clip(0, viewTop, G.W, viewBottom - viewTop);
+        g.text("TAP TO HEAR IT. MUSIC DISCS PLAY FROM THE START.", 16, yy, Theme.sub(), 0.45f);
+        yy += 10;
+        Settings s = Settings.get();
+        String[][] list = dev.phonemod.phone.Sounds.RINGTONES;
+        g.round(10, yy, G.W - 20, list.length * 20, 10, Theme.card());
+        for (int i = 0; i < list.length; i++) {
+            int ry = yy + i * 20;
+            String id = list[i][0];
+            boolean on = id.equals(s.ringtone);
+            if (on) g.text("\u2713", 18, ry + 6, Theme.BLUE, 0.75f);
+            g.text(list[i][1], 30, ry + 6, Theme.text(), 0.68f);
+            if (i < list.length - 1) g.hline(30, ry + 19, G.W - 40, Theme.line());
+            hit(10, Math.max(ry, viewTop), G.W - 20, 20, () -> {
+                s.ringtone = id;
+                s.save();
+                dev.phonemod.phone.Sounds.stop(preview);
+                preview = dev.phonemod.phone.Sounds.start(dev.phonemod.phone.Sounds.ringtone(id), 1f, 0.8f);
+            });
+        }
+        g.unclip();
+        contentHeight = 18 + list.length * 20;
     }
 
     private static int PhoneModCase(Settings s) { return s.caseColor | 0xFF000000; }

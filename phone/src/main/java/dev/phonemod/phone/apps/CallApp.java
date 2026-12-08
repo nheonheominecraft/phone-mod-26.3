@@ -74,6 +74,64 @@ public final class CallApp extends BaseApp {
             MessagesApp.INSTANCE.openThread(p);
         });
         circleButton(g, G.W / 2, G.H - 52, 18, Theme.RED, "end", "end", cm::hangUp);
+
+        // volume: the small speaker by the end button opens a slider for their voice
+        int vx = G.W / 2 + 40, vy = G.H - 52;
+        g.circle(vx, vy, 10, volumeOpen ? 0xFFFFFFFF : 0x55FFFFFF);
+        g.image(Ids.of("textures/ui/speaker.png"), vx - 6, vy - 6, 12, 12, 64, 64, volumeOpen ? 0xFF000000 : 0xFFFFFFFF);
+        hit(vx - 12, vy - 12, 24, 24, () -> volumeOpen = !volumeOpen);
+        if (volumeOpen) {
+            int px = 18, pw = G.W - 36, py = G.H - 158;
+            g.round(px, py, pw, 30, 12, 0xCC1C1C1E);
+            g.text("Their voice", px + 10, py + 5, 0xFFFFFFFF, 0.55f);
+            float v = dev.phonemod.phone.data.Settings.get().callVolume;
+            g.right(Math.round(v * 100) + "%", px + pw - 10, py + 5, 0xCCFFFFFF, 0.55f);
+            int tx = px + 10, tw = pw - 20, ty = py + 19;
+            float f = (v - MIN_V) / (MAX_V - MIN_V);
+            g.round(tx, ty - 2, tw, 4, 2, 0x55FFFFFF);
+            g.round(tx, ty - 2, Math.max(4, Math.round(tw * f)), 4, 2, 0xFFFFFFFF);
+            g.circle(tx + Math.round(tw * f), ty, 5, 0xFFFFFFFF);
+            sliderX = tx; sliderW = tw; sliderY = ty;
+            hit(px, py, pw, 30, () -> {});
+        } else {
+            sliderW = 0;
+        }
+    }
+
+    private static final float MIN_V = 0.2f, MAX_V = 3f;
+    private boolean volumeOpen, dragging;
+    private int sliderX, sliderW, sliderY;
+
+    private void setVolumeAt(double x) {
+        if (sliderW <= 0) return;
+        float f = (float) Math.max(0, Math.min(1, (x - sliderX) / sliderW));
+        dev.phonemod.phone.data.Settings.get().callVolume = Math.round((MIN_V + f * (MAX_V - MIN_V)) * 20) / 20f;
+    }
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        if (volumeOpen && sliderW > 0 && Math.abs(y - sliderY) < 9 && x > sliderX - 6 && x < sliderX + sliderW + 6) {
+            dragging = true;
+            setVolumeAt(x);
+            return true;
+        }
+        return super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, double dx, double dy) {
+        if (dragging) { setVolumeAt(x); return true; }
+        return super.mouseDragged(x, y, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (dragging) {
+            dragging = false;
+            dev.phonemod.phone.data.Settings.get().save();
+            return true;
+        }
+        return super.mouseReleased(x, y, button);
     }
 
     private String statusText(CallManager cm) {
@@ -87,9 +145,9 @@ public final class CallApp extends BaseApp {
     }
 
     private void toggle(G g, int cx, int cy, String icon, String label, boolean on, Runnable r) {
-        g.circle(cx, cy, 13, on ? 0xFFFFFFFF : 0x66FFFFFF);
-        g.image(Ids.of("textures/ui/" + icon + ".png"), cx - 8, cy - 8, 16, 16, 64, 64);
-        if (on) g.circle(cx, cy, 13, 0x00000000);
+        // frosted circles like FaceTime; white with a dark icon when switched on
+        g.circle(cx, cy, 13, on ? 0xFFFFFFFF : 0x4DFFFFFF);
+        g.image(Ids.of("textures/ui/" + icon + ".png"), cx - 7, cy - 7, 14, 14, 64, 64, on ? 0xFF1C1C1E : 0xFFFFFFFF);
         g.center(label, cx, cy + 16, 0xDDFFFFFF, 0.5f);
         hit(cx - 14, cy - 14, 28, 34, r);
     }

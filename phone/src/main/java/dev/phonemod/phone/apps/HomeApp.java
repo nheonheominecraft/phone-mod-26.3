@@ -26,9 +26,119 @@ public final class HomeApp extends BaseApp {
 
     @Override public boolean lightStatusBar() { return true; }
 
+    // ---------- dragging the home screen ----------
+    /** how far the icons are pulled (springs back), and how far the Focus panel is pulled down */
+    private float offX, offY, pull, panel;
+    private boolean panelOpen, dragging;
+    private double startX, startY;
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        startX = x;
+        startY = y;
+        dragging = true;
+        return super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, double dx, double dy) {
+        super.mouseDragged(x, y, dx, dy);
+        double tx = x - startX, ty = y - startY;
+        if (panelOpen) {
+            pull = (float) Math.max(0, Math.min(1, 1 + ty / 140));
+            return true;
+        }
+        if (ty > 0 && Math.abs(ty) > Math.abs(tx)) {
+            pull = (float) Math.min(1, ty / 140);
+            offX = 0;
+            offY = (float) (Math.sqrt(ty) * 2);
+        } else {
+            // a little give, then resistance
+            offX = (float) (Math.signum(tx) * Math.sqrt(Math.abs(tx)) * 2.4);
+            offY = (float) (Math.signum(ty) * Math.sqrt(Math.abs(ty)) * 1.6);
+            pull = 0;
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        dragging = false;
+        if (panelOpen) {
+            if (pull < 0.6f) { panelOpen = false; dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.TAP, 0.9f, 0.4f); }
+        } else if (pull > 0.4f) {
+            panelOpen = true;
+            dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.TAP, 1.1f, 0.4f);
+        }
+        pull = panelOpen ? 1f : 0f;
+        return super.mouseReleased(x, y, button);
+    }
+
+    @Override
+    public boolean back() {
+        if (panelOpen) { panelOpen = false; pull = 0; return true; }
+        return false;
+    }
+
     @Override
     protected void draw(G g, int mx, int my, float pt) {
         Wallpapers.draw(g, Settings.get().wallpaper, 0, 0, G.W, G.H);
+        if (!dragging) {
+            offX *= 0.7f;
+            offY *= 0.7f;
+            if (Math.abs(offX) < 0.05f) offX = 0;
+            if (Math.abs(offY) < 0.05f) offY = 0;
+        }
+        float target = dragging ? pull : (panelOpen ? 1f : 0f);
+        panel += (target - panel) * (dragging ? 0.6f : 0.3f);
+        if (Math.abs(target - panel) < 0.003f) panel = target;
+        var pose = g.g.pose();
+        pose.pushMatrix();
+        pose.translate(offX, offY);
+        float zoom = 1f - 0.04f * panel;
+        pose.translate(G.W / 2f, G.H / 2f);
+        pose.scale(zoom, zoom);
+        pose.translate(-G.W / 2f, -G.H / 2f);
+        drawIcons(g, mx, my);
+        pose.popMatrix();
+        if (panel > 0.001f) focusPanel(g);
+    }
+
+    /** pulled down from the home screen: Do Not Disturb (off / muffled / silent) */
+    private void focusPanel(G g) {
+        int dim = (int) (panel * 150);
+        g.fill(0, 0, G.W, G.H, dim << 24);
+        if (panelOpen && !dragging) hit(0, 0, G.W, G.H, () -> { panelOpen = false; pull = 0; });
+        int h = 128;
+        int y = Math.round(-h + (h + 26) * panel);
+        int x = 10, w = G.W - 20;
+        g.round(x, y, w, h, 16, dev.phonemod.phone.ui.Theme.dark() ? 0xF02A2A2E : 0xF2F2F2F7);
+        int tc = dev.phonemod.phone.ui.Theme.dark() ? 0xFFFFFFFF : 0xFF000000;
+        g.image(dev.phonemod.phone.Ids.of("textures/ui/moon.png"), x + 10, y + 9, 12, 12, 64, 64, 0xFF5E5CE6);
+        g.text("Do Not Disturb", x + 27, y + 11, tc, 0.8f);
+        String[] names = {"Off", "Muffled", "Silent"};
+        String[] desc = {"Calls and texts as normal", "Quieter rings and texts", "No sounds or pop-ups"};
+        int cur = Settings.get().dnd;
+        for (int i = 0; i < 3; i++) {
+            int ry = y + 28 + i * 31;
+            boolean on = i == cur;
+            g.round(x + 8, ry, w - 16, 27, 9, on ? 0xFF5E5CE6 : (dev.phonemod.phone.ui.Theme.dark() ? 0xFF3A3A3C : 0xFFFFFFFF));
+            int fc = on ? 0xFFFFFFFF : tc;
+            g.text(names[i], x + 16, ry + 5, fc, 0.72f);
+            g.text(desc[i], x + 16, ry + 15, on ? 0xDDFFFFFF : 0xFF8E8E93, 0.5f);
+            if (on) g.right("\u2713", x + w - 16, ry + 8, 0xFFFFFFFF, 0.8f);
+            final int idx = i;
+            if (panelOpen && !dragging) hit(x + 8, ry, w - 16, 27, () -> {
+                Settings.get().dnd = idx;
+                Settings.get().save();
+                dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.TOGGLE);
+            });
+        }
+        // grabber
+        g.round(G.W / 2 - 14, y + h - 7, 28, 3, 2, 0x55888888);
+    }
+
+    private void drawIcons(G g, int mx, int my) {
 
         List<App> grid = new ArrayList<>();
         List<App> dock = new ArrayList<>();

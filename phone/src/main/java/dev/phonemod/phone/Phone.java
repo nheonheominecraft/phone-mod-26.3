@@ -108,6 +108,10 @@ public final class Phone {
 
     public void open(App app) {
         if (app == null) return;
+        // during a call, the Phone and FaceTime apps take you back to it
+        dev.phonemod.phone.call.CallManager cm = dev.phonemod.phone.call.CallManager.get();
+        if (cm.busy() && cm.state() != dev.phonemod.phone.call.CallManager.State.ENDED
+            && (app.id().equals("phone") || app.id().equals("facetime"))) app = dev.phonemod.phone.apps.CallApp.INSTANCE;
         boolean fromHome = current() == home;
         unlock();
         App cur = stack.peek();
@@ -119,7 +123,6 @@ public final class Phone {
         } else {
             openAnim = openAnimPrev = 0f;
         }
-        Sounds.play(Sounds.OPEN);
     }
 
     public void open(String id) { open(apps.get(id)); }
@@ -239,6 +242,7 @@ public final class Phone {
 
     public void notify(String title, String body, UUID face, String appId, Runnable onClick) {
         Banner b = new Banner(title, body, face, appId, onClick, 4500);
+        if (Settings.get().dnd == 2) { lock.addNotification(b); return; } // silenced: only on the lock screen
         banners.add(0, b);
         while (banners.size() > 3) banners.remove(banners.size() - 1);
         if (mode == Mode.AWAY && Settings.get().notifyWhenAway) {
@@ -246,7 +250,7 @@ public final class Phone {
             while (hudBanners.size() > 3) hudBanners.remove(hudBanners.size() - 1);
         }
         lock.addNotification(b);
-        Sounds.play(Sounds.NOTIFY);
+        Sounds.notifySound(1f);
     }
 
     public void dismissBanner(Banner b) {

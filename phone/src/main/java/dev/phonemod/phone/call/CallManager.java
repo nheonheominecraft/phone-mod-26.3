@@ -21,7 +21,7 @@ public final class CallManager {
     private static final CallManager INSTANCE = new CallManager();
     public static CallManager get() { return INSTANCE; }
 
-    public static final int VIDEO_W = 252, VIDEO_H = 448;
+    public static final int VIDEO_W = 198, VIDEO_H = 352;
 
     private State state = State.IDLE;
     private String callId, peer, peerName;
@@ -225,7 +225,7 @@ public final class CallManager {
         if (id == null || !id.equals(callId) || state != State.ACTIVE) return;
         if (f.type().equals("a")) {
             AudioIO a = audio;
-            if (a != null) a.play(f.data());
+            if (a != null) a.play(f.data(), f.json().has("r") ? f.json().get("r").getAsInt() : 16000);
         } else if (f.type().equals("v")) {
             byte[] jpg = f.data();
             Images.WORKER.submit(() -> {
@@ -241,9 +241,9 @@ public final class CallManager {
 
     public void tick() {
         if (state == State.INCOMING) {
-            if (ringTicks++ % 62 == 0) ring(true);
+            if (ringTicks++ % 10 == 0) ring(true);
         } else if (state == State.OUTGOING) {
-            if (ringTicks++ % 80 == 0) ring(false);
+            if (ringTicks++ % 80 == 0) { dev.phonemod.phone.Sounds.stop(ringing); ringing = null; ring(false); }
         } else if (state == State.ENDED) {
             if (System.currentTimeMillis() - stateSince > 1800) {
                 state = State.IDLE;
@@ -256,8 +256,8 @@ public final class CallManager {
     private net.minecraft.client.resources.sounds.SoundInstance ringing;
 
     private void ring(boolean in) {
-        dev.phonemod.phone.Sounds.stop(ringing);
-        ringing = dev.phonemod.phone.Sounds.start(in ? dev.phonemod.phone.Sounds.RINGTONE : dev.phonemod.phone.Sounds.DIALING, 1f, in ? 0.9f : 0.5f);
+        if (dev.phonemod.phone.Sounds.playing(ringing)) return; // still going (music discs are long)
+        ringing = in ? dev.phonemod.phone.Sounds.startRingtone() : dev.phonemod.phone.Sounds.start(dev.phonemod.phone.Sounds.DIALING, 1f, 0.5f);
     }
 
     private void setState(State s) {
@@ -282,6 +282,7 @@ public final class CallManager {
         audio = new AudioIO(pcm -> {
             JsonObject o = RelayClient.msg("a");
             o.addProperty("callId", callId);
+            o.addProperty("r", AudioIO.RATE);
             RelayClient.get().send(o, pcm);
         });
         audio.setMuted(muted);
@@ -295,10 +296,10 @@ public final class CallManager {
     private void updateFeed() {
         if (camOn && feed == null) {
             final String id = callId;
-            feed = ViewCapture.open(VIDEO_W, VIDEO_H, 12, px -> {
+            feed = ViewCapture.open(VIDEO_W, VIDEO_H, dev.phonemod.phone.data.Settings.get().performance ? 6 : 10, px -> {
                 pendingSelf = px;
                 try {
-                    byte[] jpg = Images.jpeg(Images.fromPixels(px.argb(), px.w(), px.h()), 0.7f);
+                    byte[] jpg = Images.jpeg(Images.fromPixels(px.argb(), px.w(), px.h()), 0.62f);
                     JsonObject o = RelayClient.msg("v");
                     o.addProperty("callId", id);
                     RelayClient.get().send(o, jpg);

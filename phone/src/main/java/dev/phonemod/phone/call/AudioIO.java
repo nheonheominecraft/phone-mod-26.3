@@ -9,13 +9,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * Call audio. We send 16 kHz mono 16-bit PCM in 20 ms chunks (640 bytes).
+ * Call audio. We send 24 kHz mono 16-bit PCM in 20 ms chunks (960 bytes); older phones sent 16 kHz,
+ * which is converted on arrival.
  * The microphone comes from Simple Voice Chat when it's installed and connected (so its
  * push-to-talk, mic choice and noise suppression apply); otherwise we open the mic ourselves.
  */
 public final class AudioIO {
-    public static final int RATE = 16000;
-    public static final int CHUNK = 640;
+    public static final int RATE = 24000;
+    public static final int CHUNK = 960;
     private static final AudioFormat FORMAT = new AudioFormat(RATE, 16, 1, true, false);
 
     private volatile boolean running;
@@ -55,10 +56,13 @@ public final class AudioIO {
     /** 48 kHz mono samples from Simple Voice Chat (20 ms = 960 samples) */
     private void fromVoiceChat(short[] pcm48) {
         if (!running || muted) return;
-        int n = pcm48.length / 3;
+        // 48 kHz -> 24 kHz with a small low-pass (average of 3 around each kept sample)
+        int n = pcm48.length / 2;
         byte[] out = new byte[n * 2];
         for (int i = 0; i < n; i++) {
-            int s = (pcm48[i * 3] + pcm48[i * 3 + 1] + pcm48[i * 3 + 2]) / 3;
+            int c = i * 2;
+            int a = pcm48[Math.max(0, c - 1)], b = pcm48[c], d = pcm48[Math.min(pcm48.length - 1, c + 1)];
+            int s = (a + 2 * b + d) / 4;
             out[i * 2] = (byte) s;
             out[i * 2 + 1] = (byte) (s >> 8);
         }
@@ -115,7 +119,28 @@ public final class AudioIO {
         }
     }
 
-    /** a chunk from the other side (any thread) */
+    /** a chunk from the other side (any thread), at the sample rate they sent */
+    public void play(byte[] pcm, int rate) {
+        if (rate != RATE && rate > 0) pcm = resample(pcm, rate, RATE);
+        play(pcm);
+    }
+
+    private static byte[] resample(byte[] in, int from, int to) {
+        int n = in.length / 2, m = (int) ((long) n * to / from);
+        byte[] out = new byte[m * 2];
+        for (int i = 0; i < m; i++) {
+            double pos = (double) i * from / to;
+            int i0 = (int) pos, i1 = Math.min(n - 1, i0 + 1);
+            double f = pos - i0;
+            int s0 = (short) ((in[i0 * 2] & 255) | (in[i0 * 2 + 1] << 8));
+            int s1 = (short) ((in[i1 * 2] & 255) | (in[i1 * 2 + 1] << 8));
+            int s = (int) Math.round(s0 + (s1 - s0) * f);
+            out[i * 2] = (byte) s;
+            out[i * 2 + 1] = (byte) (s >> 8);
+        }
+        return out;
+    }
+
     public void play(byte[] pcm) {
         if (!running) return;
         if (!playQueue.offer(pcm)) {
@@ -128,7 +153,7 @@ public final class AudioIO {
         SourceDataLine line = null;
         try {
             line = AudioSystem.getSourceDataLine(FORMAT);
-            line.open(FORMAT, CHUNK * 16);
+            line.open(FORMAT, CHUNK * 10);
             line.start();
             boolean primed = false;
             int missed = 0;
@@ -136,12 +161,12 @@ public final class AudioIO {
             while (running) {
                 if (!primed) {
                     // wait until ~100 ms is buffered, so small network hiccups don't cause gaps
-                    if (playQueue.size() < 5) { Thread.sleep(5); continue; }
+                    if (playQueue.size() < 4) { Thread.sleep(5); continue; }
                     primed = true;
                     missed = 0;
                 }
                 // keep latency bounded: if we fell far behind, skip ahead
-                while (playQueue.size() > 14) playQueue.poll();
+                while (playQueue.size() > 12) playQueue.poll();
                 byte[] chunk = playQueue.poll(30, TimeUnit.MILLISECONDS);
                 if (chunk == null) {
                     // nothing arrived in time: fill with a faded copy of the last chunk instead of a hard gap
@@ -151,7 +176,13 @@ public final class AudioIO {
                     missed = 0;
                     last = chunk;
                 }
-                float v = volume * Settings.get().callVolume;
+                // automatic gain: quiet voices are brought up (smoothly), loud ones left alone
+                double rms = rms(chunk);
+                if (rms > 180) {
+                    float want = (float) Math.max(1.0, Math.min(3.5, 3200 / rms));
+                    agc += (want - agc) * (want < agc ? 0.5f : 0.08f);
+                }
+                float v = volume * Settings.get().callVolume * agc;
                 if (v != 1f) chunk = fade(chunk, v);
                 line.write(chunk, 0, chunk.length);
             }
@@ -161,6 +192,18 @@ public final class AudioIO {
         } finally {
             if (line != null) { line.drain(); line.close(); }
         }
+    }
+
+    private float agc = 1.5f;
+
+    private static double rms(byte[] in) {
+        long sum = 0;
+        int n = in.length / 2;
+        for (int i = 0; i + 1 < in.length; i += 2) {
+            int s = (short) ((in[i] & 255) | (in[i + 1] << 8));
+            sum += (long) s * s;
+        }
+        return Math.sqrt(sum / Math.max(1.0, n));
     }
 
     private static byte[] fade(byte[] in, float v) {

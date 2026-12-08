@@ -71,7 +71,8 @@ public final class CameraApp extends BaseApp {
 
     @Override
     public void onOpen() {
-        if (feed == null) feed = ViewCapture.open(360, 640, 20, px -> pending = px);
+        boolean perf = dev.phonemod.phone.data.Settings.get().performance;
+        if (feed == null) feed = perf ? ViewCapture.open(270, 480, 12, px -> pending = px) : ViewCapture.open(360, 640, 20, px -> pending = px);
         applyView();
     }
 

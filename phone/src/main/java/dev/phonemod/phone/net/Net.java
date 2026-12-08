@@ -46,6 +46,7 @@ public final class Net {
                     p.status = o.has("status") ? o.get("status").getAsString() : null;
                     p.name = o.get("name").getAsString();
                 }
+                dev.phonemod.phone.media.Avatars.version(o.get("uuid").getAsString(), o.has("av") ? o.get("av").getAsLong() : 0);
             }
             case "request" -> {
                 PhoneData.Person p = person(f.json().getAsJsonObject("from"));
@@ -93,6 +94,24 @@ public final class Net {
             case "error" -> Phone.get().notify("Phone", f.str("text"), null, "settings", null);
             case "ring", "ringing", "answered", "call_fail", "hangup" -> CallManager.get().handle(f);
             case "cstate" -> CallManager.get().handle(f);
+            case "typing" -> {
+                PhoneData.Thread t = d.threads.get(f.str("from"));
+                if (t == null) t = d.thread(f.str("from"), null);
+                t.typingUntil = f.bool("on") ? System.currentTimeMillis() + 8000 : 0;
+            }
+            case "read" -> {
+                PhoneData.Thread t = d.threads.get(f.str("from"));
+                if (t != null) {
+                    long ts = f.json().get("ts").getAsLong();
+                    if (ts > t.readUpTo) {
+                        t.readUpTo = ts;
+                        t.readAt = f.json().has("at") ? f.json().get("at").getAsLong() : System.currentTimeMillis();
+                        d.save();
+                    }
+                }
+            }
+            case "avatar" -> dev.phonemod.phone.media.Avatars.received(f.str("uuid"), f.json().get("av").getAsLong(), f.data());
+            case "avatar_ok" -> dev.phonemod.phone.media.Avatars.mineSaved(f.json().get("av").getAsLong());
             default -> {}
         }
     }
@@ -106,6 +125,8 @@ public final class Net {
         PhoneData.Person p = new PhoneData.Person(o.get("uuid").getAsString(), o.get("name").getAsString());
         p.online = o.has("online") && o.get("online").getAsBoolean();
         p.status = o.has("status") ? o.get("status").getAsString() : null;
+        p.av = o.has("av") ? o.get("av").getAsLong() : 0;
+        dev.phonemod.phone.media.Avatars.version(p.uuid, p.av);
         return p;
     }
 
@@ -128,6 +149,7 @@ public final class Net {
         PhoneData d = PhoneData.get();
         PhoneData.Thread t = d.thread(from, name);
         for (PhoneData.Message old : t.messages) if (old.id.equals(m.id)) return; // duplicate
+        t.typingUntil = 0;
         t.messages.add(m);
         boolean reading = MessagesApp.INSTANCE != null && MessagesApp.INSTANCE.isReading(from);
         if (!reading) t.unread++;
@@ -139,7 +161,8 @@ public final class Net {
                 MessagesApp.INSTANCE.openThread(from);
             });
         } else {
-            dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.RECEIVE, 1f, 0.6f);
+            dev.phonemod.phone.Sounds.notifySound(0.6f);
+            Net.read(from, m.ts);
         }
     }
 
@@ -187,7 +210,37 @@ public final class Net {
         PhoneData.get().save();
     }
 
+    private static final java.util.Map<String, Long> typingSent = new java.util.HashMap<>();
+
+    /** tells them you're typing (sent at most every few seconds) or that you stopped */
+    public static void typing(String to, boolean on) {
+        if (to == null) return;
+        long now = System.currentTimeMillis();
+        Long last = typingSent.get(to);
+        if (on && last != null && last > 0 && now - last < 4000) return;
+        if (!on && (last == null || last == 0)) return;
+        typingSent.put(to, on ? now : 0L);
+        JsonObject o = RelayClient.msg("typing");
+        o.addProperty("to", to);
+        o.addProperty("on", on);
+        RelayClient.get().send(o, null);
+    }
+
+    private static final java.util.Map<String, Long> readSent = new java.util.HashMap<>();
+
+    /** tells them you've read their messages up to ts */
+    public static void read(String to, long ts) {
+        Long last = readSent.get(to);
+        if (last != null && last >= ts) return;
+        readSent.put(to, ts);
+        JsonObject o = RelayClient.msg("read");
+        o.addProperty("to", to);
+        o.addProperty("ts", ts);
+        RelayClient.get().send(o, null);
+    }
+
     public static void sendText(String to, String text) {
+        typing(to, false);
         PhoneData.Message m = newMine(to);
         m.text = text;
         transmit(to, m, null);

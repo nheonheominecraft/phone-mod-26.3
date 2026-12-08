@@ -45,7 +45,7 @@ public final class PhoneHand {
         if (hand != phoneHand) return false;
         float out = phone.outPrev + (phone.out - phone.outPrev) * pt;
         if (out <= 0.002f) { corners = null; return false; }
-        if (overlay()) return true; // drawn flat on the HUD (see PhoneMod#renderHud)
+        boolean flat = overlay(); // the arm is drawn here, the phone itself over the HUD (see renderFlat)
         float focus = phone.focusPrev + (phone.focus - phone.focusPrev) * pt;
         float e = focus * focus * (3 - 2 * focus);
         float o = 1 - (1 - out) * (1 - out);
@@ -81,7 +81,7 @@ public final class PhoneHand {
 
         boolean ready = PhoneScreenTexture.get().ready();
         float v0 = PhoneScreenTexture.flipV ? 1 : 0, v1 = PhoneScreenTexture.flipV ? 0 : 1;
-        PhoneMesh.draw(ps, collector, light, w, DEPTH, set.caseColor,
+        if (!flat) PhoneMesh.draw(ps, collector, light, w, DEPTH, set.caseColor,
             ready ? PhoneScreenTexture.ID : dev.phonemod.phone.Ids.of("textures/entity/phone.png"),
             ready ? 0 : 0.5f, ready ? v0 : 0, ready ? 1 : 0.75f, ready ? v1 : 1, true);
 
@@ -98,40 +98,56 @@ public final class PhoneHand {
         return Shaders.active() && dev.phonemod.phone.media.ViewCapture.worldFeed() && Phone.get().visible();
     }
 
-    /** the flat phone for {@link #overlay()}: low in the corner while held, in the middle while in use */
-    public static void renderFlat(net.minecraft.client.gui.GuiGraphics gg, float pt) {
-        Phone phone = Phone.get();
-        Settings set = Settings.get();
-        Minecraft mc = Minecraft.getInstance();
-        float out = phone.outPrev + (phone.out - phone.outPrev) * pt;
-        float focus = phone.focusPrev + (phone.focus - phone.focusPrev) * pt;
-        float e = focus * focus * (3 - 2 * focus);
-        float o = 1 - (1 - out) * (1 - out);
-        int sw = gg.guiWidth(), sh = gg.guiHeight();
-        float ph = sh * (0.55f + 0.37f * e) * Math.min(1.4f, set.heldSize);
-        float k = ph / dev.phonemod.phone.ui.PhoneRenderer.OUT_H;
-        float pw = dev.phonemod.phone.ui.PhoneRenderer.OUT_W * k;
-        float side = set.rightHand ? sw - pw * 0.75f - sw * 0.04f : sw * 0.04f + pw * 0.25f;
-        float cx = lerp(side, sw / 2f, e);
-        float top = lerp(sh - ph * 0.62f, (sh - ph) / 2f, e) + (1 - o) * sh * 0.7f;
-        float x0 = cx - pw / 2, y0 = top;
+    private static final net.minecraft.resources.Identifier FRAME_CASE = dev.phonemod.phone.Ids.of("textures/ui/frame_case.png");
+    private static final net.minecraft.resources.Identifier FRAME_BEZEL = dev.phonemod.phone.Ids.of("textures/ui/frame_bezel.png");
 
-        dev.phonemod.phone.ui.G g = new dev.phonemod.phone.ui.G(gg, 1f);
-        int ri = Math.round(34 * k);
-        g.round(Math.round(x0), Math.round(y0), Math.round(pw), Math.round(ph), ri, set.caseColor | 0xFF000000);
-        float c = dev.phonemod.phone.ui.PhoneRenderer.CASE * k;
-        g.round(Math.round(x0 + c), Math.round(y0 + c), Math.round(pw - 2 * c), Math.round(ph - 2 * c),
-            Math.round((34 - dev.phonemod.phone.ui.PhoneRenderer.CASE) * k), 0xFF0B0B0C);
-        float in = (dev.phonemod.phone.ui.PhoneRenderer.CASE + dev.phonemod.phone.ui.PhoneRenderer.BEZEL) * k;
-        float sx = x0 + in, sy = y0 + in;
-        float sW = dev.phonemod.phone.ui.G.W * k, sH = dev.phonemod.phone.ui.G.H * k;
-        corners = new float[][]{{sx, sy}, {sx + sW, sy}, {sx + sW, sy + sH}, {sx, sy + sH}};
+    /**
+     * The phone for {@link #overlay()}: drawn flat over the HUD, but placed exactly where the 3D phone
+     * in your hand is (same corners), so your arm still holds it.
+     */
+    public static void renderFlat(net.minecraft.client.gui.GuiGraphics gg, float pt) {
+        float[][] c = corners;
+        if (c == null) return;
+        Settings set = Settings.get();
+        int W = dev.phonemod.phone.ui.G.W, H = dev.phonemod.phone.ui.G.H;
+        int CASE = dev.phonemod.phone.ui.PhoneRenderer.CASE, BEZEL = dev.phonemod.phone.ui.PhoneRenderer.BEZEL;
+        // affine map from phone units (screen top-left = 0,0) to the GUI, from three projected corners
+        float exX = (c[1][0] - c[0][0]) / W, exY = (c[1][1] - c[0][1]) / W;
+        float eyX = (c[3][0] - c[0][0]) / H, eyY = (c[3][1] - c[0][1]) / H;
+        float k = (float) Math.sqrt(exX * exX + exY * exY);
+        if (k < 1e-4f) return;
         var pose = gg.pose();
         pose.pushMatrix();
-        pose.translate(sx, sy);
+        pose.mul(new org.joml.Matrix3x2f(exX, exY, eyX, eyY, c[0][0], c[0][1]));
+        dev.phonemod.phone.ui.G g = new dev.phonemod.phone.ui.G(gg, k);
+        int in = CASE + BEZEL;
+        int ow = W + 2 * in, oh = H + 2 * in;
+        int caseColor = set.caseColor | 0xFF000000;
+        // straight parts of the case and bezel (the round corners come from textures, below)
+        g.fill(-in + 34, -in, ow - 68, CASE, caseColor);
+        g.fill(-in + 34, H + BEZEL, ow - 68, CASE, caseColor);
+        g.fill(-in, -in + 34, CASE, oh - 68, caseColor);
+        g.fill(W + BEZEL, -in + 34, CASE, oh - 68, caseColor);
+        g.fill(-BEZEL + 26, -BEZEL, W + 2 * BEZEL - 52, BEZEL, 0xFF0B0B0C);
+        g.fill(-BEZEL + 26, H, W + 2 * BEZEL - 52, BEZEL, 0xFF0B0B0C);
+        g.fill(-BEZEL, -BEZEL + 26, BEZEL, H + 2 * BEZEL - 52, 0xFF0B0B0C);
+        g.fill(W, -BEZEL + 26, BEZEL, H + 2 * BEZEL - 52, 0xFF0B0B0C);
+        // the screen
+        pose.pushMatrix();
+        pose.scale(1f / k, 1f / k);
         dev.phonemod.phone.ui.PhoneRenderer.renderScreen(gg, k, mouseX, mouseY, pt);
         pose.popMatrix();
-        g.roundCorners(sx, sy, sW, sH, 24 * k, 0xFF0B0B0C);
+        // corners: case ring + bezel ring, mirrored into each corner
+        for (int i = 0; i < 4; i++) {
+            boolean right = i == 1 || i == 2, bottom = i >= 2;
+            pose.pushMatrix();
+            pose.translate(right ? W + in : -in, bottom ? H + in : -in);
+            pose.scale(right ? -1 : 1, bottom ? -1 : 1);
+            g.image(FRAME_CASE, 0, 0, 40, 40, 320, 320, caseColor);
+            g.image(FRAME_BEZEL, 0, 0, 40, 40, 320, 320, 0xFF0B0B0C);
+            pose.popMatrix();
+        }
+        pose.popMatrix();
     }
 
     /** vanilla's first-person arm (ItemInHandRenderer#renderPlayerArm with no swing) */

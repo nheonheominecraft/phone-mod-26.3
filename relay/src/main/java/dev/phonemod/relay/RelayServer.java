@@ -177,6 +177,8 @@ public final class RelayServer {
         Conn c = online.get(uuid);
         o.addProperty("online", c != null);
         if (c != null && c.status != null) o.addProperty("status", c.status);
+        long av = store.avatarVersion(uuid);
+        if (av != 0) o.addProperty("av", av);
         return o;
     }
 

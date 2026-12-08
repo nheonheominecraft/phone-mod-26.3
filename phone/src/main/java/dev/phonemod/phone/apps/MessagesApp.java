@@ -49,6 +49,8 @@ public final class MessagesApp extends BaseApp {
     }
 
     private boolean scrollToEndNext;
+    private boolean wasTyping;
+    private String lastTyped = "";
 
     public boolean isReading(String uuid) {
         return Phone.get().mode() != Phone.Mode.AWAY && Phone.get().current() == this
@@ -91,6 +93,7 @@ public final class MessagesApp extends BaseApp {
     public boolean back() {
         if (emojiOpen) { emojiOpen = false; emojiSearch.focused = false; return true; }
         input.focused = false;
+        if (thread != null && view == View.THREAD) { Net.typing(thread, false); lastTyped = ""; input.text = ""; }
         search.focused = false;
         switch (view) {
             case THREAD, NEW -> { view = View.LIST; scroll = scrollTarget = 0; return true; }
@@ -262,6 +265,21 @@ public final class MessagesApp extends BaseApp {
         PhoneData.Message lastMine = null;
         for (int i = msgs.size() - 1; i >= 0; i--) if (msgs.get(i).mine) { lastMine = msgs.get(i); break; }
         if (lastMine != null) y += 10;
+        // they're typing: an animated bubble on their side
+        boolean typing = t.typingUntil > System.currentTimeMillis();
+        int typingY = y;
+        if (typing) y += 22;
+        if (typing != wasTyping) { if (typing && scrollTarget >= contentHeight - (bottom - top) - 60) scrollToEndNext = true; wasTyping = typing; }
+        // tell them we've read what they sent
+        if (Phone.get().mode() != Phone.Mode.AWAY) {
+            for (int i = msgs.size() - 1; i >= 0; i--) if (!msgs.get(i).mine) { Net.read(thread, msgs.get(i).ts); break; }
+        }
+        // and that we're typing
+        String typed = input.text;
+        if (!typed.equals(lastTyped)) {
+            Net.typing(thread, !typed.isBlank());
+            lastTyped = typed;
+        }
         contentHeight = y + 4;
         if (scrollToEndNext || (lastCount >= 0 && msgs.size() != lastCount && scrollTarget >= contentHeight - (bottom - top) - 120)) {
             scrollToEnd();
@@ -304,7 +322,7 @@ public final class MessagesApp extends BaseApp {
                 String st = switch (lastMine.state) {
                     case 0 -> "Sending...";
                     case 2 -> lastMine.error != null ? lastMine.error : "Not delivered";
-                    default -> "Delivered";
+                    default -> t.readUpTo >= lastMine.ts ? "Read " + clock(t.readAt) : "Delivered";
                 };
                 int sy = by + l.h + 2;
                 g.right(g.ellipsize(st, 150, 0.55f), G.W - 9, sy, lastMine.state == 2 ? Theme.RED : Theme.sub(), 0.55f);
@@ -314,6 +332,19 @@ public final class MessagesApp extends BaseApp {
                 }
             }
         }
+        if (typing) {
+            int by = base + typingY;
+            g.round(8, by, 34, 17, 8, Theme.bubbleOther());
+            g.circle(8, by + 16, 3, Theme.bubbleOther());
+            g.circle(5, by + 19, 1, Theme.bubbleOther());
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < 3; i++) {
+                float ph = (float) Math.sin((now / 1000.0 * 2 * Math.PI * 1.2) - i * 0.9);
+                int a = (int) (110 + 90 * Math.max(0, ph));
+                int c = Theme.dark() ? (a << 24) | 0xFFFFFF : (a << 24) | 0x3C3C43;
+                g.circle(17 + i * 8, by + 8 - (ph > 0 ? Math.round(ph * 1.5f) : 0), 2, c);
+            }
+        }
         g.unclip();
 
         // header
@@ -321,6 +352,10 @@ public final class MessagesApp extends BaseApp {
         g.hline(0, top, G.W, Theme.line());
         backButton(g, "", App.STATUS + 8, () -> back());
         g.face(peer, t.name, G.W / 2 - 10, App.STATUS + 1, 20);
+        if (person != null && person.online) {
+            g.circle(G.W / 2 + 7, App.STATUS + 18, 3, Theme.dark() ? 0xFF101010 : 0xFFF7F7F7);
+            g.circle(G.W / 2 + 7, App.STATUS + 18, 2, Theme.GREEN);
+        }
         String name = t.name == null ? "?" : t.name;
         g.center(g.ellipsize(name, 100, 0.6f) + " >", G.W / 2f, App.STATUS + 23, Theme.text(), 0.6f);
         if (person != null && person.status != null && person.online)

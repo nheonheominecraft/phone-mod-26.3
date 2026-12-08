@@ -22,6 +22,12 @@ public final class Settings {
     public boolean notifyWhenAway = true;
     public boolean sounds = true;
     public boolean keyClicks = true;
+    /** Do Not Disturb: 0 off, 1 quieter (muffled), 2 silent */
+    public int dnd = 0;
+    /** "default" or a music disc name, e.g. "cat" */
+    public String ringtone = "default";
+    /** lighter rendering for slower computers */
+    public boolean performance = false;
     public float callVolume = 1.0f;
     public boolean shareServer = true;
     public boolean showFps = false;

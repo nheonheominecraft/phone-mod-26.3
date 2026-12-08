@@ -18,6 +18,8 @@ import net.minecraft.world.entity.HumanoidArm;
 /** Draws a phone in the off hand of any player who has theirs out. */
 public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidModel<AvatarRenderState>> {
     private static final Identifier TEX = Ids.of("textures/entity/phone.png");
+    /** how far the phone is turned up in the hand while in use (degrees) */
+    public static float UPRIGHT = -90f;
 
     public PhoneLayer(RenderLayerParent<AvatarRenderState, HumanoidModel<AvatarRenderState>> parent) {
         super(parent);
@@ -32,15 +34,28 @@ public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidMod
         ps.pushPose();
         arm.translateAndRotate(ps);
         float p = 1f / 16f;
-        // in arm space (pixels): the hand is at y = 10; the phone sits in the palm and pokes out past it
+        // a big, chunky phone (like the original mod), held in the palm (arm space, pixels; hand at y ~ 10)
         float cx = left ? 1f : -1f;
-        float x0 = (cx - 1.4f) * p, x1 = (cx + 1.4f) * p;
-        float y0 = 8.2f * p, y1 = 13.6f * p;
-        float z0 = -2.55f * p, z1 = -2.1f * p;
-        int caseColor = h.caseColor() | 0xFF000000;
         boolean lit = h.state() == 2;
+        float hw = 3.1f, hh = 6.2f, th = 0.75f;
+        float x0, x1, y0, y1, z0, z1;
+        if (lit) {
+            // in use: the arm is raised toward the face; stand the phone up in the hand, screen toward them
+            ps.translate(cx * p, 10.5f * p, -2.2f * p);
+            ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(UPRIGHT));
+            x0 = -hw * p; x1 = hw * p;
+            y0 = -hh * p; y1 = hh * p;
+            z0 = -th * p; z1 = 0;
+        } else {
+            // held down at the side: lying along the hand, poking out past the fingers
+            x0 = (cx - hw) * p; x1 = (cx + hw) * p;
+            y0 = 5.5f * p; y1 = (5.5f + 2 * hh) * p;
+            z0 = (-2.05f - th) * p; z1 = -2.05f * p;
+        }
+        int caseColor = h.caseColor() | 0xFF000000;
+        final float fx0 = x0, fx1 = x1, fy0 = y0, fy1 = y1, fz0 = z0, fz1 = z1;
         collector.submitCustomGeometry(ps, RenderTypes.entityCutout(TEX), (pose, vc) -> {
-            box(pose, vc, x0, y0, z0, x1, y1, z1, caseColor, lit, light);
+            box(pose, vc, fx0, fy0, fz0, fx1, fy1, fz1, caseColor, lit, light);
         });
         ps.popPose();
     }
