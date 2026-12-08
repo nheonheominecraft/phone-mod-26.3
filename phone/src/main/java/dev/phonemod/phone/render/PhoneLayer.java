@@ -27,16 +27,17 @@ public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidMod
     public void submit(PoseStack ps, SubmitNodeCollector collector, int light, AvatarRenderState state, float yRot, float xRot) {
         PhoneSeen.Holding h = PhoneSeen.forEntity(state.id);
         if (h == null || state.isInvisible) return;
+        // the off hand (screenshots showed the model's arm parts are mirrored from what the names suggest here)
         boolean left = state.mainArm == HumanoidArm.RIGHT;
-        ModelPart arm = left ? getParentModel().leftArm : getParentModel().rightArm;
+        ModelPart arm = left ? getParentModel().rightArm : getParentModel().leftArm;
         ps.pushPose();
         arm.translateAndRotate(ps);
         float p = 1f / 16f;
         // in arm space (pixels): the hand is at y = 10; the phone sits in the palm and pokes out past it
-        float cx = left ? 1f : -1f;
-        float x0 = (cx - 1.9f) * p, x1 = (cx + 1.9f) * p;
-        float y0 = 8.5f * p, y1 = 15.5f * p;
-        float z0 = -2.75f * p, z1 = -2.15f * p;
+        float cx = left ? -1f : 1f;
+        float x0 = (cx - 1.4f) * p, x1 = (cx + 1.4f) * p;
+        float y0 = 8.2f * p, y1 = 13.6f * p;
+        float z0 = -2.55f * p, z1 = -2.1f * p;
         int caseColor = h.caseColor() | 0xFF000000;
         boolean lit = h.state() == 2;
         collector.submitCustomGeometry(ps, RenderTypes.entityCutout(TEX), (pose, vc) -> {

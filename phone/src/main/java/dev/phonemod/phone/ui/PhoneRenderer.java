@@ -58,7 +58,7 @@ public final class PhoneRenderer {
 
         if (!app.fullscreen()) statusBar(g, app.lightStatusBar());
         island(g);
-        banners(g);
+        if (app != phone.lock) banners(g);
         g.round(G.W / 2 - 34, G.H - 7, 68, 3, 2, app.lightStatusBar() || app == phone.home || app == phone.lock ? 0xFFFFFFFF : 0xFF000000);
         g.unclip();
 
