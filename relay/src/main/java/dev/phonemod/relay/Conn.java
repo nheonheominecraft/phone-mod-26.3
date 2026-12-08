@@ -32,6 +32,8 @@ final class Conn {
         this.socket = socket;
     }
 
+    void close() { RelayServer.closeQuietly(socket); }
+
     void send(JsonObject json, byte[] data) {
         synchronized (writeLock) {
             if (out == null) return;

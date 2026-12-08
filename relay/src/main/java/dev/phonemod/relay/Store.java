@@ -63,6 +63,8 @@ public final class Store {
         Runtime.getRuntime().addShutdownHook(new Thread(this::saveIfDirty));
     }
 
+    public void flush() { saveIfDirty(); }
+
     private void saveIfDirty() {
         if (!dirty.getAndSet(false)) return;
         String json;

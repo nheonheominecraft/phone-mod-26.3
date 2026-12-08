@@ -41,12 +41,19 @@ public final class RelayServer {
         String other(String uuid) { return uuid.equals(caller) ? callee : caller; }
     }
 
+    private final Path base;
+    private volatile ServerSocket serverSocket;
+    private volatile boolean stopping;
+
     public static void main(String[] args) throws Exception {
-        new RelayServer().run();
+        new RelayServer(Path.of(".")).run();
     }
 
-    RelayServer() throws IOException {
-        Path cfg = Path.of("relay.properties");
+    /** @param base folder for relay.properties and relay-data (the plugin's data folder when run as a plugin) */
+    public RelayServer(Path base) throws IOException {
+        this.base = base;
+        Files.createDirectories(base);
+        Path cfg = base.resolve("relay.properties");
         if (!Files.exists(cfg)) {
             Files.writeString(cfg, """
                 # Phone relay settings
@@ -63,24 +70,38 @@ public final class RelayServer {
         try (InputStream in = Files.newInputStream(cfg)) { config.load(in); }
         onlineMode = Boolean.parseBoolean(config.getProperty("online-mode", "true").trim());
         maxImageBytes = Integer.parseInt(config.getProperty("max-image-kb", "1024").trim()) * 1024;
-        Files.createDirectories(Path.of("relay-data"));
-        store = new Store(Path.of("relay-data", "data.json"));
+        Files.createDirectories(base.resolve("relay-data"));
+        store = new Store(base.resolve("relay-data").resolve("data.json"));
     }
 
-    void run() throws IOException {
+    public int port() { return Integer.parseInt(config.getProperty("port", "25590").trim()); }
+
+    /** closes the listening socket and every connection */
+    public void stop() {
+        stopping = true;
+        ServerSocket ss = serverSocket;
+        if (ss != null) try { ss.close(); } catch (IOException ignored) {}
+        for (Conn c : online.values()) c.close();
+        store.flush();
+    }
+
+    public void run() throws IOException {
         int port = Integer.parseInt(config.getProperty("port", "25590").trim());
         var exec = Executors.newVirtualThreadPerTaskExecutor();
         Thread reaper = Thread.ofPlatform().daemon().name("relay-reaper").start(this::reapLoop);
         try (ServerSocket server = new ServerSocket(port)) {
+            serverSocket = server;
             System.out.println("[relay] listening on port " + port + " (online-mode=" + onlineMode + ")");
-            while (true) {
-                Socket s = server.accept();
+            while (!stopping) {
+                Socket s;
+                try { s = server.accept(); } catch (IOException e) { if (stopping) break; throw e; }
                 s.setTcpNoDelay(true);
                 s.setSoTimeout(60_000);
                 exec.submit(() -> new Conn(this, s).run());
             }
         } finally {
             reaper.interrupt();
+            exec.shutdownNow();
         }
     }
 
