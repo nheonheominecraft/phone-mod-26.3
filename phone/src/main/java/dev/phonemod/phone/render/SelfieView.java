@@ -94,6 +94,12 @@ public final class SelfieView {
             rs.lightCoords = 0xF000F0;
             rs.shadowPieces.clear();
             rs.outlineColor = 0;
+            if (rs instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState a) {
+                // the phone is the camera here: no phone in your hand, and the arm down so it doesn't hide your face
+                if (a.mainArm == net.minecraft.world.entity.HumanoidArm.RIGHT) a.leftArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
+                else a.rightArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
+                a.id = Integer.MIN_VALUE + 7;
+            }
             if (rs instanceof LivingEntityRenderState l) {
                 // facing the phone; the head follows where you look a little
                 float headYaw = Mth.wrapDegrees(player.getYHeadRot() - player.yBodyRot);
