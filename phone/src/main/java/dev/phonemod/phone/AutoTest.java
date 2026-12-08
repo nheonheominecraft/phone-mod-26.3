@@ -77,6 +77,8 @@ public final class AutoTest {
         step(null, mc -> log("after cursor click, open app = " + Phone.get().current().id() + ", mode = " + Phone.get().mode()), null, 1, 0);
         step(null, mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 20, 0);
         step("37_focus_messages", mc -> { Phone.get().open("messages"); MessagesApp.INSTANCE.openThread(BOB); MessagesApp.INSTANCE.openEmoji(); }, null, 25, 0);
+        step("37b_dark_corner", mc -> { Settings.get().darkMode = true; Settings.get().caseColor = 0xFF7B3FE4; Phone.get().goHome(); }, null, 15, 0);
+        step(null, mc -> { Settings.get().darkMode = false; Settings.get().caseColor = 0xFFD8202A; }, null, 1, 0);
         step("38_focus_camera", mc -> Phone.get().open("camera"), null, 30, 0);
         step("39_held_blue", mc -> { Phone.get().goHome(); mc.setScreen(null); Settings.get().caseColor = 0xFF2F5BD3; }, null, 25, 0);
         step("40_look_down", mc -> mc.player.setXRot(50), null, 10, 0);

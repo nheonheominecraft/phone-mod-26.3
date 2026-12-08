@@ -75,12 +75,27 @@ public final class PhoneMesh {
 
         float sx = G.W * s / 2, sy = G.H * s / 2, z = zf + 0.0016f;
         int sl = bright ? 0xF000F0 : light;
+        // the screen is a rounded shape (a fan), so its corners never poke past the bezel
+        float[][] round = outline(2 * sx, 2 * sy, 24 * s, 8);
         collector.submitCustomGeometry(ps, RenderTypes.text(screen), (pose, vc) -> {
-            vc.addVertex(pose, -sx, sy, z).setColor(0xFFFFFFFF).setUv(u0, v0).setLight(sl);
-            vc.addVertex(pose, -sx, -sy, z).setColor(0xFFFFFFFF).setUv(u0, v1).setLight(sl);
-            vc.addVertex(pose, sx, -sy, z).setColor(0xFFFFFFFF).setUv(u1, v1).setLight(sl);
-            vc.addVertex(pose, sx, sy, z).setColor(0xFFFFFFFF).setUv(u1, v0).setLight(sl);
+            float cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+            for (int i = 0; i < round.length; i++) {
+                float[] a = round[i], b = round[(i + 1) % round.length];
+                sv(pose, vc, 0, 0, z, cu, cv, sl);
+                sv(pose, vc, a[0], a[1], z, uAt(a[0], sx, u0, u1), vAt(a[1], sy, v0, v1), sl);
+                sv(pose, vc, b[0], b[1], z, uAt(b[0], sx, u0, u1), vAt(b[1], sy, v0, v1), sl);
+                sv(pose, vc, b[0], b[1], z, uAt(b[0], sx, u0, u1), vAt(b[1], sy, v0, v1), sl);
+            }
         });
+    }
+
+    private static float uAt(float x, float sx, float u0, float u1) { return u0 + (x + sx) / (2 * sx) * (u1 - u0); }
+
+    /** y = +sy is the top of the screen, which is v0 */
+    private static float vAt(float y, float sy, float v0, float v1) { return v0 + (sy - y) / (2 * sy) * (v1 - v0); }
+
+    private static void sv(PoseStack.Pose pose, VertexConsumer vc, float x, float y, float z, float u, float v, int light) {
+        vc.addVertex(pose, x, y, z).setColor(0xFFFFFFFF).setUv(u, v).setLight(light);
     }
 
     /** corners of the screen in phone space: top-left, top-right, bottom-right, bottom-left */
