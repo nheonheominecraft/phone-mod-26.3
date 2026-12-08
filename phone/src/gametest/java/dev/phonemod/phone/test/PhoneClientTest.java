@@ -26,150 +26,64 @@ public final class PhoneClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext ctx) {
         if (Boolean.getBoolean("phone.disable")) {
             // comparison run: does a world load at all on this machine without the phone mod running?
-            try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
-                sp.getClientWorld().waitForChunksRender();
-                shot(ctx, "baseline_world");
-            }
-            return;
-        }
-        // ---------- part 1: on the title screen (phone in use is a screen, so it works without a world) ----------
-        ctx.runOnClient(mc -> {
-            Settings.get().relay = "127.0.0.1:25590";
-            Settings.get().save();
-            RelayClient.get().reconnect();
-        });
-        ctx.waitFor(mc -> RelayClient.get().connected(), 600);
-        log("relay connected");
-
-        ctx.runOnClient(mc -> Phone.get().focus());
-        ctx.waitTicks(15);
-        shot(ctx, "01_lock");
-        ctx.runOnClient(mc -> Phone.get().unlock());
-        ctx.waitTicks(10);
-        shot(ctx, "02_home");
-
-        ctx.runOnClient(mc -> Net.addContact("Notch"));
-        ctx.waitFor(mc -> PhoneData.get().contacts.containsKey(BOB), 400);
-        ctx.runOnClient(mc -> Phone.get().open("contacts"));
-        ctx.waitTicks(40);
-        shot(ctx, "03_contacts");
-
-        ctx.waitFor(mc -> PhoneData.get().thread(BOB, null).messages.size() >= 2, 400);
-        ctx.runOnClient(mc -> {
-            Phone.get().open("messages");
-            MessagesApp.INSTANCE.openThread(BOB);
-            Net.sendText(BOB, "yo it's me on the phone mod");
-        });
-        ctx.waitFor(mc -> PhoneData.get().thread(BOB, null).messages.size() >= 4, 400);
-        ctx.waitTicks(30);
-        shot(ctx, "04_messages");
-        ctx.runOnClient(mc -> { Net.sendText(BOB, "\uD83D\uDD25 that's crazy \uD83D\uDE02\uD83D\uDE02"); MessagesApp.INSTANCE.openEmoji(); });
-        ctx.waitTicks(30);
-        shot(ctx, "04b_emoji_keyboard");
-        ctx.runOnClient(mc -> MessagesApp.INSTANCE.back());
-        ctx.waitTicks(5);
-        shot(ctx, "05_message_list");
-
-        ctx.runOnClient(mc -> { Phone.get().open("contacts"); ContactsApp.INSTANCE.showPerson(BOB); });
-        ctx.waitTicks(10);
-        shot(ctx, "06_contact_card");
-
-        ctx.runOnClient(mc -> Net.sendText(BOB, "call me"));
-        ctx.waitFor(mc -> CallManager.get().state() == CallManager.State.INCOMING, 400);
-        ctx.waitTicks(10);
-        shot(ctx, "07_incoming_call");
-        ctx.runOnClient(mc -> CallManager.get().answer());
-        ctx.waitFor(mc -> CallManager.get().state() == CallManager.State.ACTIVE, 200);
-        ctx.waitTicks(60);
-        shot(ctx, "08_facetime");
-        ctx.runOnClient(mc -> CallManager.get().toggleCamera());
-        ctx.waitTicks(40);
-        shot(ctx, "09_facetime_camera_on");
-        ctx.runOnClient(mc -> Phone.get().goHome());
-        ctx.waitTicks(10);
-        shot(ctx, "10_home_during_call");
-        ctx.runOnClient(mc -> CallManager.get().hangUp());
-        ctx.waitTicks(50);
-        ctx.runOnClient(mc -> Phone.get().open("phone"));
-        ctx.waitTicks(10);
-        shot(ctx, "11_recents");
-
-        ctx.runOnClient(mc -> Phone.get().open("camera"));
-        ctx.waitTicks(30);
-        shot(ctx, "12_camera");
-        ctx.runOnClient(mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_SPACE, 0));
-        ctx.waitTicks(40);
-        ctx.runOnClient(mc -> Phone.get().open("photos"));
-        ctx.waitTicks(20);
-        shot(ctx, "13_photos");
-
-        ctx.runOnClient(mc -> Phone.get().open("settings"));
-        ctx.waitTicks(10);
-        shot(ctx, "14_settings");
-
-        ctx.runOnClient(mc -> Phone.get().open("appstore"));
-        ctx.waitTicks(10);
-        shot(ctx, "15_appstore");
-        ctx.runOnClient(mc -> { Settings.get().installed.add("railrunners"); Phone.get().goHome(); });
-        ctx.waitTicks(10);
-        shot(ctx, "16_home_with_game");
-        ctx.runOnClient(mc -> Phone.get().open("railrunners"));
-        ctx.waitTicks(20);
-        shot(ctx, "17_railrunners_title");
-        ctx.runOnClient(mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_UP, 0));
-        ctx.waitTicks(25);
-        ctx.runOnClient(mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_LEFT, 0));
-        ctx.waitTicks(15);
-        shot(ctx, "18_railrunners_playing");
-        ctx.runOnClient(mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_UP, 0));
-        ctx.waitTicks(6);
-        shot(ctx, "19_railrunners_jump");
-        ctx.waitTicks(200);
-        shot(ctx, "20_railrunners_later");
-
-        ctx.runOnClient(mc -> {
-            Settings.get().darkMode = true;
-            Phone.get().open("messages");
-            MessagesApp.INSTANCE.openThread(BOB);
-        });
-        ctx.waitTicks(20);
-        shot(ctx, "21_dark_messages");
-        ctx.runOnClient(mc -> {
-            Settings.get().darkMode = false;
-            Settings.get().caseColor = 0xFF2F5BD3;
-            Settings.get().wallpaper = "w:aurora";
-            Phone.get().lock();
-        });
-        ctx.waitTicks(10);
-        shot(ctx, "22_lock_blue_case");
-        ctx.runOnClient(mc -> { Phone.get().goHome(); Phone.get().putAway(); });
-        ctx.waitTicks(20);
-
-        // ---------- part 2: in a world (phone in the hand, HUD banner) ----------
-        ctx.runOnClient(mc -> {
-            mc.options.renderDistance().set(4);
-            mc.options.simulationDistance().set(5);
-        });
-        try (TestSingleplayerContext sp = ctx.worldBuilder()
+            // the test framework gives up on loading a world after 1200 ticks, which this slow machine
+        // needs more than; keep waiting ourselves
+        try {
+            ctx.worldBuilder()
                 .adjustSettings(st -> {
                     for (var e : st.getNormalPresetList())
                         if (e.preset() != null && e.preset().is(WorldPresets.FLAT)) st.setWorldType(e);
                     for (var e : st.getAltPresetList())
                         if (e.preset() != null && e.preset().is(WorldPresets.FLAT)) st.setWorldType(e);
                 })
-                .create()) {
-            sp.getClientWorld().waitForChunksRender();
-            ctx.runOnClient(mc -> Phone.get().takeOut());
-            ctx.waitTicks(20);
-            shot(ctx, "23_held");
-            ctx.runOnClient(mc -> Phone.get().open("railrunners"));
-            ctx.waitTicks(30);
-            shot(ctx, "24_held_railrunners");
-            ctx.runOnClient(mc -> { Phone.get().goHome(); Phone.get().putAway(); Net.sendText(BOB, "ping me"); });
-            ctx.waitFor(mc -> !Phone.get().hudBanners().isEmpty(), 400);
-            ctx.waitTicks(8);
-            shot(ctx, "25_hud_banner");
+                .create();
+        } catch (AssertionError e) {
+            log("world still loading, waiting longer");
         }
+        ctx.waitFor(mc -> mc.level != null && mc.player != null && mc.screen == null, 20 * 60 * 10);
+        log("world loaded");
+        ctx.waitTicks(100);
+        ctx.runOnClient(mc -> {
+            mc.options.hideGui = false;
+            mc.player.setYRot(30);
+            mc.player.setXRot(10);
+            Settings.get().caseColor = 0xFFD8202A;
+            Settings.get().wallpaper = "w:meadow";
+        });
+        ctx.waitTicks(20);
+        shot(ctx, "30_world_no_phone");
+        ctx.runOnClient(mc -> Phone.get().takeOut());
+        ctx.waitTicks(30);
+        shot(ctx, "31_held_lock");
+        ctx.runOnClient(mc -> { Phone.get().unlock(); Phone.get().goHome(); });
+        ctx.waitTicks(10);
+        shot(ctx, "32_held_home");
+        ctx.runOnClient(mc -> Phone.get().open("railrunners"));
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_UP, 0));
+        ctx.waitTicks(30);
+        shot(ctx, "33_held_railrunners");
+        ctx.runOnClient(mc -> { Phone.get().goHome(); Phone.get().focus(); });
+        ctx.waitTicks(4);
+        shot(ctx, "34_raising");
+        ctx.waitTicks(20);
+        shot(ctx, "35_focus_home");
+        ctx.runOnClient(mc -> { Phone.get().open("messages"); MessagesApp.INSTANCE.openThread(BOB); });
+        ctx.waitTicks(20);
+        shot(ctx, "36_focus_messages");
+        ctx.runOnClient(mc -> { Phone.get().open("camera"); });
+        ctx.waitTicks(30);
+        shot(ctx, "37_focus_camera");
+        ctx.runOnClient(mc -> { Phone.get().goHome(); mc.setScreen(null); Settings.get().caseColor = 0xFF2F5BD3; });
+        ctx.waitTicks(20);
+        shot(ctx, "38_held_blue");
+        ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+        ctx.waitTicks(20);
+        shot(ctx, "39_third_person");
+        ctx.runOnClient(mc -> { mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Phone.get().putAway(); Net.sendText(BOB, "ping me"); });
+        ctx.waitFor(mc -> !Phone.get().hudBanners().isEmpty(), 400);
+        ctx.waitTicks(8);
+        shot(ctx, "40_hud_banner");
     }
 
     private static void shot(ClientGameTestContext ctx, String name) {

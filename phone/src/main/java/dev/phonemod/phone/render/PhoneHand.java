@@ -1,0 +1,158 @@
+package dev.phonemod.phone.render;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import dev.phonemod.phone.Phone;
+import dev.phonemod.phone.data.Settings;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.PlayerModelPart;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+
+/**
+ * The phone in first person: held low in your off hand (your arm holding it), and raised to the
+ * middle of the screen while you use it. Positions are in view space (blocks; x right, y up, -z ahead).
+ */
+public final class PhoneHand {
+    /** phone-unit mouse position for hover effects, or -1 */
+    public static int mouseX = -1, mouseY = -1;
+    /** where the screen's corners are on the GUI (TL, TR, BR, BL as {x, y}), or null when not visible */
+    public static volatile float[][] corners;
+
+    // tuning: where the phone sits while just held, and how it's angled
+    public static float HELD_X = -0.50f, HELD_Y = -0.25f, HELD_Z = -0.74f;
+    public static float HELD_YAW = 16f, HELD_PITCH = -7f, HELD_ROLL = -5f;
+    public static float WIDTH = 0.255f, DEPTH = 0.03f;
+    /** nudge for the arm so the hand meets the phone */
+    public static float ARM_X = 0.10f, ARM_Y = 0.17f, ARM_Z = -0.06f;
+
+    private static final float HAND_FOV = 70f;
+
+    private PhoneHand() {}
+
+    /** @return true if we drew the phone (and the vanilla item for this hand should be skipped) */
+    public static boolean render(AbstractClientPlayer player, InteractionHand hand, float pt, PoseStack ps,
+                                 SubmitNodeCollector collector, int light) {
+        Phone phone = Phone.get();
+        Settings set = Settings.get();
+        HumanoidArm arm = set.rightHand ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
+        InteractionHand phoneHand = player.getMainArm() == arm ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+        if (hand != phoneHand) return false;
+        float out = phone.outPrev + (phone.out - phone.outPrev) * pt;
+        if (out <= 0.002f) { corners = null; return false; }
+        float focus = phone.focusPrev + (phone.focus - phone.focusPrev) * pt;
+        float e = focus * focus * (3 - 2 * focus);
+        float o = 1 - (1 - out) * (1 - out);
+        float f = arm == HumanoidArm.RIGHT ? 1 : -1;
+
+        float w = WIDTH * set.heldSize;
+        float h = PhoneMesh.height(w);
+        float tan = (float) Math.tan(Math.toRadians(HAND_FOV / 2));
+        float focusZ = -h / (0.9f * 2 * tan);
+
+        float heldX = f > 0 ? -HELD_X : HELD_X;
+        float x = lerp(heldX, 0, e);
+        float y = lerp(HELD_Y, -0.005f, e) - (1 - o) * 0.6f;
+        float z = lerp(HELD_Z, focusZ, e);
+        float yaw = lerp(-f * HELD_YAW, 0, e);
+        float pitch = lerp(HELD_PITCH, 0, e) - (1 - o) * 30f;
+        float roll = lerp(f * HELD_ROLL, 0, e);
+
+        ps.pushPose();
+        ps.translate(x, y, z);
+        ps.mulPose(Axis.YP.rotationDegrees(yaw));
+        ps.mulPose(Axis.XP.rotationDegrees(pitch));
+        ps.mulPose(Axis.ZP.rotationDegrees(roll));
+
+        // the arm, placed relative to the phone so it moves with it
+        ps.pushPose();
+        ps.mulPose(Axis.ZP.rotationDegrees(-f * HELD_ROLL));
+        ps.mulPose(Axis.XP.rotationDegrees(-HELD_PITCH));
+        ps.mulPose(Axis.YP.rotationDegrees(f * HELD_YAW));
+        ps.translate(-heldX - f * ARM_X, -HELD_Y + ARM_Y, -HELD_Z + ARM_Z);
+        drawArm(player, ps, collector, light, arm);
+        ps.popPose();
+
+        boolean ready = PhoneScreenTexture.get().ready();
+        float v0 = PhoneScreenTexture.flipV ? 1 : 0, v1 = PhoneScreenTexture.flipV ? 0 : 1;
+        PhoneMesh.draw(ps, collector, light, w, DEPTH, set.caseColor,
+            ready ? PhoneScreenTexture.ID : dev.phonemod.phone.Ids.of("textures/entity/phone.png"),
+            ready ? 0 : 0.5f, ready ? v0 : 0, ready ? 1 : 0.75f, ready ? v1 : 1, true);
+
+        corners = project(ps.last().pose(), PhoneMesh.screenCorners(w, DEPTH));
+        ps.popPose();
+        return true;
+    }
+
+    /** vanilla's first-person arm (ItemInHandRenderer#renderPlayerArm with no swing) */
+    private static void drawArm(AbstractClientPlayer player, PoseStack ps, SubmitNodeCollector collector, int light, HumanoidArm arm) {
+        if (player.isInvisible()) return;
+        float f = arm == HumanoidArm.RIGHT ? 1 : -1;
+        ps.translate(f * 0.64000005f, -0.6f, -0.71999997f);
+        ps.mulPose(Axis.YP.rotationDegrees(f * 45f));
+        ps.translate(f * -1f, 3.6f, 3.5f);
+        ps.mulPose(Axis.ZP.rotationDegrees(f * 120f));
+        ps.mulPose(Axis.XP.rotationDegrees(200f));
+        ps.mulPose(Axis.YP.rotationDegrees(f * -135f));
+        ps.translate(f * 5.6f, 0f, 0f);
+        Minecraft mc = Minecraft.getInstance();
+        AvatarRenderer<?> renderer = mc.getEntityRenderDispatcher().getPlayerRenderer(player);
+        var skin = player.getSkin().body().texturePath();
+        if (arm == HumanoidArm.RIGHT) {
+            renderer.renderRightHand(ps, collector, light, skin, player.isModelPartShown(PlayerModelPart.RIGHT_SLEEVE));
+        } else {
+            renderer.renderLeftHand(ps, collector, light, skin, player.isModelPartShown(PlayerModelPart.LEFT_SLEEVE));
+        }
+    }
+
+    /** view-space points -> GUI coordinates, using the hand's fixed 70 degree projection */
+    private static float[][] project(Matrix4f pose, float[][] pts) {
+        Minecraft mc = Minecraft.getInstance();
+        float gw = mc.getWindow().getGuiScaledWidth(), gh = mc.getWindow().getGuiScaledHeight();
+        float aspect = (float) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
+        float fy = 1f / (float) Math.tan(Math.toRadians(HAND_FOV / 2));
+        float[][] out = new float[pts.length][];
+        for (int i = 0; i < pts.length; i++) {
+            Vector4f v = pose.transform(new Vector4f(pts[i][0], pts[i][1], pts[i][2], 1));
+            float zz = Math.max(0.01f, -v.z);
+            float nx = v.x / zz * fy / aspect, ny = v.y / zz * fy;
+            out[i] = new float[]{(nx + 1) / 2 * gw, (1 - ny) / 2 * gh};
+        }
+        return out;
+    }
+
+    /** GUI point -> phone screen units, or null if it's off the screen */
+    public static double[] toPhone(double gx, double gy) {
+        float[][] c = corners;
+        if (c == null) return null;
+        // invert the bilinear map from the unit square to the quad (TL, TR, BR, BL) with a few Newton steps
+        double u = 0.5, v = 0.5;
+        for (int it = 0; it < 12; it++) {
+            double px = (1 - u) * (1 - v) * c[0][0] + u * (1 - v) * c[1][0] + u * v * c[2][0] + (1 - u) * v * c[3][0];
+            double py = (1 - u) * (1 - v) * c[0][1] + u * (1 - v) * c[1][1] + u * v * c[2][1] + (1 - u) * v * c[3][1];
+            double dxu = (1 - v) * (c[1][0] - c[0][0]) + v * (c[2][0] - c[3][0]);
+            double dyu = (1 - v) * (c[1][1] - c[0][1]) + v * (c[2][1] - c[3][1]);
+            double dxv = (1 - u) * (c[3][0] - c[0][0]) + u * (c[2][0] - c[1][0]);
+            double dyv = (1 - u) * (c[3][1] - c[0][1]) + u * (c[2][1] - c[1][1]);
+            double det = dxu * dyv - dxv * dyu;
+            if (Math.abs(det) < 1e-9) break;
+            double ex = gx - px, ey = gy - py;
+            u += (ex * dyv - ey * dxv) / det;
+            v += (ey * dxu - ex * dyu) / det;
+        }
+        return new double[]{u * dev.phonemod.phone.ui.G.W, v * dev.phonemod.phone.ui.G.H};
+    }
+
+    /** is a GUI point over the phone (with a margin for the case) */
+    public static boolean over(double gx, double gy) {
+        double[] p = toPhone(gx, gy);
+        return p != null && p[0] > -14 && p[1] > -14 && p[0] < dev.phonemod.phone.ui.G.W + 14 && p[1] < dev.phonemod.phone.ui.G.H + 14;
+    }
+
+    private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
+}

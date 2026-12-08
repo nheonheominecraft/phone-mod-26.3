@@ -110,23 +110,9 @@ public final class PhoneMod implements ClientModInitializer {
     }
 
     private static void renderHud(GuiGraphics g, DeltaTracker delta) {
-        ViewCapture.frame();
-        Minecraft mc = Minecraft.getInstance();
         Phone phone = Phone.get();
-        float pt = delta.getGameTimeDeltaPartialTick(false);
-        int w = g.guiWidth(), h = g.guiHeight();
-        if (phone.visible() && !(mc.screen instanceof PhoneScreen)) {
-            PhoneRenderer.render(g, w, h, -1, -1, false, pt);
-            if (phone.mode() == Phone.Mode.HELD && phone.out > 0.95f) {
-                String hint = USE_KEY.getTranslatedKeyMessage().getString() + " to use";
-                float[] pl = PhoneRenderer.placement(w, h, pt);
-                float cx = pl[0] + PhoneRenderer.OUT_W * pl[2] / 2f;
-                float ty = Math.max(2, pl[1] - 10);
-                g.drawString(mc.font, hint, (int) (cx - mc.font.width(hint) / 2f), (int) ty, 0xAAFFFFFF, true);
-            }
-        }
         if (phone.mode() == Phone.Mode.AWAY) PhoneRenderer.renderHudBanners(g);
-        incomingCallHud(g, w);
+        incomingCallHud(g, g.guiWidth());
     }
 
     private static void incomingCallHud(GuiGraphics gg, int w) {

@@ -3,7 +3,7 @@ package dev.phonemod.phone.ui;
 import dev.phonemod.phone.Phone;
 import dev.phonemod.phone.PhoneMod;
 import dev.phonemod.phone.api.App;
-import dev.phonemod.phone.media.ViewCapture;
+import dev.phonemod.phone.render.PhoneHand;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -31,12 +31,40 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        ViewCapture.frame();
-        PhoneRenderer.render(g, width, height, mouseX, mouseY, true, partialTick);
+        if (minecraft.level == null) {
+            // no world (menus): there's no hand to hold it, so show the screen flat in the middle
+            float k = height * 0.9f / G.H;
+            float x0 = (width - G.W * k) / 2f, y0 = (height - G.H * k) / 2f;
+            PhoneHand.corners = new float[][]{{x0, y0}, {x0 + G.W * k, y0}, {x0 + G.W * k, y0 + G.H * k}, {x0, y0 + G.H * k}};
+            double[] p = PhoneHand.toPhone(mouseX, mouseY);
+            var pose = g.pose();
+            pose.pushMatrix();
+            pose.translate(x0, y0);
+            PhoneRenderer.renderScreen(g, k, p == null ? -1 : (int) p[0], p == null ? -1 : (int) p[1], partialTick);
+            pose.popMatrix();
+            return;
+        }
+        double[] p = PhoneHand.toPhone(mouseX, mouseY);
+        PhoneHand.mouseX = p == null ? -1 : (int) Math.floor(p[0]);
+        PhoneHand.mouseY = p == null ? -1 : (int) Math.floor(p[1]);
+    }
+
+    private static double[] phone(double x, double y) {
+        double[] p = PhoneHand.toPhone(x, y);
+        return p == null ? new double[]{-1000, -1000} : p;
+    }
+
+    /** phone units per GUI pixel, along the top edge of the screen */
+    private static double unitsPerPixel() {
+        float[][] c = PhoneHand.corners;
+        if (c == null) return 1;
+        double len = Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]);
+        return len < 1 ? 1 : G.W / len;
     }
 
     @Override
     public void removed() {
+        PhoneHand.mouseX = PhoneHand.mouseY = -1;
         Phone.get().unfocused();
     }
 
@@ -50,11 +78,12 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
-        double px = PhoneRenderer.toPhoneX(e.x()), py = PhoneRenderer.toPhoneY(e.y());
+        double[] pp = phone(e.x(), e.y());
+        double px = pp[0], py = pp[1];
         pressX = px;
         pressY = py;
         dragged = false;
-        if (!PhoneRenderer.overPhone(e.x(), e.y())) {
+        if (!PhoneHand.over(e.x(), e.y())) {
             onClose();
             return true;
         }
@@ -74,16 +103,19 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
-        double px = PhoneRenderer.toPhoneX(e.x()), py = PhoneRenderer.toPhoneY(e.y());
+        double[] pp = phone(e.x(), e.y());
+        double px = pp[0], py = pp[1];
         if (Math.abs(px - pressX) + Math.abs(py - pressY) > 4) dragged = true;
         if (pressOnBar) return true;
-        app().mouseDragged(px, py, dx / PhoneRenderer.lastScale, dy / PhoneRenderer.lastScale);
+        double u = unitsPerPixel();
+        app().mouseDragged(px, py, dx * u, dy * u);
         return true;
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent e) {
-        double px = PhoneRenderer.toPhoneX(e.x()), py = PhoneRenderer.toPhoneY(e.y());
+        double[] pp = phone(e.x(), e.y());
+        double px = pp[0], py = pp[1];
         if (pressOnBar) {
             pressOnBar = false;
             // tap or swipe up on the home bar: go home (unlocks too)
@@ -102,7 +134,8 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-        app().mouseScrolled(PhoneRenderer.toPhoneX(x), PhoneRenderer.toPhoneY(y), scrollY);
+        double[] pp = phone(x, y);
+        app().mouseScrolled(pp[0], pp[1], scrollY);
         return true;
     }
 

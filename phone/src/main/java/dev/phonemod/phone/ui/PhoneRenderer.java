@@ -12,139 +12,21 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
-/** Draws the phone body and whatever is on its screen. */
+/** Draws what is on the phone screen. The 3D phone itself is render/PhoneMesh. */
 public final class PhoneRenderer {
-    public static final int BEZEL = 6, CASE = 3;
+    public static final int BEZEL = 4, CASE = 8;
     public static final int OUT_W = G.W + 2 * (BEZEL + CASE);
     public static final int OUT_H = G.H + 2 * (BEZEL + CASE);
 
-    /** last transform: GUI pixel of the screen's top-left corner and GUI pixels per phone unit */
-    public static float lastX, lastY, lastScale = 1f;
-
     private PhoneRenderer() {}
 
-    /** where the phone sits right now, in GUI pixels: {x, y, scale} of the outer case's top-left */
-    public static float[] placement(int guiW, int guiH, float pt) {
-        Phone p = Phone.get();
-        Settings s = Settings.get();
-        float out = p.outPrev + (p.out - p.outPrev) * pt;
-        float focus = p.focusPrev + (p.focus - p.focusPrev) * pt;
-
-        float heldScale = guiH * 0.50f / OUT_H * s.heldSize;
-        float heldX = s.rightHand ? guiW - OUT_W * heldScale - guiW * 0.06f : guiW * 0.06f;
-        float heldY = guiH - OUT_H * heldScale * 0.86f;
-        heldY += (1f - out) * (OUT_H * heldScale + 20);
-
-        float focusScale = Math.min(guiH * 0.94f / OUT_H, guiW * 0.6f / OUT_W);
-        float focusX = (guiW - OUT_W * focusScale) / 2f;
-        float focusY = (guiH - OUT_H * focusScale) / 2f;
-
-        float e = focus * focus * (3 - 2 * focus); // smoothstep
-        return new float[]{
-            heldX + (focusX - heldX) * e,
-            heldY + (focusY - heldY) * e,
-            heldScale + (focusScale - heldScale) * e
-        };
-    }
-
-    public static void render(GuiGraphics gg, int guiW, int guiH, double mouseX, double mouseY, boolean hasCursor, float pt) {
-        float[] pl = placement(guiW, guiH, pt);
-        float x = pl[0], y = pl[1], scale = pl[2];
-        lastX = x + (BEZEL + CASE) * scale;
-        lastY = y + (BEZEL + CASE) * scale;
-        lastScale = scale;
-
+    /** draws the phone's screen at a scale of k GUI units per phone unit, top-left at (0,0) */
+    public static void renderScreen(GuiGraphics gg, float k, int mx, int my, float pt) {
         var pose = gg.pose();
         pose.pushMatrix();
-        pose.translate(x, y);
-        pose.scale(scale, scale);
-        G g = new G(gg, scale);
-        boolean mirror = Settings.get().rightHand;
-        if (mirror) { pose.translate(OUT_W, 0); pose.scale(-1, 1); }
-        arm(g);
-        if (mirror) { pose.translate(OUT_W, 0); pose.scale(-1, 1); }
-
-        // body: case, bezel
-        int caseColor = Settings.get().caseColor | 0xFF000000;
-        g.round(0, 0, OUT_W, OUT_H, 34, darken(caseColor, 0.55f));
-        g.round(1, 1, OUT_W - 2, OUT_H - 2, 33, caseColor);
-        g.round(CASE, CASE, OUT_W - 2 * CASE, OUT_H - 2 * CASE, 31, 0xFF0B0B0C);
-        // side buttons
-        g.fill(-1, 70, 2, 22, darken(caseColor, 0.7f));
-        g.fill(-1, 100, 2, 36, darken(caseColor, 0.7f));
-        g.fill(OUT_W - 1, 90, 2, 48, darken(caseColor, 0.7f));
-
-        pose.translate(BEZEL + CASE, BEZEL + CASE);
-        int mx = -1, my = -1;
-        if (hasCursor) {
-            mx = (int) Math.floor((mouseX - lastX) / scale);
-            my = (int) Math.floor((mouseY - lastY) / scale);
-        }
-        drawScreen(g, mx, my, pt);
-        pose.translate(-(BEZEL + CASE), -(BEZEL + CASE));
-        if (mirror) { pose.translate(OUT_W, 0); pose.scale(-1, 1); }
-        fingers(g);
+        pose.scale(k, k);
+        drawScreen(new G(gg, k), mx, my, pt);
         pose.popMatrix();
-    }
-
-    // ---------- the hand holding the phone (your own skin) ----------
-
-    private static int[] skinPixels() {
-        var s = dev.phonemod.phone.media.Skins.get(dev.phonemod.phone.api.PhoneApi.me());
-        return s == null ? null : s.pixels;
-    }
-
-    private static boolean slim() {
-        var s = dev.phonemod.phone.media.Skins.get(dev.phonemod.phone.api.PhoneApi.me());
-        return s != null && s.slim;
-    }
-
-    private static int skinColor(int x, int y, int fallback) {
-        int[] px = skinPixels();
-        if (px == null) return fallback;
-        int c = px[y * 64 + x];
-        return (c >>> 24) < 128 ? fallback : c | 0xFF000000;
-    }
-
-    /** the forearm, drawn behind the phone, coming up from the bottom of the screen */
-    private static void arm(G g) {
-        var skin = dev.phonemod.phone.media.Skins.texture(dev.phonemod.phone.api.PhoneApi.me());
-        var pose = g.g.pose();
-        pose.pushMatrix();
-        // the hand sits behind the lower-left part of the phone
-        pose.translate(OUT_W * 0.30f, OUT_H * 0.80f);
-        pose.rotate(0.42f);
-        int aw = slim() ? 3 : 4;
-        float w = 74, len = 260;
-        if (skin != null) {
-            pose.pushMatrix();
-            pose.scale(1, -1);
-            // left arm, front face: hand end at our anchor, shoulder off the bottom of the screen
-            g.region(skin, -w / 2, -len, w, len, 32 + 4, 48 + 4, aw, 12, 64, 64);
-            g.region(skin, -w / 2, -len, w, len, 48 + 4, 48 + 4, aw, 12, 64, 64);
-            pose.popMatrix();
-        } else {
-            g.fill((int) (-w / 2), 0, (int) w, (int) len, 0xFFC69680);
-        }
-        pose.popMatrix();
-    }
-
-    /** thumb and fingers, drawn over the phone's edges */
-    private static void fingers(G g) {
-        int skinC = skinColor(37, 62, 0xFFC69680);
-        int shadow = darken(skinC, 0.78f);
-        // thumb over the left edge
-        block(g, -9, (int) (OUT_H * 0.66f), 17, 34, skinC, shadow);
-        // fingertips curling round the right edge
-        for (int i = 0; i < 3; i++) {
-            block(g, OUT_W - 6, (int) (OUT_H * 0.62f) + i * 24, 12, 20, skinC, shadow);
-        }
-    }
-
-    private static void block(G g, int x, int y, int w, int h, int c, int shadow) {
-        g.round(x - 1, y - 1, w + 2, h + 2, 6, 0x55000000);
-        g.round(x, y + 2, w, h - 2, 5, shadow);
-        g.round(x, y, w, h - 3, 5, c);
     }
 
     private static void drawScreen(G g, int mx, int my, float pt) {
@@ -299,15 +181,4 @@ public final class PhoneRenderer {
         return 0xFF000000 | r << 16 | gr << 8 | b;
     }
 
-    /** GUI pixel -> phone unit */
-    public static double toPhoneX(double guiX) { return (guiX - lastX) / lastScale; }
-    public static double toPhoneY(double guiY) { return (guiY - lastY) / lastScale; }
-
-    public static boolean overPhone(double guiX, double guiY) {
-        double px = toPhoneX(guiX), py = toPhoneY(guiY);
-        return px >= -BEZEL - CASE && py >= -BEZEL - CASE && px < G.W + BEZEL + CASE && py < G.H + BEZEL + CASE;
-    }
-
-    @SuppressWarnings("unused")
-    private static Minecraft mc() { return Minecraft.getInstance(); }
 }
