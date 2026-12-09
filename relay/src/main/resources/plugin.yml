@@ -1,5 +1,5 @@
 name: PhoneRelay
-version: '1.8.0'
+version: '1.8.1'
 main: dev.phonemod.relay.plugin.RelayPlugin
 api-version: '1.21'
 description: Relay for the Phone mod, so players can text and call across servers.

@@ -89,7 +89,7 @@ public final class RelayServer {
         ServerSocket ss = serverSocket;
         if (ss != null) try { ss.close(); } catch (IOException ignored) {}
         for (Conn c : online.values()) c.close();
-        store.flush();
+        store.close();
     }
 
     public void run() throws IOException {

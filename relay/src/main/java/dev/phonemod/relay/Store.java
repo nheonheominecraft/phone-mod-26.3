@@ -68,16 +68,29 @@ public final class Store {
 
     public void flush() { saveIfDirty(); }
 
+    /** saves and stops the background saver (the relay is shutting down or being reloaded) */
+    public void close() {
+        saver.shutdownNow();
+        saveIfDirty();
+        closed = true;
+    }
+
+    private volatile boolean closed;
+    private long lastError;
+
     private void saveIfDirty() {
-        if (!dirty.getAndSet(false)) return;
+        if (closed || !dirty.getAndSet(false)) return;
         String json;
         synchronized (this) { json = GSON.toJson(data); }
         try {
+            // the folder may have been deleted while running: make it again
+            Files.createDirectories(file.toAbsolutePath().getParent());
             Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
             Files.writeString(tmp, json);
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
-            System.err.println("[relay] save failed: " + e);
+            long now = System.currentTimeMillis();
+            if (now - lastError > 60_000) { lastError = now; System.err.println("[relay] save failed: " + e); }
             dirty.set(true);
         }
     }
