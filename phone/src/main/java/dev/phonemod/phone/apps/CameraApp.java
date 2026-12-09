@@ -107,6 +107,9 @@ public final class CameraApp extends BaseApp {
         if (selfie()) dev.phonemod.phone.render.BackView.wanted = false;
     }
 
+    /** pick a zoom button (0 = the widest) */
+    public void setZoom(int idx) { if (selfie()) frontZoom = idx; else backZoom = idx; applyView(); }
+
     private float zoom() { return selfie() ? FRONT_ZOOM[frontZoom] : BACK_ZOOM[backZoom] * (mode == PORTRAIT ? 1.5f : 1f); }
 
     /** the part of the screen the back camera uses at this zoom */

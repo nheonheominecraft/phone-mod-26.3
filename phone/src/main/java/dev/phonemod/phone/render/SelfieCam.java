@@ -24,6 +24,8 @@ public final class SelfieCam {
     public static float FORWARD = 0.85f, SIDE = 0.20f, DOWN = 0.06f;
     /** the phone arm: stretched out level, passing just outside the lens */
     public static float ARM_DOWN = 0.45f, ARM_OUT = -0.10f;
+    /** how much longer the arm is with the wide lens */
+    public static float WIDE_STRETCH = 1.6f;
     private static boolean pass;
     private static long last;
     private static boolean warned, failed;

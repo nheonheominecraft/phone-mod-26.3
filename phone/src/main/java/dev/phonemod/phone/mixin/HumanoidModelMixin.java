@@ -23,7 +23,11 @@ public abstract class HumanoidModelMixin {
             // it comes into the picture from the bottom corner and you never see inside it
             arm.xRot = -(float) Math.PI / 2 + dev.phonemod.phone.render.SelfieCam.ARM_DOWN;
             arm.yRot = m.head.yRot + (left ? -dev.phonemod.phone.render.SelfieCam.ARM_OUT : dev.phonemod.phone.render.SelfieCam.ARM_OUT);
+            // the wide (.5x) lens sees much more around it: the arm reaches further, so the hand
+            // ends up past and below the lens, out of the picture
+            arm.yScale = dev.phonemod.phone.render.SelfieCam.passFov > 85f ? dev.phonemod.phone.render.SelfieCam.WIDE_STRETCH : 1f;
         } else {
+            arm.yScale = 1f;
             arm.xRot = SelfieView.ARM_X;
             arm.yRot = (left ? 1 : -1) * SelfieView.ARM_Y;
         }
