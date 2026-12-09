@@ -208,6 +208,7 @@ public final class AutoTest {
         step("78b_switcher_closing", mc -> dev.phonemod.phone.ui.Switcher.close(Phone.get().recents().size() > 1 ? Phone.get().recents().get(1) : null), null, 4, 0);
         step(null, mc -> {}, null, 20, 0);
         step(null, mc -> { Phone.get().focus(); dev.phonemod.phone.render.PhoneScreenTexture.dumpNext = mc.gameDirectory.toPath().resolve("phone-autotest").resolve("87_debug_portrait.png"); }, null, 10, 0);
+        step(null, mc -> dev.phonemod.phone.render.PhoneScreenTexture.dumpTex = mc.gameDirectory.toPath().resolve("phone-autotest").resolve("95_tex_portrait.png"), null, 5, 0);
         // ---- landscape ----
         step("80_landscape_photos", mc -> { Phone.get().goHome(); Phone.get().open("photos"); Phone.get().toggleLandscape(); }, null, 30, 0);
         step("81_landscape_photo", mc -> ((dev.phonemod.phone.apps.PhotosApp) Phone.get().app("photos")).openFirst(), null, 25, 0);
@@ -221,6 +222,7 @@ public final class AutoTest {
         step("92_debug_mesh", mc -> {}, null, 2, 0);
         step(null, mc -> { dev.phonemod.phone.render.PhoneScreenTexture.debugMesh = false; dev.phonemod.phone.render.PhoneScreenTexture.debugSrcZero = true; }, null, 4, 0);
         step("93_debug_src0", mc -> {}, null, 2, 0);
+        step(null, mc -> dev.phonemod.phone.render.PhoneScreenTexture.dumpTex = mc.gameDirectory.toPath().resolve("phone-autotest").resolve("94_tex_landscape.png"), null, 5, 0);
         step(null, mc -> { dev.phonemod.phone.render.PhoneScreenTexture.debugSrcZero = false; }, null, 2, 0);
         step("88_debug_forced_portrait", mc -> dev.phonemod.phone.render.PhoneScreenTexture.dumpNext = mc.gameDirectory.toPath().resolve("phone-autotest").resolve("89_debug_forced_main.png"), null, 5, 0);
         step(null, mc -> { dev.phonemod.phone.render.PhoneScreenTexture.debugPortrait = false; }, null, 5, 0);

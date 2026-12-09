@@ -140,6 +140,15 @@ public final class PhoneScreenTexture extends AbstractTexture {
             if (debugSrcZero) srcY = 0;
             if (!debugSkipCopy) enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, srcY, tw, th);
             dev.phonemod.phone.net.Nearby.afterScreen(tex.texture, tw, th);
+            if (dumpTex != null) {
+                java.nio.file.Path out = dumpTex;
+                dumpTex = null;
+                var t = new com.mojang.blaze3d.pipeline.TextureTarget("phone dbg", tex.w, tex.h, false);
+                enc.copyTextureToTexture(tex.texture, t.getColorTexture(), 0, 0, 0, 0, 0, tex.w, tex.h);
+                net.minecraft.client.Screenshot.takeScreenshot(t, img -> {
+                    try { img.writeToFile(out); } catch (Exception e) { e.printStackTrace(); } finally { img.close(); }
+                });
+            }
             enc.clearColorAndDepthTextures(main.getColorTexture(), 0, main.getDepthTexture(), 1.0);
         } catch (Throwable t) {
             if (!warned) { warned = true; System.err.println("[phone] screen texture failed: " + t); t.printStackTrace(); }
@@ -150,5 +159,6 @@ public final class PhoneScreenTexture extends AbstractTexture {
     /** test only: save the frame right after the phone was drawn into it */
     public static volatile java.nio.file.Path dumpNext;
     public static volatile boolean debugPortrait, debugSkipCopy, debugMesh, debugSrcZero;
+    public static volatile java.nio.file.Path dumpTex;
     private static int frame;
 }
