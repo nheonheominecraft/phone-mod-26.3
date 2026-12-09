@@ -254,6 +254,8 @@ public final class AutoTest {
         step("113_instacraft_feed", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testFeed(), null, 60, 0);
         step("114_reels", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testReels(), null, 80, 0);
         step("115_explore", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testExplore(), null, 30, 0);
+        step("116_edit_pfp", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testEdit(), null, 30, 0);
+        step("117_new_pfp", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testEditDone(), null, 50, 0);
         step(null, mc -> { Phone.get().goHome(); }, null, 20, 0);
         // ---- landscape ----
         step("80_landscape_photos", mc -> { Phone.get().goHome(); Phone.get().open("photos"); Phone.get().toggleLandscape(); }, null, 30, 0);

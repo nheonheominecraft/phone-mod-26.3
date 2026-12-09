@@ -32,7 +32,7 @@ import java.util.UUID;
  * saving posts and following people.
  */
 public final class GramApp extends BaseApp {
-    private enum View { FEED, SEARCH, REELS, PICK, CAPTION, PROFILE, POST }
+    private enum View { FEED, SEARCH, REELS, PICK, CAPTION, PROFILE, POST, EDIT }
     private static final int RED = 0xFFFF3040, BLUE = 0xFF0095F6;
     private static final Identifier LOGO = Ids.of("textures/ui/instacraft_logo.png");
     private static final Identifier RING = Ids.of("textures/ui/story_ring.png");
@@ -81,7 +81,7 @@ public final class GramApp extends BaseApp {
     @Override public boolean lightStatusBar() { return view == View.REELS || storyUser != null || Theme.dark(); }
 
     @Override protected int pageDepth() {
-        return switch (view) { case FEED, SEARCH, REELS -> 0; case PICK, PROFILE -> 1; case CAPTION, POST -> 2; };
+        return switch (view) { case FEED, SEARCH, REELS -> 0; case PICK, PROFILE -> 1; case CAPTION, POST, EDIT -> 2; };
     }
 
     @Override protected Object pageKey() {
@@ -102,6 +102,7 @@ public final class GramApp extends BaseApp {
         if (storyUser != null) { storyUser = null; return true; }
         switch (view) {
             case CAPTION -> { view = View.PICK; return true; }
+            case EDIT -> { view = View.PROFILE; return true; }
             case PICK, SEARCH, REELS -> { tab(View.FEED); return true; }
             case POST -> { view = profileOf != null ? View.PROFILE : View.FEED; opened = null; return true; }
             case PROFILE -> { view = View.FEED; profileOf = null; return true; }
@@ -132,6 +133,7 @@ public final class GramApp extends BaseApp {
             case CAPTION -> drawCaption(g);
             case PROFILE -> drawProfile(g);
             case POST -> drawPost(g);
+            case EDIT -> drawEdit(g);
         }
         if (view == View.FEED || view == View.SEARCH || view == View.PROFILE || view == View.REELS) drawTabs(g);
         if (storyUser != null) drawStory(g);
@@ -619,6 +621,12 @@ public final class GramApp extends BaseApp {
         int y = top + 6 - (int) scroll;
         g.clip(0, top, G.W, viewBottom - top);
         ringedFace(g, pr.uuid, pr.name, 14, y + 2, 44);
+        if (mine) {
+            g.circle(52, y + 40, 7, Theme.bg());
+            g.circle(52, y + 40, 6, BLUE);
+            g.center("+", 52, y + 37, 0xFFFFFFFF, 0.55f);
+            hit(10, Math.max(y, top), 52, 52, this::openEdit);
+        }
         int sx = 70, cw = (G.W - 76) / 3;
         stat(g, sx, y + 12, cw, pr.posts.size(), "posts");
         stat(g, sx + cw, y + 12, cw, pr.followers, "followers");
@@ -630,7 +638,7 @@ public final class GramApp extends BaseApp {
         y += 4;
         int bw = (G.W - 30) / 2;
         if (mine) {
-            button(g, "Edit profile", 12, y, bw, 16, Theme.field(), Theme.text(), () -> Phone.get().open("settings"));
+            button(g, "Edit profile", 12, y, bw, 16, Theme.field(), Theme.text(), this::openEdit);
             button(g, "Share profile", 18 + bw, y, bw, 16, Theme.field(), Theme.text(), () -> {});
         } else {
             boolean f = pr.isFollowing;
@@ -876,6 +884,136 @@ public final class GramApp extends BaseApp {
         });
     }
 
+    // ---- edit profile: pick a photo (or video frame) and crop it into the circle
+
+    private static final Identifier MASK = Ids.of("textures/ui/crop_mask.png");
+    private Path editPick;
+    private float zoom = 1f, fx = 0.5f, fy = 0.5f, zoomShown = 1f, fxShown = 0.5f, fyShown = 0.5f;
+    private boolean cropDrag, zoomDrag;
+    private double dragX, dragY;
+    private float dragFx, dragFy;
+    private long editAt, savedAt;
+    private int cropX, cropY, cropS, sliderX, sliderY, sliderW;
+
+    private void openEdit() {
+        view = View.EDIT;
+        editPick = null;
+        zoom = zoomShown = 1f;
+        fx = fy = fxShown = fyShown = 0.5f;
+        scroll = scrollTarget = 0;
+        editAt = System.currentTimeMillis();
+    }
+
+    private void pickForPfp(Path p) {
+        editPick = p;
+        zoom = 1f;
+        fx = fy = 0.5f;
+        editAt = System.currentTimeMillis();
+        Sounds.play(Sounds.TAP, 1.2f, 0.3f);
+    }
+
+    /** keeps the crop square inside the picture */
+    private void clampCrop(DynImage img) {
+        if (img == null) return;
+        float w = img.width(), h = img.height(), s = Math.min(w, h) / zoom;
+        float hx = s / 2f / w, hy = s / 2f / h;
+        fx = Math.max(hx, Math.min(1 - hx, fx));
+        fy = Math.max(hy, Math.min(1 - hy, fy));
+    }
+
+    private void drawEdit(G g) {
+        int top = App.STATUS + 22;
+        String meName = net.minecraft.client.Minecraft.getInstance().getUser().getName();
+        DynImage img = editPick == null ? null : Images.file(editPick, 720);
+        clampCrop(img);
+        zoomShown += (zoom - zoomShown) * 0.35f;
+        fxShown += (fx - fxShown) * 0.45f;
+        fyShown += (fy - fyShown) * 0.45f;
+        // the crop: the picture (or your current picture) with the round frame over it
+        cropS = G.W - 60;
+        cropX = 30;
+        cropY = top + 8;
+        float in = Math.min(1f, (System.currentTimeMillis() - editAt) / 220f);
+        float e = 1 - (1 - in) * (1 - in) * (1 - in);
+        if (img != null) {
+            float w = img.width(), h = img.height(), s = Math.min(w, h) / zoomShown;
+            float u0 = (fxShown * w - s / 2) / w, v0 = (fyShown * h - s / 2) / h;
+            g.fill(cropX, cropY, cropS, cropS, 0xFF000000);
+            float sc = 0.92f + 0.08f * e;
+            float d = cropS * (1 - sc) / 2;
+            g.imageUV(img.id, cropX + d, cropY + d, cropS * sc, cropS * sc, u0, u0 + s / w, v0, v0 + s / h);
+            g.image(MASK, cropX, cropY, cropS, cropS, 256, 256, ((int) (0xB0 * e) << 24) | (Theme.bg() & 0xFFFFFF));
+            // a rule-of-thirds grid while you move it
+            if (cropDrag) for (int k = 1; k < 3; k++) {
+                g.fill(cropX + cropS * k / 3, cropY, 1, cropS, 0x55FFFFFF);
+                g.fill(cropX, cropY + cropS * k / 3, cropS, 1, 0x55FFFFFF);
+            }
+            // zoom slider
+            sliderX = cropX + 14;
+            sliderW = cropS - 28;
+            sliderY = cropY + cropS + 12;
+            g.text("-", cropX + 2, sliderY - 4, Theme.sub(), 0.8f);
+            g.right("+", cropX + cropS - 2, sliderY - 4, Theme.sub(), 0.8f);
+            g.round(sliderX, sliderY - 1, sliderW, 3, 1, Theme.line());
+            float f = (zoomShown - 1f) / 3f;
+            g.round(sliderX, sliderY - 1, Math.max(3, Math.round(sliderW * f)), 3, 1, Theme.text());
+            g.circle(Math.round(sliderX + sliderW * f), sliderY, zoomDrag ? 6 : 5, 0xFFFFFFFF);
+            g.circle(Math.round(sliderX + sliderW * f), sliderY, zoomDrag ? 5 : 4, Theme.dark() ? 0xFFE5E5EA : 0xFFFFFFFF);
+        } else {
+            try { g.face(UUID.fromString(me()), meName, G.W / 2 - 34, cropY + 10, 68); } catch (Exception ignored) {}
+            g.center("Choose a photo or video below", G.W / 2f, cropY + 86, Theme.sub(), 0.55f);
+            if (System.currentTimeMillis() - savedAt < 2200) g.center("Profile picture updated", G.W / 2f, cropY + 96, 0xFF34C759, 0.55f);
+            button(g, "Use Minecraft skin", G.W / 2 - 45, cropY + 108, 90, 15, Theme.field(), BLUE, () -> {
+                dev.phonemod.phone.media.Avatars.setMine(null);
+                savedAt = System.currentTimeMillis();
+                GramClient.profile(me());
+            });
+            sliderY = cropY + 124;
+        }
+        // the camera roll
+        int gridTop = sliderY + 14;
+        g.hline(0, gridTop - 4, G.W, Theme.line());
+        List<Path> photos = Photos.list();
+        viewTop = gridTop;
+        viewBottom = G.H;
+        int cell = (G.W - 3) / 4;
+        int y = gridTop - (int) scroll;
+        g.clip(0, gridTop, G.W, G.H - gridTop);
+        for (int i = 0; i < photos.size(); i++) {
+            Path p = photos.get(i);
+            int x = (i % 4) * (cell + 1), cy = y + (i / 4) * (cell + 1);
+            if (!visible(cy, cell)) continue;
+            DynImage t = Images.file(p, 128);
+            if (t != null) g.cover(t.id, x, cy, cell, cell, t.width(), t.height());
+            else g.fill(x, cy, cell, cell, Theme.bg2());
+            if (Video.isVideo(p)) g.image(Ids.of("textures/ui/reels.png"), x + cell - 10, cy + 3, 7, 7, 64, 64, 0xFFFFFFFF);
+            if (p.equals(editPick)) {
+                g.fill(x, cy, cell, cell, 0x66FFFFFF);
+                g.circle(x + cell - 8, cy + cell - 8, 5, 0xFFFFFFFF);
+                g.circle(x + cell - 8, cy + cell - 8, 4, BLUE);
+            }
+            hit(x, Math.max(cy, gridTop), cell, cell, () -> pickForPfp(p));
+        }
+        if (photos.isEmpty()) g.center("No photos yet. Take one with the Camera.", G.W / 2f, gridTop + 20, Theme.sub(), 0.55f);
+        contentHeight = ((photos.size() + 3) / 4) * (cell + 1) + 10;
+        g.unclip();
+        // header
+        g.fill(0, 0, G.W, top, Theme.bg());
+        g.text("Cancel", 8, App.STATUS + 6, Theme.text(), 0.65f);
+        hit(0, App.STATUS, 40, 22, this::back);
+        g.center("Edit profile", G.W / 2f, App.STATUS + 6, Theme.text(), 0.75f);
+        g.right("Done", G.W - 8, App.STATUS + 6, editPick == null ? 0x880095F6 : BLUE, 0.7f);
+        hit(G.W - 40, App.STATUS, 40, 22, () -> {
+            if (editPick == null) { back(); return; }
+            dev.phonemod.phone.media.Avatars.setMine(editPick, zoom, fx, fy);
+            Sounds.play(Sounds.SEND);
+            Phone.get().notify("Instacraft", "Profile picture updated", null, "gram", null);
+            GramClient.profile(me());
+            view = View.PROFILE;
+        });
+        g.hline(0, top - 1, G.W, Theme.line());
+    }
+
     // ---------------------------------------------------------------- input
 
     @Override
@@ -884,11 +1022,28 @@ public final class GramApp extends BaseApp {
         if (view == View.CAPTION && !asStory) caption.click(x, y);
         if (view == View.SEARCH) searchField.click(x, y);
         if (view == View.REELS && storyUser == null && y < G.H - 30) { reelDragging = true; reelPressY = y; reelDrag = 0; }
+        if (view == View.EDIT && editPick != null) {
+            if (G.in(x, y, cropX, cropY, cropS, cropS)) { cropDrag = true; dragX = x; dragY = y; dragFx = fx; dragFy = fy; return true; }
+            if (G.in(x, y, sliderX - 8, sliderY - 7, sliderW + 16, 14)) { zoomDrag = true; zoomAt(x); return true; }
+        }
         return super.mouseClicked(x, y, button);
     }
 
     @Override
     public boolean mouseDragged(double x, double y, double dx, double dy) {
+        if (cropDrag) {
+            DynImage img = editPick == null ? null : Images.file(editPick, 720);
+            if (img != null) {
+                float s = Math.min(img.width(), img.height()) / zoom;
+                float k = s / cropS;
+                fx = dragFx - (float) (x - dragX) * k / img.width();
+                fy = dragFy - (float) (y - dragY) * k / img.height();
+                clampCrop(img);
+                fxShown = fx; fyShown = fy;
+            }
+            return true;
+        }
+        if (zoomDrag) { zoomAt(x); return true; }
         if (reelDragging) {
             reelDrag = (float) (y - reelPressY);
             super.mouseDragged(x, y, 0, 0);
@@ -899,6 +1054,7 @@ public final class GramApp extends BaseApp {
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
+        if (cropDrag || zoomDrag) { cropDrag = zoomDrag = false; return true; }
         if (reelDragging) {
             reelDragging = false;
             float d = reelDrag;
@@ -931,6 +1087,20 @@ public final class GramApp extends BaseApp {
         return super.mouseReleased(x, y, button);
     }
 
+    private void zoomAt(double x) {
+        float f = (float) Math.max(0, Math.min(1, (x - sliderX) / Math.max(1, sliderW)));
+        zoom = 1f + f * 3f;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double amount) {
+        if (view == View.EDIT && editPick != null && G.in(x, y, cropX, cropY, cropS, cropS)) {
+            zoom = Math.max(1f, Math.min(4f, zoom + (float) amount * 0.25f));
+            return true;
+        }
+        return super.mouseScrolled(x, y, amount);
+    }
+
     @Override
     public boolean keyPressed(int key, int mods) {
         if (comment.key(key, mods) || caption.key(key, mods)) return true;
@@ -960,4 +1130,15 @@ public final class GramApp extends BaseApp {
     public void testReels() { view = View.REELS; tabAt = 0; reel = 0; }
 
     public void testExplore() { view = View.SEARCH; tabAt = 0; }
+
+    public void testEdit() {
+        openEdit();
+        editAt = 0;
+        List<Path> ph = Photos.images();
+        if (!ph.isEmpty()) { editPick = ph.get(0); zoom = 1.6f; fx = 0.45f; fy = 0.5f; }
+    }
+
+    public void testEditDone() { if (editPick != null) dev.phonemod.phone.media.Avatars.setMine(editPick, zoom, fx, fy); openProfileTest(); }
+
+    private void openProfileTest() { openProfile(me()); tabAt = 0; }
 }

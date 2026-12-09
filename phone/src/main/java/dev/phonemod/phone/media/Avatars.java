@@ -96,13 +96,19 @@ public final class Avatars {
     }
 
     /** centre square of an image, scaled to size x size */
-    static int[] square(BufferedImage src, int size) {
-        int w = src.getWidth(), h = src.getHeight(), s = Math.min(w, h);
+    static int[] square(BufferedImage src, int size) { return square(src, size, 1f, 0.5f, 0.5f); }
+
+    /** a square crop: zoom >= 1, (fx, fy) = where its middle sits, 0..1 across the picture */
+    static int[] square(BufferedImage src, int size, float zoom, float fx, float fy) {
+        int w = src.getWidth(), h = src.getHeight();
+        int s = Math.max(1, Math.round(Math.min(w, h) / Math.max(1f, zoom)));
+        int sx = Math.max(0, Math.min(w - s, Math.round(fx * w - s / 2f)));
+        int sy = Math.max(0, Math.min(h - s, Math.round(fy * h - s / 2f)));
         BufferedImage out = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = out.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        g.drawImage(src, 0, 0, size, size, (w - s) / 2, (h - s) / 2, (w - s) / 2 + s, (h - s) / 2 + s, null);
+        g.drawImage(src, 0, 0, size, size, sx, sy, sx + s, sy + s, null);
         g.dispose();
         return out.getRGB(0, 0, size, size, null, 0, size);
     }
@@ -110,12 +116,16 @@ public final class Avatars {
     // ---------- setting your own ----------
 
     /** uploads a picture (any image file) as your profile picture; null resets to your skin */
-    public static void setMine(Path photo) {
+    public static void setMine(Path photo) { setMine(photo, 1f, 0.5f, 0.5f); }
+
+    /** the same, cropped: zoom in and centred on (fx, fy) */
+    public static void setMine(Path photo, float zoom, float fx, float fy) {
         Images.WORKER.submit(() -> {
             try {
                 byte[] jpg = new byte[0];
                 if (photo != null) {
-                    int[] px = square(Images.decode(Files.readAllBytes(photo)), 256);
+                    byte[] raw = Video.isVideo(photo) ? Video.poster(photo) : Files.readAllBytes(photo);
+                    int[] px = square(Images.decode(raw), 256, zoom, fx, fy);
                     jpg = Images.jpeg(Images.fromPixels(px, 256, 256), 0.85f);
                 }
                 byte[] send = jpg;
