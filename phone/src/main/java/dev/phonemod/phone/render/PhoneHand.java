@@ -25,11 +25,11 @@ public final class PhoneHand {
     public static volatile float[][] corners;
 
     // tuning: where the phone sits while just held, and how it's angled
-    public static float HELD_X = -0.47f, HELD_Y = -0.23f, HELD_Z = -0.66f;
-    public static float HELD_YAW = 16f, HELD_PITCH = -7f, HELD_ROLL = -5f;
+    public static float HELD_X = -0.36f, HELD_Y = -0.16f, HELD_Z = -0.66f;
+    public static float HELD_YAW = 16f, HELD_PITCH = -7f, HELD_ROLL = 6f;
     public static float WIDTH = 0.28f, DEPTH = 0.032f;
     /** nudge for the arm so the hand meets the phone */
-    public static float ARM_X = -0.20f, ARM_Y = 0.10f, ARM_Z = -0.04f;
+    public static float ARM_X = -0.14f, ARM_Y = 0.0f, ARM_Z = -0.04f;
 
     private static final float HAND_FOV = 70f;
 

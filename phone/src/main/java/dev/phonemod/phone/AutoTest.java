@@ -104,24 +104,11 @@ public final class AutoTest {
         step(null, mc -> dev.phonemod.phone.call.CallManager.get().hangUp(), null, 50, 0);
         step(null, mc -> Phone.get().open("camera"), null, 5, 0);
         step("39_held_blue", mc -> { Phone.get().goHome(); mc.setScreen(null); Settings.get().caseColor = 0xFF2F5BD3; }, null, 25, 0);
-        // hand placement trials (the arm should come up from the bottom-left, under the phone)
-        String[] armTrials = {"0.10,-0.20", "0.0,-0.14", "-0.08,-0.10"};
-        for (int i = 0; i < armTrials.length; i++) {
-            final String[] v = armTrials[i].split(",");
-            final int n = i;
-            step("39a_arm" + n + "_held", mc -> { dev.phonemod.phone.render.PhoneHand.HELD_X = -0.36f; dev.phonemod.phone.render.PhoneHand.HELD_Y = -0.16f;
-                dev.phonemod.phone.render.PhoneHand.ARM_Y = Float.parseFloat(v[0]); dev.phonemod.phone.render.PhoneHand.ARM_X = Float.parseFloat(v[1]); }, null, 8, 0);
-            step("39b_arm" + n + "_focus", mc -> Phone.get().focus(), null, 20, 0);
-            step(null, mc -> mc.setScreen(null), null, 20, 0);
-        }
         step("40_look_down", mc -> mc.player.setXRot(50), null, 10, 0);
         step("41_third_person", mc -> { mc.player.setXRot(5); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 20, 0);
-        step("41a_third_person_flip", mc -> dev.phonemod.phone.render.PhoneLayer.FLIP_HELD = true, null, 8, 0);
-        step(null, mc -> dev.phonemod.phone.render.PhoneLayer.FLIP_HELD = false, null, 1, 0);
         step("41b_third_person_use", mc -> { mc.player.setYRot(mc.player.getYRot() + 40); Phone.get().focus(); }, null, 20, 0);
         step("41c_use_facing_camera", mc -> dev.phonemod.phone.render.PhoneLayer.UPRIGHT = 90f, null, 8, 0);
-        step("41d_use_facing_camera_flip", mc -> dev.phonemod.phone.render.PhoneLayer.FLIP_USE = true, null, 8, 0);
-        step(null, mc -> { dev.phonemod.phone.render.PhoneLayer.FLIP_USE = false; dev.phonemod.phone.render.PhoneLayer.UPRIGHT = -90f; }, null, 1, 0);
+        step(null, mc -> dev.phonemod.phone.render.PhoneLayer.UPRIGHT = -90f, null, 1, 0);
         step(null, mc -> mc.setScreen(null), null, 2, 0);
         step(null, mc -> { mc.options.setCameraType(CameraType.FIRST_PERSON); Phone.get().putAway(); Net.sendText(BOB, "ping me"); },
             mc -> !Phone.get().hudBanners().isEmpty(), 8, 400);

@@ -21,7 +21,7 @@ public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidMod
     /** how far the phone is turned up in the hand while in use (degrees) */
     public static float UPRIGHT = -90f;
     /** which way the live screen picture runs on the phone (set from in-game tests) */
-    public static boolean FLIP_HELD = false, FLIP_USE = false, MIRROR_HELD = false, MIRROR_USE = false;
+    public static boolean FLIP_HELD = false, FLIP_USE = true, MIRROR_HELD = false, MIRROR_USE = true;
 
     public PhoneLayer(RenderLayerParent<AvatarRenderState, HumanoidModel<AvatarRenderState>> parent) {
         super(parent);
