@@ -18,6 +18,8 @@ public final class AudioIO {
     public static final int RATE = 24000;
     public static final int CHUNK = 960;
     private static final AudioFormat FORMAT = new AudioFormat(RATE, 16, 1, true, false);
+    /** sound cards nearly always take 48 kHz; 24 kHz isn't supported everywhere */
+    private static final AudioFormat HW = new AudioFormat(48000, 16, 1, true, false);
 
     private volatile boolean running;
     private volatile boolean muted;
@@ -73,6 +75,7 @@ public final class AudioIO {
         TargetDataLine line = null;
         try {
             long gateUntil = 0;
+            byte[] hw = new byte[CHUNK * 2];
             byte[] buf = new byte[CHUNK];
             byte[] prev = null; // one chunk of pre-roll so word starts aren't clipped
             while (running) {
@@ -84,8 +87,8 @@ public final class AudioIO {
                 }
                 if (line == null) {
                     try {
-                        line = AudioSystem.getTargetDataLine(FORMAT);
-                        line.open(FORMAT, CHUNK * 8);
+                        line = AudioSystem.getTargetDataLine(HW);
+                        line.open(HW, CHUNK * 16);
                         line.start();
                         micProblem = null;
                     } catch (Exception e) {
@@ -95,8 +98,9 @@ public final class AudioIO {
                         continue;
                     }
                 }
-                int read = line.read(buf, 0, buf.length);
-                if (read < buf.length || muted) continue;
+                int read = line.read(hw, 0, hw.length);
+                if (read < hw.length || muted) continue;
+                buf = halve(hw);
                 // simple voice gate so we don't stream room noise
                 long sum = 0;
                 for (int i = 0; i < buf.length; i += 2) {
@@ -152,8 +156,8 @@ public final class AudioIO {
     private void playLoop() {
         SourceDataLine line = null;
         try {
-            line = AudioSystem.getSourceDataLine(FORMAT);
-            line.open(FORMAT, CHUNK * 10);
+            line = AudioSystem.getSourceDataLine(HW);
+            line.open(HW, CHUNK * 20);
             line.start();
             boolean primed = false;
             int missed = 0;
@@ -184,7 +188,8 @@ public final class AudioIO {
                 }
                 float v = volume * Settings.get().callVolume * agc;
                 if (v != 1f) chunk = fade(chunk, v);
-                line.write(chunk, 0, chunk.length);
+                byte[] out = doubled(chunk);
+                line.write(out, 0, out.length);
             }
         } catch (InterruptedException ignored) {
         } catch (Exception e) {
@@ -195,6 +200,40 @@ public final class AudioIO {
     }
 
     private float agc = 1.5f;
+
+    /** 48 kHz -> 24 kHz (average of each pair) */
+    private static byte[] halve(byte[] in) {
+        int n = in.length / 4;
+        byte[] out = new byte[n * 2];
+        for (int i = 0; i < n; i++) {
+            int a = (short) ((in[i * 4] & 255) | (in[i * 4 + 1] << 8));
+            int b = (short) ((in[i * 4 + 2] & 255) | (in[i * 4 + 3] << 8));
+            int s = (a + b) / 2;
+            out[i * 2] = (byte) s;
+            out[i * 2 + 1] = (byte) (s >> 8);
+        }
+        return out;
+    }
+
+    private int lastSample;
+
+    /** 24 kHz -> 48 kHz (each sample followed by the midpoint to the next) */
+    private byte[] doubled(byte[] in) {
+        int n = in.length / 2;
+        byte[] out = new byte[n * 4];
+        int prev = lastSample;
+        for (int i = 0; i < n; i++) {
+            int s = (short) ((in[i * 2] & 255) | (in[i * 2 + 1] << 8));
+            int mid = (prev + s) / 2;
+            out[i * 4] = (byte) mid;
+            out[i * 4 + 1] = (byte) (mid >> 8);
+            out[i * 4 + 2] = (byte) s;
+            out[i * 4 + 3] = (byte) (s >> 8);
+            prev = s;
+        }
+        lastSample = prev;
+        return out;
+    }
 
     private static double rms(byte[] in) {
         long sum = 0;

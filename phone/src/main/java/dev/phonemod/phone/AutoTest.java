@@ -107,8 +107,7 @@ public final class AutoTest {
         step("40_look_down", mc -> mc.player.setXRot(50), null, 10, 0);
         step("41_third_person", mc -> { mc.player.setXRot(5); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 20, 0);
         step("41b_third_person_use", mc -> { mc.player.setYRot(mc.player.getYRot() + 40); Phone.get().focus(); }, null, 20, 0);
-        step("41c_third_person_use_flip", mc -> dev.phonemod.phone.render.PhoneLayer.UPRIGHT = 90f, null, 10, 0);
-        step(null, mc -> { dev.phonemod.phone.render.PhoneLayer.UPRIGHT = -90f; mc.setScreen(null); }, null, 2, 0);
+        step(null, mc -> mc.setScreen(null), null, 2, 0);
         step(null, mc -> { mc.options.setCameraType(CameraType.FIRST_PERSON); Phone.get().putAway(); Net.sendText(BOB, "ping me"); },
             mc -> !Phone.get().hudBanners().isEmpty(), 8, 400);
         step("42_hud_banner", mc -> {}, null, 2, 0);

@@ -98,8 +98,7 @@ public final class PhoneHand {
         return Shaders.active() && dev.phonemod.phone.media.ViewCapture.worldFeed() && Phone.get().visible();
     }
 
-    private static final net.minecraft.resources.Identifier FRAME_CASE = dev.phonemod.phone.Ids.of("textures/ui/frame_case.png");
-    private static final net.minecraft.resources.Identifier FRAME_BEZEL = dev.phonemod.phone.Ids.of("textures/ui/frame_bezel.png");
+    private static final String[] CORNER = {"tl", "tr", "br", "bl"};
 
     /**
      * The phone for {@link #overlay()}: drawn flat over the HUD, but placed exactly where the 3D phone
@@ -140,12 +139,9 @@ public final class PhoneHand {
         // corners: case ring + bezel ring, mirrored into each corner
         for (int i = 0; i < 4; i++) {
             boolean right = i == 1 || i == 2, bottom = i >= 2;
-            pose.pushMatrix();
-            pose.translate(right ? W + in : -in, bottom ? H + in : -in);
-            pose.scale(right ? -1 : 1, bottom ? -1 : 1);
-            g.image(FRAME_CASE, 0, 0, 40, 40, 320, 320, caseColor);
-            g.image(FRAME_BEZEL, 0, 0, 40, 40, 320, 320, 0xFF0B0B0C);
-            pose.popMatrix();
+            float cx = right ? W + in - 40 : -in, cy = bottom ? H + in - 40 : -in;
+            g.image(dev.phonemod.phone.Ids.of("textures/ui/frame_case_" + CORNER[i] + ".png"), cx, cy, 40, 40, 320, 320, caseColor);
+            g.image(dev.phonemod.phone.Ids.of("textures/ui/frame_bezel_" + CORNER[i] + ".png"), cx, cy, 40, 40, 320, 320, 0xFF0B0B0C);
         }
         pose.popMatrix();
     }
