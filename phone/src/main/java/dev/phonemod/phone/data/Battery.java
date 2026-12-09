@@ -21,7 +21,7 @@ public final class Battery {
         Settings s = Settings.get();
         boolean out = Phone.get().visible();
         charging = !out && s.battery < 100f;
-        float rate = out ? -(s.performance ? 1f / 90f : 1f / 45f) : 1f / 12f; // % per second
+        float rate = out ? -(s.lowPower ? 1f / 90f : 1f / 45f) : 1f / 12f; // % per second
         float before = s.battery;
         s.battery = Math.max(3f, Math.min(100f, s.battery + rate * dt));
         if ((int) before != (int) s.battery && (int) s.battery % 5 == 0) s.save();
@@ -34,7 +34,7 @@ public final class Battery {
     /** green while charging, red when low, yellow in Low Power Mode */
     public static int color() {
         if (charging) return 0xFF34C759;
-        if (Settings.get().performance) return 0xFFFFD60A;
+        if (Settings.get().lowPower) return 0xFFFFD60A;
         if (level() <= 20) return 0xFFFF3B30;
         return 0xFF34C759;
     }

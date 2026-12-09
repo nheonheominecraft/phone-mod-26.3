@@ -157,25 +157,21 @@ public final class SettingsApp extends BaseApp {
             () -> s.heldSize = Math.max(0.6f, s.heldSize - 0.1f), () -> s.heldSize = Math.min(1.6f, s.heldSize + 0.1f));
         y += 3 * 22 + 10;
 
-        group(g, 9);
-        toggleRow(g, 0, 9, "bell", Theme.RED, "Notify when put away", () -> s.notifyWhenAway, v -> s.notifyWhenAway = v);
-        toggleRow(g, 1, 9, "sound", 0xFFFF2D55, "Sounds", () -> s.sounds, v -> s.sounds = v);
-        toggleRow(g, 3, 9, "sound", 0xFF8E8E93, "Keyboard Clicks", () -> s.keyClicks, v -> s.keyClicks = v);
-        row(g, 4, 9, "bell", 0xFFFF2D55, "Ringtone", dev.phonemod.phone.Sounds.ringtoneName(s.ringtone), () -> { page = Page.RINGTONE; scroll = scrollTarget = 0; });
-        row(g, 5, 9, "moon", 0xFF5E5CE6, "Do Not Disturb", switch (s.dnd) { case 1 -> "Muffled"; case 2 -> "Silent"; default -> "Off"; }, () -> {
+        group(g, 8);
+        toggleRow(g, 0, 8, "bell", Theme.RED, "Notify when put away", () -> s.notifyWhenAway, v -> s.notifyWhenAway = v);
+        toggleRow(g, 1, 8, "sound", 0xFFFF2D55, "Sounds", () -> s.sounds, v -> s.sounds = v);
+        toggleRow(g, 3, 8, "sound", 0xFF8E8E93, "Keyboard Clicks", () -> s.keyClicks, v -> s.keyClicks = v);
+        row(g, 4, 8, "bell", 0xFFFF2D55, "Ringtone", dev.phonemod.phone.Sounds.ringtoneName(s.ringtone), () -> { page = Page.RINGTONE; scroll = scrollTarget = 0; });
+        row(g, 5, 8, "moon", 0xFF5E5CE6, "Do Not Disturb", switch (s.dnd) { case 1 -> "Muffled"; case 2 -> "Silent"; default -> "Off"; }, () -> {
             s.dnd = (s.dnd + 1) % 3; Settings.get().save(); dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.TOGGLE);
         });
-        toggleRow(g, 6, 9, "size", 0xFF34C759, "Performance Mode", () -> s.performance, v -> s.performance = v);
-        toggleRow(g, 7, 9, "bell", 0xFFFF9500, "Put Away When Hit", () -> s.putAwayWhenHit, v -> s.putAwayWhenHit = v);
-        stepRow(g, 2, 9, "speaker", 0xFF34C759, "Call Volume", Math.round(s.callVolume * 100) + "%",
+        toggleRow(g, 6, 8, "bell", 0xFFFF9500, "Put Away When Hit", () -> s.putAwayWhenHit, v -> s.putAwayWhenHit = v);
+        stepRow(g, 2, 8, "speaker", 0xFF34C759, "Call Volume", Math.round(s.callVolume * 100) + "%",
             () -> s.callVolume = Math.max(0.2f, s.callVolume - 0.1f), () -> s.callVolume = Math.min(3f, s.callVolume + 0.1f));
-        row(g, 8, 9, "camera", 0xFF8E8E93, "Camera Quality", s.performance ? "Low" : new String[]{"Low", "Medium", "High"}[s.camQ()], () -> {
+        row(g, 7, 8, "camera", 0xFF8E8E93, "Camera Quality", new String[]{"Low", "Medium", "High"}[s.camQ()], () -> {
             s.cameraQuality = (s.camQ() + 2) % 3; Settings.get().save(); dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.TOGGLE);
         });
-        y += 9 * 22 + 4;
-        g.text("Performance Mode keeps the phone smooth on slower computers:", 16, y, Theme.sub(), 0.5f);
-        g.text("lighter screen, camera and video updates.", 16, y + 8, Theme.sub(), 0.5f);
-        y += 22;
+        y += 8 * 22 + 10;
 
         g.text("Take out / put away: " + PhoneMod.PHONE_KEY.getTranslatedKeyMessage().getString(), 16, y, Theme.sub(), 0.55f);
         g.text("Use phone (cursor): " + PhoneMod.USE_KEY.getTranslatedKeyMessage().getString(), 16, y + 9, Theme.sub(), 0.55f);

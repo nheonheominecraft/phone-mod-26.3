@@ -116,7 +116,7 @@ public final class ControlCenter {
         if (G.in(x, y, col(1), row(0), TILE, TILE)) { s.sounds = !s.sounds; s.save(); click(); return; }
         if (G.in(x, y, col(2), row(0), TILE * 2 + GAP, TILE)) { s.dnd = (s.dnd + 1) % 3; s.save(); click(); return; }
         if (G.in(x, y, col(0), row(1), TILE, TILE)) { s.darkMode = !s.darkMode; s.save(); click(); return; }
-        if (G.in(x, y, col(1), row(1), TILE, TILE)) { s.performance = !s.performance; s.save(); click(); return; }
+        if (G.in(x, y, col(1), row(1), TILE, TILE)) { s.lowPower = !s.lowPower; s.save(); click(); return; }
         if (G.in(x, y, col(0), row(2), TILE, TILE)) { Flashlight.toggle(); click(); return; }
         if (G.in(x, y, col(1), row(2), TILE, TILE)) { close(); p.unlock(); p.open("clock"); return; }
         if (G.in(x, y, col(0), row(3), TILE, TILE)) { close(); p.unlock(); p.open("camera"); return; }
@@ -176,7 +176,7 @@ public final class ControlCenter {
             alpha(dnd ? 0xFF555555 : 0xAAFFFFFF, a), 0.5f);
 
         tile(g, col(0), row(1), TILE, TILE, s.darkMode, 0xFF1C1C1E, "moon", a);
-        tile(g, col(1), row(1), TILE, TILE, s.performance, 0xFFFFD60A, "battery", a);
+        tile(g, col(1), row(1), TILE, TILE, s.lowPower, 0xFFFFD60A, "battery", a);
         slider(g, col(2), row(1), s.brightness, "sun", a);
         slider(g, col(3), row(1), s.volume, "speaker", a);
         tile(g, col(0), row(2), TILE, TILE, Flashlight.on(), 0xFFFFFFFF, "flashlight", a);

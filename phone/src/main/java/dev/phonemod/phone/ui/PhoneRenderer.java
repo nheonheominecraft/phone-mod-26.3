@@ -179,7 +179,7 @@ public final class PhoneRenderer {
         g.round(x - 14, 8, 13, 7, 2, c);
         g.round(x - 13, 9, 11, 5, 1, light ? 0xFF000000 : 0xFFFFFFFF);
         int lvl = dev.phonemod.phone.data.Battery.level();
-        int bc = dev.phonemod.phone.data.Battery.charging() || Settings.get().performance || lvl <= 20 ? dev.phonemod.phone.data.Battery.color() : c;
+        int bc = dev.phonemod.phone.data.Battery.charging() || Settings.get().lowPower || lvl <= 20 ? dev.phonemod.phone.data.Battery.color() : c;
         g.round(x - 12, 10, Math.max(1, Math.round(9 * lvl / 100f)), 3, 1, bc);
         g.fill(x - 1, 10, 1, 3, c);
         // wifi = relay connection

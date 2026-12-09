@@ -237,7 +237,7 @@ public final class Widgets {
             int bx = x + w / 2 - 4, bw = w / 2 - 6;
             g.round(bx, y + h / 2 - 3, bw, 6, 3, dark ? 0xFF3A3A3C : 0xFFE5E5EA);
             g.round(bx, y + h / 2 - 3, Math.max(6, Math.round(bw * lvl / 100f)), 6, 3, col);
-            g.text(Battery.charging() ? "Charging" : Settings().performance ? "Low Power Mode" : "Not Charging", bx, y + h / 2f + 7, Theme.sub(), 0.45f);
+            g.text(Battery.charging() ? "Charging" : Settings().lowPower ? "Low Power Mode" : "Not Charging", bx, y + h / 2f + 7, Theme.sub(), 0.45f);
         }
         if (Battery.charging()) bolt(g, medium ? x + w - 14 : x + w - 12, y + 12, col);
     }

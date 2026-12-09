@@ -199,9 +199,9 @@ public final class AutoTest {
         step("75_call_ended_screen", mc -> fakeCall("hangup", "c2"), null, 20, 0);
         step(null, mc -> {}, null, 60, 0);
         // ---- performance mode on the phone ----
-        step("76_perf_focus", mc -> { Settings.get().performance = true; Phone.get().goHome(); Phone.get().open("settings"); }, null, 25, 0);
+        step("76_perf_focus", mc -> { Phone.get().goHome(); Phone.get().open("settings"); }, null, 25, 0);
         step("77_perf_held", mc -> mc.setScreen(null), null, 20, 0);
-        step(null, mc -> { Settings.get().performance = false; Phone.get().focus(); Phone.get().goHome(); }, null, 20, 0);
+        step(null, mc -> { Phone.get().focus(); Phone.get().goHome(); }, null, 20, 0);
         step(null, mc -> { Phone.get().open("notes"); }, null, 10, 0);
         step(null, mc -> { Phone.get().goHome(); Phone.get().open("weather"); }, null, 10, 0);
         step("78_switcher", mc -> { Phone.get().goHome(); dev.phonemod.phone.ui.Switcher.show(); }, null, 30, 0);
