@@ -5,6 +5,7 @@ import dev.phonemod.phone.Phone;
 import dev.phonemod.phone.api.App;
 import dev.phonemod.phone.call.CallManager;
 import dev.phonemod.phone.data.PhoneData;
+import dev.phonemod.phone.data.Settings;
 import dev.phonemod.phone.net.Net;
 import dev.phonemod.phone.net.RelayClient;
 import dev.phonemod.phone.ui.G;
@@ -17,7 +18,7 @@ import java.util.UUID;
 public final class ContactsApp extends BaseApp {
     public static ContactsApp INSTANCE;
 
-    private enum View { LIST, ADD, PERSON, ME }
+    private enum View { LIST, ADD, PERSON, ME, TONE }
 
     private View view = View.LIST;
     private String person;
@@ -31,6 +32,8 @@ public final class ContactsApp extends BaseApp {
         addField.onSubmit = name -> { Net.addContact(name); addField.text = ""; };
     }
 
+    public void testTone(String uuid) { person = uuid; view = View.TONE; }
+
     public void showPerson(String uuid) {
         person = uuid;
         view = View.PERSON;
@@ -40,7 +43,7 @@ public final class ContactsApp extends BaseApp {
     @Override public boolean typing() { return addField.focused; }
 
     @Override
-    protected int pageDepth() { return view == View.LIST ? 0 : 1; }
+    protected int pageDepth() { return view == View.LIST ? 0 : view == View.TONE ? 2 : 1; }
 
     @Override
     protected Object pageKey() { return view; }
@@ -48,6 +51,7 @@ public final class ContactsApp extends BaseApp {
     @Override
     public boolean back() {
         addField.focused = false;
+        if (view == View.TONE) { dev.phonemod.phone.Sounds.stop(tonePreview); tonePreview = null; view = View.PERSON; return true; }
         if (view != View.LIST) { view = View.LIST; return true; }
         return false;
     }
@@ -68,6 +72,7 @@ public final class ContactsApp extends BaseApp {
             case ADD -> drawAdd(g);
             case PERSON -> drawPerson(g);
             case ME -> drawMe(g);
+            case TONE -> drawTone(g);
         }
     }
 
@@ -220,6 +225,49 @@ public final class ContactsApp extends BaseApp {
         }
     }
 
+    private net.minecraft.client.resources.sounds.SoundInstance tonePreview;
+
+    /** pick a ringtone just for this person */
+    private void drawTone(G g) {
+        PhoneData.Person p = PhoneData.get().contacts.get(person);
+        if (p == null) { view = View.LIST; return; }
+        viewTop = App.STATUS + 24;
+        viewBottom = G.H - 6;
+        java.util.List<String[]> opts = new java.util.ArrayList<>();
+        opts.add(new String[]{null, "Default (" + dev.phonemod.phone.Sounds.ringtoneName(Settings.get().ringtone) + ")"});
+        for (var f : dev.phonemod.phone.media.CustomTones.list()) {
+            String id = dev.phonemod.phone.media.CustomTones.id(f);
+            opts.add(new String[]{id, dev.phonemod.phone.media.CustomTones.name(id)});
+        }
+        for (String[] r : dev.phonemod.phone.Sounds.RINGTONES) opts.add(r);
+        String cur = Settings.get().contactRingtones.get(p.uuid);
+        int y = viewTop + 6 - (int) scroll;
+        g.clip(0, viewTop, G.W, viewBottom - viewTop);
+        g.round(10, y, G.W - 20, opts.size() * 20, 10, Theme.card());
+        for (int i = 0; i < opts.size(); i++) {
+            int ry = y + i * 20;
+            String id = opts.get(i)[0];
+            boolean on = java.util.Objects.equals(id, cur);
+            if (on) g.text("\u2713", 18, ry + 6, Theme.BLUE, 0.75f);
+            g.text(g.ellipsize(opts.get(i)[1], G.W - 50, 0.68f), 30, ry + 6, Theme.text(), 0.68f);
+            if (i < opts.size() - 1) g.hline(30, ry + 19, G.W - 40, Theme.line());
+            hit(10, Math.max(ry, viewTop), G.W - 20, 20, () -> {
+                if (id == null) Settings.get().contactRingtones.remove(p.uuid);
+                else Settings.get().contactRingtones.put(p.uuid, id);
+                Settings.get().save();
+                dev.phonemod.phone.Sounds.stop(tonePreview);
+                String play = id == null ? Settings.get().ringtone : id;
+                tonePreview = dev.phonemod.phone.media.CustomTones.isCustom(play) ? dev.phonemod.phone.Sounds.startCustom(play, 0.8f)
+                    : dev.phonemod.phone.Sounds.start(dev.phonemod.phone.Sounds.ringtone(play), 1f, 0.8f);
+            });
+        }
+        g.unclip();
+        contentHeight = opts.size() * 20 + 16;
+        g.fill(0, 0, G.W, viewTop, Theme.bg2());
+        backButton(g, p.name, App.STATUS + 4, () -> { dev.phonemod.phone.Sounds.stop(tonePreview); tonePreview = null; view = View.PERSON; });
+        g.center("Ringtone", G.W / 2f, App.STATUS + 6, Theme.text(), 0.75f);
+    }
+
     private void drawPerson(G g) {
         PhoneData.Person p = PhoneData.get().contacts.get(person);
         if (p == null) { view = View.LIST; return; }
@@ -257,7 +305,14 @@ public final class ContactsApp extends BaseApp {
         g.text("UUID", 18, y + 34, Theme.sub(), 0.55f);
         g.text(g.ellipsize(p.uuid, G.W - 40, 0.5f), 18, y + 44, Theme.text(), 0.5f);
 
-        y += 72;
+        y += 66;
+        // their own ringtone
+        String tone = Settings.get().contactRingtones.get(p.uuid);
+        g.round(10, y, G.W - 20, 20, 8, Theme.card());
+        g.text("Ringtone", 18, y + 6, Theme.text(), 0.68f);
+        g.right((tone == null ? "Default" : dev.phonemod.phone.Sounds.ringtoneName(tone)) + "  >", G.W - 18, y + 6, Theme.sub(), 0.6f);
+        hit(10, y, G.W - 20, 20, () -> { view = View.TONE; scroll = scrollTarget = 0; });
+        y += 28;
         if (!confirmRemove) {
             button(g, "Remove Contact", 10, y, G.W - 20, 20, Theme.card(), Theme.RED, () -> confirmRemove = true);
         } else {

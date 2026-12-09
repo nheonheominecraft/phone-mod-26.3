@@ -49,6 +49,8 @@ public final class Settings {
     public Set<String> favorites = new HashSet<>();
     /** most recently used emoji, newest first */
     public java.util.List<Integer> recentEmoji = new java.util.ArrayList<>();
+    /** a ringtone of their own for some contacts: uuid -> ringtone id */
+    public java.util.Map<String, String> contactRingtones = new java.util.HashMap<>();
     /** pretend battery, 0..100 */
     public float battery = 100f;
     /** lock screen clock: font (index into G.CLOCK_FONTS) and colour */
@@ -69,6 +71,7 @@ public final class Settings {
             if (instance.installed == null) instance.installed = new HashSet<>();
             if (instance.favorites == null) instance.favorites = new HashSet<>();
             if (instance.recentEmoji == null) instance.recentEmoji = new java.util.ArrayList<>();
+            if (instance.contactRingtones == null) instance.contactRingtones = new java.util.HashMap<>();
             if (instance.lockWidgets == null) instance.lockWidgets = new java.util.ArrayList<>();
             if (instance.homeWidgets == null) instance.homeWidgets = new java.util.ArrayList<>();
             if (instance.lockColor == 0) instance.lockColor = 0xFFFFFFFF;

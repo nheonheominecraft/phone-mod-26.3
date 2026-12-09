@@ -284,6 +284,27 @@ public final class AutoTest {
         step("125b_lock_tall", mc -> { Settings.get().lockFont = 4; Settings.get().lockColor = 0xFFFFFFFF; }, null, 15, 0);
         step("125c_lock_serif", mc -> Settings.get().lockFont = 5, null, 15, 0);
         step(null, mc -> { Settings.get().lockFont = 0; Phone.get().unlock(); Phone.get().goHome(); }, null, 15, 0);
+        // ---- your own ringtones and wallpapers ----
+        step(null, mc -> {
+            for (String n : new String[]{"tone.mp4", "tone.mp3", "tone.ogg"}) {
+                try {
+                    Path src = Path.of("..", "testdata", n);
+                    Path to = dev.phonemod.phone.media.CustomTones.dir().resolve(n.replace("tone", "My Tone " + n.substring(5, 8).toUpperCase()));
+                    Files.copy(src, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    var pcm = dev.phonemod.phone.media.CustomTones.decode(to);
+                    log("ringtone " + n + ": " + pcm.rate() + " Hz, " + pcm.channels() + " ch, " + pcm.ms() + " ms");
+                } catch (Throwable e) { log("ringtone " + n + " FAILED: " + e); }
+            }
+            Settings.get().ringtone = "custom:My Tone MP4.mp4";
+            Phone.get().unlock(); Phone.get().goHome(); Phone.get().open("settings");
+            ((dev.phonemod.phone.apps.SettingsApp) Phone.get().app("settings")).testRingtones();
+        }, null, 30, 0);
+        step("128_ringtones", mc -> {}, null, 5, 0);
+        step("129_contact_tone", mc -> { Settings.get().contactRingtones.put(BOB, "custom:My Tone MP3.mp3"); Phone.get().goHome(); Phone.get().open("contacts");
+            ((dev.phonemod.phone.apps.ContactsApp) Phone.get().app("contacts")).testTone(BOB); }, null, 30, 0);
+        step("130_wallpaper_crop", mc -> { Phone.get().goHome(); Phone.get().open("settings"); var ph = dev.phonemod.phone.media.Photos.images();
+            if (!ph.isEmpty()) ((dev.phonemod.phone.apps.SettingsApp) Phone.get().app("settings")).testCrop(ph.get(0)); }, null, 30, 0);
+        step(null, mc -> { Settings.get().ringtone = "default"; Phone.get().goHome(); }, null, 10, 0);
         step("126_phone_back", mc -> { mc.setScreen(null); dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 180; }, null, 20, 0);
         step("127_phone_back_angle", mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 145, null, 10, 0);
         step(null, mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 0, null, 5, 0);

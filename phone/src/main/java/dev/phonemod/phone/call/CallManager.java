@@ -275,7 +275,7 @@ public final class CallManager {
 
     private void ring(boolean in) {
         if (dev.phonemod.phone.Sounds.playing(ringing)) return; // still going (music discs are long)
-        ringing = in ? dev.phonemod.phone.Sounds.startRingtone() : dev.phonemod.phone.Sounds.start(dev.phonemod.phone.Sounds.DIALING, 1f, 0.5f);
+        ringing = in ? dev.phonemod.phone.Sounds.startRingtone(peer) : dev.phonemod.phone.Sounds.start(dev.phonemod.phone.Sounds.DIALING, 1f, 0.5f);
     }
 
     private void setState(State s) {

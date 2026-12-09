@@ -53,8 +53,20 @@ public final class Sounds {
         }
     }
 
+    /** stands in for a custom ringtone (played outside Minecraft's sound system) */
+    public static final net.minecraft.client.resources.sounds.SoundInstance CUSTOM =
+        net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(RINGTONE, 1f);
+
+    /** plays one of your own ringtones (see CustomTones); stop it with {@link #stop} */
+    public static net.minecraft.client.resources.sounds.SoundInstance startCustom(String id, float volume) {
+        dev.phonemod.phone.media.CustomTones.play(id, volume);
+        return CUSTOM;
+    }
+
     public static void stop(net.minecraft.client.resources.sounds.SoundInstance inst) {
+        if (inst == CUSTOM) dev.phonemod.phone.media.CustomTones.stop();
         if (inst != null && inst == ringInst) { ringInst = null; dev.phonemod.phone.net.Nearby.shareStop("ring"); }
+        if (inst == CUSTOM) return;
         if (inst != null) try { Minecraft.getInstance().getSoundManager().stop(inst); } catch (Throwable ignored) {}
     }
 
@@ -77,6 +89,7 @@ public final class Sounds {
     };
 
     public static String ringtoneName(String id) {
+        if (dev.phonemod.phone.media.CustomTones.isCustom(id)) return dev.phonemod.phone.media.CustomTones.name(id);
         for (String[] r : RINGTONES) if (r[0].equals(id)) return r[1];
         return RINGTONES[0][1];
     }
@@ -87,11 +100,27 @@ public final class Sounds {
     }
 
     /** starts the chosen ringtone (respecting Do Not Disturb); stop it with {@link #stop} */
-    public static net.minecraft.client.resources.sounds.SoundInstance startRingtone() {
+    public static net.minecraft.client.resources.sounds.SoundInstance startRingtone() { return startRingtone(null); }
+
+    /** the ringtone for a call from this person (their own one if you set one, else yours) */
+    public static String ringtoneFor(String uuid) {
+        String id = uuid == null ? null : Settings.get().contactRingtones.get(uuid);
+        if (dev.phonemod.phone.media.CustomTones.isCustom(id) && !java.nio.file.Files.exists(dev.phonemod.phone.media.CustomTones.file(id))) id = null;
+        return id != null ? id : Settings.get().ringtone;
+    }
+
+    public static net.minecraft.client.resources.sounds.SoundInstance startRingtone(String from) {
         int dnd = Settings.get().dnd;
         if (dnd == 2) return null;
-        SoundEvent ev = ringtone(Settings.get().ringtone);
+        String id = ringtoneFor(from);
         float vol = dnd == 1 ? 0.25f : 0.9f;
+        if (dev.phonemod.phone.media.CustomTones.isCustom(id)) {
+            // yours plays on your speakers; players nearby hear the phone's usual ringtone
+            ringInst = startCustom(id, vol);
+            dev.phonemod.phone.net.Nearby.share(RINGTONE, 1f, vol, "ring");
+            return ringInst;
+        }
+        SoundEvent ev = ringtone(id);
         ringInst = start(ev, 1f, vol);
         if (ringInst != null) dev.phonemod.phone.net.Nearby.share(ev, 1f, vol, "ring");
         return ringInst;
@@ -100,6 +129,7 @@ public final class Sounds {
     private static net.minecraft.client.resources.sounds.SoundInstance ringInst;
 
     public static boolean playing(net.minecraft.client.resources.sounds.SoundInstance inst) {
+        if (inst == CUSTOM) return dev.phonemod.phone.media.CustomTones.playing();
         try { return inst != null && Minecraft.getInstance().getSoundManager().isActive(inst); } catch (Throwable t) { return false; }
     }
 

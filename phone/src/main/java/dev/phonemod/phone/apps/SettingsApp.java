@@ -8,6 +8,7 @@ import dev.phonemod.phone.media.DynImage;
 import dev.phonemod.phone.media.Images;
 import dev.phonemod.phone.media.Photos;
 import dev.phonemod.phone.net.RelayClient;
+import dev.phonemod.phone.ui.FilePicker;
 import dev.phonemod.phone.ui.G;
 import dev.phonemod.phone.ui.TextField;
 import dev.phonemod.phone.ui.Theme;
@@ -19,7 +20,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class SettingsApp extends BaseApp {
-    private enum Page { MAIN, RELAY, WALLPAPER, CASE, RINGTONE }
+    private enum Page { MAIN, RELAY, WALLPAPER, CASE, RINGTONE, CROP }
 
     public static final int[] CASE_COLORS = {
         0xFFD8202A, 0xFF1C1C1E, 0xFFF2F2F2, 0xFF2F5BD3, 0xFF7B3FE4, 0xFF2EA44F,
@@ -35,7 +36,7 @@ public final class SettingsApp extends BaseApp {
     @Override public boolean typing() { return relayField.focused; }
 
     @Override
-    protected int pageDepth() { return page == Page.MAIN ? 0 : 1; }
+    protected int pageDepth() { return page == Page.MAIN ? 0 : page == Page.CROP ? 2 : 1; }
 
     @Override
     protected Object pageKey() { return page; }
@@ -45,6 +46,7 @@ public final class SettingsApp extends BaseApp {
         relayField.focused = false;
         dev.phonemod.phone.Sounds.stop(preview);
         preview = null;
+        if (page == Page.CROP) { page = Page.WALLPAPER; return true; }
         if (page != Page.MAIN) { page = Page.MAIN; scroll = scrollTarget = 0; return true; }
         return false;
     }
@@ -64,6 +66,7 @@ public final class SettingsApp extends BaseApp {
             case WALLPAPER -> drawWallpaper(g);
             case CASE -> drawCase(g);
             case RINGTONE -> drawRingtone(g);
+            case CROP -> drawCrop(g);
         }
     }
 
@@ -199,19 +202,55 @@ public final class SettingsApp extends BaseApp {
         viewBottom = G.H - 6;
         int yy = viewTop + 8 - (int) scroll;
         g.clip(0, viewTop, G.W, viewBottom - viewTop);
+        Settings s = Settings.get();
+        // your own sounds
+        g.text("YOUR RINGTONES", 16, yy, Theme.sub(), 0.45f);
+        yy += 10;
+        List<Path> mine = dev.phonemod.phone.media.CustomTones.list();
+        int rows = mine.size() + 2;
+        g.round(10, yy, G.W - 20, rows * 20, 10, Theme.card());
+        for (int i = 0; i < mine.size(); i++) {
+            int ry = yy + i * 20;
+            String id = dev.phonemod.phone.media.CustomTones.id(mine.get(i));
+            boolean on = id.equals(s.ringtone);
+            if (on) g.text("\u2713", 18, ry + 6, Theme.BLUE, 0.75f);
+            String err = dev.phonemod.phone.media.CustomTones.error(id);
+            g.text(g.ellipsize(dev.phonemod.phone.media.CustomTones.name(id), G.W - 70, 0.68f), 30, ry + (err != null ? 3 : 6), Theme.text(), 0.68f);
+            if (err != null) g.text(err, 30, ry + 12, Theme.RED, 0.42f);
+            else if (preview == dev.phonemod.phone.Sounds.CUSTOM && on && dev.phonemod.phone.Sounds.playing(preview)) MusicApp.bars(g, G.W - 30, ry + 6, Theme.BLUE);
+            g.hline(30, ry + 19, G.W - 40, Theme.line());
+            hit(10, Math.max(ry, viewTop), G.W - 20, 20, () -> {
+                s.ringtone = id;
+                s.save();
+                dev.phonemod.phone.Sounds.stop(preview);
+                preview = dev.phonemod.phone.Sounds.startCustom(id, 0.8f);
+            });
+        }
+        int ry = yy + mine.size() * 20;
+        g.text(FilePicker.busy() ? "Choosing..." : "Add a Sound File...", 30, ry + 6, Theme.BLUE, 0.68f);
+        g.hline(30, ry + 19, G.W - 40, Theme.line());
+        hit(10, Math.max(ry, viewTop), G.W - 20, 20, this::importRingtone);
+        ry += 20;
+        g.text("Open Ringtones Folder", 30, ry + 6, Theme.BLUE, 0.68f);
+        hit(10, Math.max(ry, viewTop), G.W - 20, 20, () -> FilePicker.reveal(dev.phonemod.phone.media.CustomTones.dir()));
+        yy += rows * 20 + 4;
+        List<String> help = g.wrap(importMsg != null && System.currentTimeMillis() - importMsgAt < 6000 ? importMsg
+            : "MP4, M4A, MP3, WAV or OGG. The first 40 seconds play, over and over. Players near you hear the phone's usual ringtone.", G.W - 32, 0.42f);
+        for (String l : help) { g.text(l, 16, yy, Theme.sub(), 0.42f); yy += 7; }
+        yy += 8;
+
         g.text("TAP TO HEAR IT. MUSIC DISCS PLAY FROM THE START.", 16, yy, Theme.sub(), 0.45f);
         yy += 10;
-        Settings s = Settings.get();
         String[][] list = dev.phonemod.phone.Sounds.RINGTONES;
         g.round(10, yy, G.W - 20, list.length * 20, 10, Theme.card());
         for (int i = 0; i < list.length; i++) {
-            int ry = yy + i * 20;
+            int y2 = yy + i * 20;
             String id = list[i][0];
             boolean on = id.equals(s.ringtone);
-            if (on) g.text("\u2713", 18, ry + 6, Theme.BLUE, 0.75f);
-            g.text(list[i][1], 30, ry + 6, Theme.text(), 0.68f);
-            if (i < list.length - 1) g.hline(30, ry + 19, G.W - 40, Theme.line());
-            hit(10, Math.max(ry, viewTop), G.W - 20, 20, () -> {
+            if (on) g.text("\u2713", 18, y2 + 6, Theme.BLUE, 0.75f);
+            g.text(list[i][1], 30, y2 + 6, Theme.text(), 0.68f);
+            if (i < list.length - 1) g.hline(30, y2 + 19, G.W - 40, Theme.line());
+            hit(10, Math.max(y2, viewTop), G.W - 20, 20, () -> {
                 s.ringtone = id;
                 s.save();
                 dev.phonemod.phone.Sounds.stop(preview);
@@ -219,7 +258,28 @@ public final class SettingsApp extends BaseApp {
             });
         }
         g.unclip();
-        contentHeight = 18 + list.length * 20;
+        contentHeight = yy + (int) scroll - viewTop + list.length * 20 + 10;
+    }
+
+    private void importRingtone() {
+        FilePicker.open("Choose a ringtone", new String[]{"*.mp4", "*.m4a", "*.mp3", "*.wav", "*.ogg"}, "Sound (MP4, M4A, MP3, WAV, OGG)", p -> {
+            try {
+                Path to = dev.phonemod.phone.media.CustomTones.dir().resolve(p.getFileName().toString());
+                java.nio.file.Files.copy(p, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                String id = dev.phonemod.phone.media.CustomTones.id(to);
+                Settings.get().ringtone = id;
+                Settings.get().save();
+                dev.phonemod.phone.Sounds.stop(preview);
+                preview = dev.phonemod.phone.Sounds.startCustom(id, 0.8f);
+            } catch (Exception e) {
+                importMsg = "Couldn't copy that file.";
+                importMsgAt = System.currentTimeMillis();
+            }
+        }, () -> {
+            importMsg = "Couldn't open a file window. Put sound files in the ringtones folder instead.";
+            importMsgAt = System.currentTimeMillis();
+            FilePicker.reveal(dev.phonemod.phone.media.CustomTones.dir());
+        });
     }
 
     private static int PhoneModCase(Settings s) { return s.caseColor | 0xFF000000; }
@@ -257,6 +317,34 @@ public final class SettingsApp extends BaseApp {
         int cw = (G.W - 20 - 8) / 3, ch = Math.round(cw * 2.1f);
         g.clip(0, viewTop, G.W, viewBottom - viewTop);
         int y = viewTop + 4 - (int) scroll;
+        // your own pictures
+        button(g, FilePicker.busy() ? "Choosing..." : "Import a Picture...", 10, Math.max(y, viewTop), G.W - 20, 18, Theme.BLUE, 0xFFFFFFFF, this::importWallpaper);
+        y += 24;
+        List<Path> mine = Wallpapers.custom();
+        if (!mine.isEmpty()) {
+            g.text("YOUR WALLPAPERS", 12, y, Theme.sub(), 0.55f);
+            y += 10;
+            for (int i = 0; i < mine.size(); i++) {
+                int x = 10 + (i % 3) * (cw + 4), yy = y + (i / 3) * (ch + 4);
+                Path f = mine.get(i);
+                String ref = "f:" + f.getFileName();
+                if (yy < viewBottom && yy + ch > viewTop) {
+                    Wallpapers.draw(g, ref, x, yy, cw, ch);
+                    if (ref.equals(current(s))) g.round(x + cw - 12, yy + 4, 8, 8, 4, Theme.BLUE);
+                    hit(x, Math.max(yy, viewTop), cw, ch, () -> set(s, ref));
+                    // delete
+                    g.circle(x + 7, yy + 7, 5, 0xAA000000);
+                    g.center("\u00d7", x + 7, yy + 3.5f, 0xFFFFFFFF, 0.6f);
+                    hit(x, Math.max(yy, viewTop), 14, 14, () -> {
+                        try { java.nio.file.Files.deleteIfExists(f); } catch (Exception ignored) {}
+                        if (ref.equals(s.wallpaper)) s.wallpaper = "w:meadow";
+                        if (ref.equals(s.lockWallpaper)) s.lockWallpaper = "same";
+                        s.save();
+                    });
+                }
+            }
+            y += ((mine.size() + 2) / 3) * (ch + 4) + 4;
+        }
         g.text("BUILT-IN", 12, y, Theme.sub(), 0.55f);
         y += 10;
         List<String> ids = Wallpapers.BUILT_IN;
@@ -288,6 +376,11 @@ public final class SettingsApp extends BaseApp {
         g.unclip();
 
         bar(g, "Wallpaper", "Settings", null);
+        if (importMsg != null && System.currentTimeMillis() - importMsgAt < 6000) {
+            g.round(10, G.H - 40, G.W - 20, 30, 8, 0xEE1C1C1E);
+            List<String> ls = g.wrap(importMsg, G.W - 36, 0.5f);
+            for (int i = 0; i < ls.size() && i < 3; i++) g.text(ls.get(i), 18, G.H - 35 + i * 7, 0xFFFFFFFF, 0.5f);
+        }
         g.fill(0, App.STATUS + 23, G.W, 22, Theme.bg2());
         String[] tabs = {"Home Screen", "Lock Screen"};
         for (int i = 0; i < 2; i++) {
@@ -299,6 +392,186 @@ public final class SettingsApp extends BaseApp {
             hit(x, App.STATUS + 27, (G.W - 20) / 2, 14, () -> lockTarget = lt);
         }
     }
+
+    // ---------- importing and cropping a wallpaper ----------
+
+    private Path cropSrc;
+    private float zoom = 1f, fx = 0.5f, fy = 0.5f, zoomShown = 1f, fxShown = 0.5f, fyShown = 0.5f;
+    private boolean cropDrag, zoomDrag;
+    private double dragX, dragY;
+    private float dragFx, dragFy;
+    private int boxX, boxY, boxW, boxH, sliderX, sliderY, sliderW;
+    private String importMsg;
+    private long importMsgAt;
+    private boolean saving;
+
+    private void importWallpaper() {
+        FilePicker.open("Choose a wallpaper", new String[]{"*.png", "*.jpg", "*.jpeg"}, "Pictures (PNG, JPG)", p -> {
+            cropSrc = p;
+            zoom = zoomShown = 1f;
+            fx = fy = fxShown = fyShown = 0.5f;
+            page = Page.CROP;
+        }, () -> {
+            importMsg = "Couldn't open a file window. Put pictures in the wallpapers folder instead.";
+            importMsgAt = System.currentTimeMillis();
+            FilePicker.reveal(Wallpapers.dir());
+        });
+    }
+
+    /** the part of the picture that becomes the wallpaper: {u0, v0, u1, v1} */
+    private float[] cropRect(DynImage img, float z, float cx, float cy) {
+        float w = img.width(), h = img.height(), a = G.PW / (float) G.PH;
+        float bw = w / h > a ? h * a : w, bh = w / h > a ? h : w / a;
+        bw /= z;
+        bh /= z;
+        float hx = bw / 2 / w, hy = bh / 2 / h;
+        cx = Math.max(hx, Math.min(1 - hx, cx));
+        cy = Math.max(hy, Math.min(1 - hy, cy));
+        return new float[]{cx - hx, cy - hy, cx + hx, cy + hy};
+    }
+
+    private void drawCrop(G g) {
+        DynImage img = cropSrc == null ? null : Images.file(cropSrc, 1600);
+        g.fill(0, 0, G.W, G.H, 0xFF000000);
+        boxH = G.H - App.STATUS - 96;
+        boxW = Math.round(boxH * G.PW / (float) G.PH);
+        boxX = (G.W - boxW) / 2;
+        boxY = App.STATUS + 24;
+        if (img == null) {
+            g.center("Loading...", G.W / 2f, G.H / 2f, 0xAAFFFFFF, 0.7f);
+            return;
+        }
+        float[] r = cropRect(img, zoom, fx, fy);
+        fx = (r[0] + r[2]) / 2;
+        fy = (r[1] + r[3]) / 2;
+        zoomShown += (zoom - zoomShown) * 0.35f;
+        fxShown += (fx - fxShown) * 0.45f;
+        fyShown += (fy - fyShown) * 0.45f;
+        float[] rs = cropRect(img, zoomShown, fxShown, fyShown);
+        g.imageUV(img.id, boxX, boxY, boxW, boxH, rs[0], rs[2], rs[1], rs[3]);
+        g.roundCorners(boxX, boxY, boxW, boxH, 10, 0xFF000000);
+        // what the lock screen will put on top, faintly, so you can place the picture
+        g.center(java.time.LocalDate.now().getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault()),
+            G.W / 2f, boxY + boxH * 0.1f, 0x99FFFFFF, 0.5f);
+        g.clockText(dev.phonemod.phone.ui.PhoneRenderer.time(), G.W / 2f, boxY + boxH * 0.13f, 0x99FFFFFF, 2.4f, Settings.get().lockFont);
+        if (cropDrag) for (int k = 1; k < 3; k++) {
+            g.fill(boxX + boxW * k / 3, boxY, 1, boxH, 0x44FFFFFF);
+            g.fill(boxX, boxY + boxH * k / 3, boxW, 1, 0x44FFFFFF);
+        }
+        // zoom
+        sliderX = 30;
+        sliderW = G.W - 60;
+        sliderY = boxY + boxH + 12;
+        g.text("-", 18, sliderY - 4, 0xAAFFFFFF, 0.8f);
+        g.right("+", G.W - 18, sliderY - 4, 0xAAFFFFFF, 0.8f);
+        g.round(sliderX, sliderY - 1, sliderW, 3, 1, 0xFF48484A);
+        float f = (zoomShown - 1f) / 3f;
+        g.round(sliderX, sliderY - 1, Math.max(3, Math.round(sliderW * f)), 3, 1, 0xFFFFFFFF);
+        g.circle(Math.round(sliderX + sliderW * f), sliderY, zoomDrag ? 6 : 5, 0xFFFFFFFF);
+        // where to put it
+        int by = sliderY + 12, bw = (G.W - 28) / 3;
+        String[] labels = {"Lock Screen", "Home Screen", "Both"};
+        for (int i = 0; i < 3; i++) {
+            final int which = i;
+            button(g, saving ? "..." : labels[i], 10 + i * (bw + 4), by, bw, 18, i == 2 ? Theme.BLUE : 0xFF3A3A3C, 0xFFFFFFFF, () -> saveWallpaper(which));
+        }
+        // header
+        g.fill(0, 0, G.W, App.STATUS + 20, 0xFF000000);
+        g.text("Cancel", 10, App.STATUS + 5, 0xFFFFFFFF, 0.65f);
+        hit(0, App.STATUS, 44, 20, () -> page = Page.WALLPAPER);
+        g.center("Move and Scale", G.W / 2f, App.STATUS + 5, 0xFFFFFFFF, 0.7f);
+    }
+
+    /** crops the picture to the phone's shape, saves it in the wallpapers folder and uses it */
+    private void saveWallpaper(int which) {
+        if (saving || cropSrc == null) return;
+        DynImage img = Images.file(cropSrc, 1600);
+        if (img == null) return;
+        float[] r = cropRect(img, zoom, fx, fy);
+        Path src = cropSrc;
+        saving = true;
+        Images.WORKER.submit(() -> {
+            try {
+                java.awt.image.BufferedImage full = Images.decode(java.nio.file.Files.readAllBytes(src));
+                int W = Wallpapers.TEX_W, H = Wallpapers.TEX_H;
+                java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(W, H, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                var g2 = out.createGraphics();
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+                int sx0 = Math.round(r[0] * full.getWidth()), sy0 = Math.round(r[1] * full.getHeight());
+                int sx1 = Math.round(r[2] * full.getWidth()), sy1 = Math.round(r[3] * full.getHeight());
+                g2.drawImage(full, 0, 0, W, H, sx0, sy0, sx1, sy1, null);
+                g2.dispose();
+                String name = "wallpaper_" + System.currentTimeMillis() + ".png";
+                javax.imageio.ImageIO.write(out, "png", Wallpapers.dir().resolve(name).toFile());
+                net.minecraft.client.Minecraft.getInstance().execute(() -> {
+                    Settings s = Settings.get();
+                    String ref = "f:" + name;
+                    if (which != 1) s.lockWallpaper = ref;
+                    if (which != 0) s.wallpaper = ref;
+                    if (which == 2) s.lockWallpaper = "same";
+                    s.save();
+                    saving = false;
+                    page = Page.WALLPAPER;
+                    dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.TAP, 1.2f, 0.4f);
+                });
+            } catch (Exception e) {
+                System.err.println("[phone] wallpaper: " + e);
+                net.minecraft.client.Minecraft.getInstance().execute(() -> {
+                    saving = false;
+                    importMsg = "That picture couldn't be read.";
+                    importMsgAt = System.currentTimeMillis();
+                    page = Page.WALLPAPER;
+                });
+            }
+        });
+    }
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        if (page == Page.CROP && cropSrc != null) {
+            if (G.in(x, y, boxX, boxY, boxW, boxH)) { cropDrag = true; dragX = x; dragY = y; dragFx = fx; dragFy = fy; return true; }
+            if (G.in(x, y, sliderX - 8, sliderY - 7, sliderW + 16, 14)) { zoomDrag = true; zoomAt(x); return true; }
+        }
+        return super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, double dx, double dy) {
+        if (cropDrag) {
+            DynImage img = Images.file(cropSrc, 1600);
+            if (img != null) {
+                float[] r = cropRect(img, zoom, fx, fy);
+                fx = dragFx - (float) (x - dragX) / boxW * (r[2] - r[0]);
+                fy = dragFy - (float) (y - dragY) / boxH * (r[3] - r[1]);
+                fxShown = fx;
+                fyShown = fy;
+            }
+            return true;
+        }
+        if (zoomDrag) { zoomAt(x); return true; }
+        return super.mouseDragged(x, y, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (cropDrag || zoomDrag) { cropDrag = zoomDrag = false; return true; }
+        return super.mouseReleased(x, y, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double amount) {
+        if (page == Page.CROP) { zoom = Math.max(1f, Math.min(4f, zoom + (float) amount * 0.25f)); return true; }
+        return super.mouseScrolled(x, y, amount);
+    }
+
+    private void zoomAt(double x) {
+        zoom = 1f + 3f * (float) Math.max(0, Math.min(1, (x - sliderX) / Math.max(1, sliderW)));
+    }
+
+    public void testCrop(Path p) { cropSrc = p; zoom = 1.3f; fx = 0.45f; fy = 0.5f; page = Page.CROP; }
+
+    public void testRingtones() { page = Page.RINGTONE; scroll = scrollTarget = 0; }
 
     private String current(Settings s) {
         if (!lockTarget) return s.wallpaper;

@@ -6,6 +6,7 @@ base { archivesName = 'phone' }
 
 repositories {
     maven { name = 'henkelmax'; url = 'https://maven.maxhenkel.de/repository/public' }
+    mavenCentral()
 }
 
 dependencies {
@@ -14,6 +15,11 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
     compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
+    // custom ringtones: AAC in MP4 / M4A (JAAD, public domain) and MP3 (JLayer, LGPL), packed into the mod jar
+    implementation "de.sfuhrm:jaad:0.8.7"
+    include "de.sfuhrm:jaad:0.8.7"
+    implementation("com.googlecode.soundlibs:jlayer:1.0.1.4") { transitive = false }
+    include "com.googlecode.soundlibs:jlayer:1.0.1.4"
 }
 
 fabricApi {
