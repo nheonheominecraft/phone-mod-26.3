@@ -105,7 +105,7 @@ public final class AutoTest {
         step(null, mc -> Phone.get().open("camera"), null, 5, 0);
         step("39_held_blue", mc -> { Phone.get().goHome(); mc.setScreen(null); Settings.get().caseColor = 0xFF2F5BD3; }, null, 25, 0);
         // trials: the hand gripping the phone's lower left edge
-        String[] armTrials = {"-0.07,0.10,-0.10", "-0.07,0.10,-0.20", "-0.05,0.16,-0.15", "-0.09,0.06,-0.15"};
+        String[] armTrials = {"-0.07,0.10,-0.20", "-0.10,0.04,-0.20"};
         for (int i = 0; i < armTrials.length; i++) {
             final String[] v = armTrials[i].split(",");
             final int n = i;

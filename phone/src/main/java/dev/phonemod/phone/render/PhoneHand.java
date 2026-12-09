@@ -25,11 +25,11 @@ public final class PhoneHand {
     public static volatile float[][] corners;
 
     // tuning: where the phone sits while just held, and how it's angled
-    public static float HELD_X = -0.36f, HELD_Y = -0.16f, HELD_Z = -0.66f;
+    public static float HELD_X = -0.36f, HELD_Y = -0.10f, HELD_Z = -0.66f;
     public static float HELD_YAW = 16f, HELD_PITCH = -7f, HELD_ROLL = 6f;
     public static float WIDTH = 0.28f, DEPTH = 0.032f;
     /** nudge for the arm so the hand meets the phone */
-    public static float ARM_X = -0.14f, ARM_Y = 0.0f, ARM_Z = -0.04f;
+    public static float ARM_X = -0.07f, ARM_Y = 0.10f, ARM_Z = -0.20f;
 
     private static final float HAND_FOV = 70f;
 
@@ -85,6 +85,7 @@ public final class PhoneHand {
             ready ? PhoneScreenTexture.ID : dev.phonemod.phone.Ids.of("textures/entity/phone.png"),
             ready ? 0 : 0.5f, ready ? v0 : 0, ready ? 1 : 0.75f, ready ? v1 : 1, true);
 
+        drawGrip(player, ps, collector, light, w, h, f);
         corners = project(ps.last().pose(), PhoneMesh.screenCorners(w, DEPTH));
         ps.popPose();
         return true;
@@ -144,6 +145,55 @@ public final class PhoneHand {
             g.image(dev.phonemod.phone.Ids.of("textures/ui/frame_bezel_" + CORNER[i] + ".png"), cx, cy, 40, 40, 320, 320, 0xFF0B0B0C);
         }
         pose.popMatrix();
+    }
+
+    /**
+     * The hand around the phone (phone space: centre at 0, screen facing +z, y up): the palm behind
+     * the lower corner, the thumb over the near edge and fingertips around the far edge, in the
+     * player's own skin, so the arm below always looks like it's holding the phone.
+     */
+    private static void drawGrip(AbstractClientPlayer player, PoseStack ps, SubmitNodeCollector collector, int light,
+                                 float w, float h, float f) {
+        if (player.isInvisible()) return;
+        var skin = player.getSkin().body().texturePath();
+        float W2 = w / 2, H2 = h / 2, D2 = DEPTH / 2;
+        float side = -f; // +1: the near edge is on the left (phone in the left hand)
+        collector.submitCustomGeometry(ps, net.minecraft.client.renderer.rendertype.RenderTypes.entityCutoutNoCull(skin), (pose, vc) -> {
+            // palm, behind the lower near corner, showing past the edge
+            box(pose, vc, side, -W2 - 0.028f, -W2 + 0.11f, -H2 - 0.03f, -H2 + 0.17f, -D2 - 0.045f, -D2 - 0.002f, light);
+            // thumb, over the near edge on the front
+            box(pose, vc, side, -W2 - 0.018f, -W2 + 0.026f, -H2 + 0.11f, -H2 + 0.215f, D2 + 0.001f, D2 + 0.019f, light);
+            // fingertips curling round the far edge
+            for (int i = 0; i < 3; i++) {
+                float y0 = -H2 + 0.075f + i * 0.052f;
+                box(pose, vc, side, W2 - 0.006f, W2 + 0.014f, y0, y0 + 0.038f, -D2 - 0.006f, D2 - 0.006f, light);
+            }
+        });
+    }
+
+    /** a box textured with the hand part of the skin; x is mirrored when side < 0 */
+    private static void box(PoseStack.Pose pose, com.mojang.blaze3d.vertex.VertexConsumer vc, float side,
+                            float x0, float x1, float y0, float y1, float z0, float z1, int light) {
+        if (side < 0) { float t = -x1; x1 = -x0; x0 = t; }
+        float u0 = 36 / 64f, u1 = 39 / 64f, v0 = 59 / 64f, v1 = 63 / 64f;
+        // front, back, left, right, top, bottom
+        quad(pose, vc, x0, y1, z1, x1, y1, z1, x1, y0, z1, x0, y0, z1, 0, 0, 1, u0, u1, v0, v1, light);
+        quad(pose, vc, x1, y1, z0, x0, y1, z0, x0, y0, z0, x1, y0, z0, 0, 0, -1, u0, u1, v0, v1, light);
+        quad(pose, vc, x0, y1, z0, x0, y1, z1, x0, y0, z1, x0, y0, z0, -1, 0, 0, u0, u1, v0, v1, light);
+        quad(pose, vc, x1, y1, z1, x1, y1, z0, x1, y0, z0, x1, y0, z1, 1, 0, 0, u0, u1, v0, v1, light);
+        quad(pose, vc, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1, 0, 1, 0, u0, u1, v0, v1, light);
+        quad(pose, vc, x0, y0, z1, x1, y0, z1, x1, y0, z0, x0, y0, z0, 0, -1, 0, u0, u1, v0, v1, light);
+    }
+
+    private static void quad(PoseStack.Pose pose, com.mojang.blaze3d.vertex.VertexConsumer vc,
+                             float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz,
+                             float dx, float dy, float dz, float nx, float ny, float nz,
+                             float u0, float u1, float v0, float v1, int light) {
+        int ov = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
+        vc.addVertex(pose, ax, ay, az).setColor(0xFFFFFFFF).setUv(u0, v0).setOverlay(ov).setLight(light).setNormal(pose, nx, ny, nz);
+        vc.addVertex(pose, bx, by, bz).setColor(0xFFFFFFFF).setUv(u1, v0).setOverlay(ov).setLight(light).setNormal(pose, nx, ny, nz);
+        vc.addVertex(pose, cx, cy, cz).setColor(0xFFFFFFFF).setUv(u1, v1).setOverlay(ov).setLight(light).setNormal(pose, nx, ny, nz);
+        vc.addVertex(pose, dx, dy, dz).setColor(0xFFFFFFFF).setUv(u0, v1).setOverlay(ov).setLight(light).setNormal(pose, nx, ny, nz);
     }
 
     /** vanilla's first-person arm (ItemInHandRenderer#renderPlayerArm with no swing) */
