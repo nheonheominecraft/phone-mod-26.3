@@ -78,12 +78,6 @@ public final class PhoneRenderer {
         island(g);
         if (app != phone.lock) banners(g);
         g.round(G.W / 2 - 34, G.H - 7, 68, 3, 2, app.lightStatusBar() || app == phone.home || app == phone.lock ? 0xFFFFFFFF : 0xFF000000);
-        // the pointer (like an iPad's): always visible on the phone while you use it with the mouse
-        if (mx >= 0 && my >= 0 && net.minecraft.client.Minecraft.getInstance().screen instanceof PhoneScreen) {
-            int r = PhoneScreen.mouseDown ? 4 : 5;
-            g.circle(mx, my, r + 1, 0x40FFFFFF);
-            g.circle(mx, my, r, 0x8A5C5C60);
-        }
         g.unclip();
 
         cornerMask(g, 0, 0, G.W, G.H, Math.round(SCREEN_R), 0xFF0B0B0C);

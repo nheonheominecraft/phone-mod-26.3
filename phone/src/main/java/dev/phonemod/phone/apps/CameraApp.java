@@ -82,6 +82,7 @@ public final class CameraApp extends BaseApp {
         ViewCapture.close(feed);
         feed = null;
         SelfieView.camera = false;
+        dev.phonemod.phone.render.BackView.wanted = false;
         SelfieCam.FOV = 80f;
         countdownEnd = 0;
         burstLeft = 0;
@@ -93,9 +94,17 @@ public final class CameraApp extends BaseApp {
         if (selfie()) {
             SelfieCam.FOV = mode == PORTRAIT ? 62f : z < 1f ? 96f : 80f;
             if (feed != null) feed.crop = 1f;
-        } else if (feed != null) {
-            feed.crop = crop();
+        } else {
+            // the back camera: drawn with its own lens when possible, so zooming stays sharp
+            boolean own = SelfieCam.usable();
+            dev.phonemod.phone.render.BackView.wanted = own;
+            if (own) {
+                double base = Math.toRadians(net.minecraft.client.Minecraft.getInstance().options.fov().get());
+                dev.phonemod.phone.render.BackView.fov = (float) Math.toDegrees(2 * Math.atan(Math.tan(base / 2) * crop()));
+            }
+            if (feed != null) feed.crop = own ? 1f : crop();
         }
+        if (selfie()) dev.phonemod.phone.render.BackView.wanted = false;
     }
 
     private float zoom() { return selfie() ? FRONT_ZOOM[frontZoom] : BACK_ZOOM[backZoom] * (mode == PORTRAIT ? 1.5f : 1f); }
@@ -447,7 +456,7 @@ public final class CameraApp extends BaseApp {
         final boolean nightOn = night, flashOn = useFlash;
         final float z = zoom();
         float photoAspect = m == PANORAMA ? 2.2f : switch (aspect) { case 1 -> 9f / 16f; case 2 -> 1f; default -> 3f / 4f; };
-        ViewCapture.takePhoto(photoAspect, sf ? 1f : crop(), px -> {
+        ViewCapture.takePhoto(photoAspect, sf || dev.phonemod.phone.render.BackView.active() ? 1f : crop(), px -> {
             try {
                 Images.Pixels out = process(px, flt, nightOn, flashOn);
                 rate(out, sf, subject, m, z);

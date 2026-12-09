@@ -30,6 +30,8 @@ public final class Settings {
     public boolean performance = false;
     /** put the phone away when you get hit */
     public boolean putAwayWhenHit = true;
+    /** draw a second cursor of our own over the phone (off unless you turn it on with its key) */
+    public boolean secondCursor = false;
     public float callVolume = 1.0f;
     public boolean shareServer = true;
     public boolean showFps = false;

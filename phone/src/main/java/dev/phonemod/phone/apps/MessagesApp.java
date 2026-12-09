@@ -1,5 +1,6 @@
 package dev.phonemod.phone.apps;
 
+import dev.phonemod.phone.Ids;
 import dev.phonemod.phone.Phone;
 import dev.phonemod.phone.api.App;
 import dev.phonemod.phone.data.PhoneData;
@@ -91,6 +92,7 @@ public final class MessagesApp extends BaseApp {
 
     @Override
     public boolean back() {
+        if (dev.phonemod.phone.media.VoiceNotes.recording()) { dev.phonemod.phone.media.VoiceNotes.cancel(); return true; }
         if (emojiOpen) { emojiOpen = false; emojiSearch.focused = false; return true; }
         input.focused = false;
         if (thread != null && view == View.THREAD) { Net.typing(thread, false); lastTyped = ""; input.text = ""; }
@@ -165,7 +167,7 @@ public final class MessagesApp extends BaseApp {
                 g.text(g.ellipsize(t.name == null ? "?" : t.name, 90, 0.8f), 44, y + 7, Theme.text(), 0.8f);
                 PhoneData.Message last = t.last();
                 g.right(ago(last.ts) + " >", G.W - 8, y + 8, Theme.sub(), 0.6f);
-                String preview = last.image != null && (last.text == null || last.text.isEmpty()) ? "Photo" : last.text;
+                String preview = last.voice != null ? "Voice message" : last.image != null && (last.text == null || last.text.isEmpty()) ? "Photo" : last.text;
                 if (last.mine) preview = (last.state == 2 ? "Not delivered: " : "You: ") + preview;
                 g.text(g.ellipsize(preview == null ? "" : preview, G.W - 56, 0.65f), 44, y + 20, Theme.sub(), 0.65f);
                 g.hline(44, y + 39, G.W - 44, Theme.line());
@@ -252,6 +254,10 @@ public final class MessagesApp extends BaseApp {
                 } else { iw = 90; ih = 90; }
                 h += ih + 2;
             }
+            if (m.voice != null) {
+                bw = 118;
+                h += 24;
+            }
             if (m.text != null && !m.text.isEmpty()) {
                 lines = g.wrap(m.text, maxW - 12, 0.75f);
                 int tw = 0;
@@ -308,6 +314,28 @@ public final class MessagesApp extends BaseApp {
                     g.center("...", ix + l.imgW / 2f, cy + l.imgH / 2f - 3, Theme.sub(), 0.8f);
                 }
                 cy += l.imgH + 2;
+            }
+            if (l.m.voice != null) {
+                int bx = mine ? G.W - 8 - l.bw : 8, bh = 22;
+                int bg = mine ? (l.m.state == 2 ? 0xFF8AB8F0 : Theme.BLUE) : Theme.bubbleOther();
+                int fg = mine ? 0xFFFFFFFF : Theme.bubbleOtherText();
+                int dim = (fg & 0xFFFFFF) | 0x66000000;
+                g.round(bx, cy, l.bw, bh, 11, bg);
+                Path file = Photos.mediaDir().resolve(l.m.voice);
+                boolean on = dev.phonemod.phone.media.VoiceNotes.playing(l.m.id);
+                g.image(Ids.of(on ? "textures/ui/msg_pause.png" : "textures/ui/msg_play.png"), bx + 6, cy + 6, 10, 10, 64, 64, fg);
+                float[] wave = dev.phonemod.phone.media.VoiceNotes.wave(l.m.id, file, 26);
+                float prog = dev.phonemod.phone.media.VoiceNotes.progress(l.m.id);
+                for (int i = 0; i < wave.length; i++) {
+                    int bar = Math.max(2, Math.round(wave[i] * 12));
+                    boolean played = on && i < prog * wave.length;
+                    g.round(bx + 21 + i * 3, cy + 11 - bar / 2, 2, bar, 1, on && !played ? dim : fg);
+                }
+                int secs = Math.max(1, Math.round((on ? l.m.voiceMs * (1 - prog) : l.m.voiceMs) / 1000f));
+                g.right(secs / 60 + ":" + String.format("%02d", secs % 60), bx + l.bw - 7, cy + 7, fg, 0.6f);
+                String vid = l.m.id;
+                hit(bx, Math.max(cy, top), l.bw, bh, () -> dev.phonemod.phone.media.VoiceNotes.toggle(vid, file));
+                cy += bh + 2;
             }
             if (!l.lines.isEmpty()) {
                 int bh = l.lines.size() * 9 + 6;
@@ -371,24 +399,69 @@ public final class MessagesApp extends BaseApp {
             ContactsApp.INSTANCE.showPerson(tid);
         });
 
-        // input row
+        // input row (like Messages): emoji button, the field with photo and mic buttons inside it
         g.fill(0, bottom, G.W, G.H - bottom, Theme.bg());
-        g.circle(16, bottom + 13, 9, Theme.field());
-        g.center("+", 16, bottom + 8.5f, Theme.sub(), 1.1f);
-        hit(6, bottom + 3, 20, 20, () -> { view = View.PICKER; pickerScroll = 0; input.focused = false; emojiOpen = false; });
-        input.render(g, 30, bottom + 5, G.W - 58, 17, 0.8f);
-        // emoji button inside the right end of the field
-        Emoji.Entry smile = Emoji.get(0x1F600);
-        if (smile != null) {
-            Emoji.draw(g, smile, G.W - 44, bottom + 7.5f, 12);
+        boolean rec = dev.phonemod.phone.media.VoiceNotes.recording();
+        if (rec) {
+            drawRecording(g, bottom);
+        } else {
+            g.image(Ids.of("textures/ui/msg_emoji.png"), 7, bottom + 6, 15, 15, 64, 64, emojiOpen ? Theme.BLUE : Theme.sub());
+            hit(4, bottom + 3, 22, 22, () -> { emojiOpen = !emojiOpen; emojiScroll = 0; if (emojiOpen) input.focused = true; });
+            input.placeholder = "Text Message";
+            input.rightPad = 26;
+            input.render(g, 27, bottom + 4, G.W - 33, 19, 0.75f);
+            int fx = G.W - 6;
+            g.image(Ids.of("textures/ui/msg_image.png"), fx - 31, bottom + 8, 11, 11, 64, 64, Theme.sub());
+            hit(fx - 34, bottom + 4, 16, 19, () -> { view = View.PICKER; pickerScroll = 0; input.focused = false; emojiOpen = false; });
+            boolean canSend = !input.text.isBlank();
+            if (canSend) {
+                g.circle(fx - 9, bottom + 13, 7, Theme.BLUE);
+                g.center("\u2191", fx - 9, bottom + 9f, 0xFFFFFFFF, 0.9f);
+                hit(fx - 17, bottom + 4, 17, 19, () -> input.onSubmit.accept(input.text.trim()));
+            } else {
+                g.image(Ids.of("textures/ui/msg_mic.png"), fx - 15, bottom + 7, 12, 12, 64, 64, Theme.sub());
+                hit(fx - 17, bottom + 4, 17, 19, () -> {
+                    dev.phonemod.phone.media.VoiceNotes.start();
+                    emojiOpen = false;
+                    input.focused = false;
+                    Net.typing(thread, true);
+                });
+            }
+            String err = dev.phonemod.phone.media.VoiceNotes.error();
+            if (err != null) g.center(err, G.W / 2f, bottom - 8, Theme.RED, 0.55f);
         }
-        hit(G.W - 48, bottom + 3, 20, 20, () -> { emojiOpen = !emojiOpen; emojiScroll = 0; if (emojiOpen) input.focused = true; });
-        boolean canSend = !input.text.isBlank();
-        g.circle(G.W - 16, bottom + 13, 8, canSend ? Theme.BLUE : Theme.line());
-        g.center("\u2191", G.W - 16, bottom + 8.5f, 0xFFFFFFFF, 1f);
-        if (canSend) hit(G.W - 26, bottom + 3, 20, 20, () -> input.onSubmit.accept(input.text.trim()));
 
         if (emojiOpen) drawEmoji(g, bottom + 26);
+    }
+
+    /** recording a voice message: cancel, the live waveform, the time and the stop (send) button */
+    private void drawRecording(G g, int bottom) {
+        int cy = bottom + 13;
+        g.circle(15, cy, 9, Theme.field());
+        g.center("\u00d7", 15, cy - 4.5f, Theme.sub(), 0.95f);
+        hit(5, bottom + 3, 20, 20, () -> { dev.phonemod.phone.media.VoiceNotes.cancel(); Net.typing(thread, false); });
+        int px = 28, pw = G.W - 34;
+        g.round(px, bottom + 4, pw, 19, 9, 0xFFFFD9D9);
+        // waveform: the newest sound on the right, scrolling left
+        java.util.List<Float> lv;
+        synchronized (dev.phonemod.phone.media.VoiceNotes.LEVELS) { lv = new java.util.ArrayList<>(dev.phonemod.phone.media.VoiceNotes.LEVELS); }
+        int right = px + pw - 46, bars = (right - px - 8) / 3;
+        for (int i = 0; i < bars; i++) {
+            int idx = lv.size() - bars + i;
+            float v = idx >= 0 ? lv.get(idx) : 0f;
+            int h = idx >= 0 ? Math.max(1, Math.round(Math.min(1f, v * 1.6f) * 12)) : 1;
+            g.round(px + 8 + i * 3, cy - h / 2, 2, h, 1, idx >= 0 ? 0xFFFF3B30 : 0x66FF3B30);
+        }
+        long ms = dev.phonemod.phone.media.VoiceNotes.recordedMs();
+        int secs = (int) (ms / 1000);
+        g.right(secs / 60 + ":" + String.format("%02d", secs % 60), px + pw - 22, cy - 3, 0xFFFF3B30, 0.65f);
+        g.circle(px + pw - 10, cy, 7, 0xFFFF3B30);
+        g.round(px + pw - 13, cy - 3, 6, 6, 1, 0xFFFFFFFF);
+        hit(px + pw - 20, bottom + 3, 20, 20, () -> {
+            byte[] data = dev.phonemod.phone.media.VoiceNotes.stop();
+            if (data != null) { Net.sendVoice(thread, data); scrollToEndNext = true; }
+            Net.typing(thread, false);
+        });
     }
 
     // ---------- emoji keyboard ----------

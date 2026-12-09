@@ -32,6 +32,6 @@ public abstract class GameRendererMixin {
     @Inject(method = "getFov(Lnet/minecraft/client/Camera;FZ)F", at = @At("HEAD"), cancellable = true, require = 0)
     private void phone$selfieFov(net.minecraft.client.Camera camera, float partialTick, boolean useFovSetting,
                                  org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Float> cir) {
-        if (SelfieCam.inPass()) cir.setReturnValue(SelfieCam.FOV);
+        if (SelfieCam.inPass()) cir.setReturnValue(SelfieCam.passFov);
     }
 }

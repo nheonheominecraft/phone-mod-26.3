@@ -47,6 +47,13 @@ public final class PhoneScreen extends Screen {
         double[] p = PhoneHand.toPhone(mouseX, mouseY);
         PhoneHand.mouseX = p == null ? -1 : (int) Math.floor(p[0]);
         PhoneHand.mouseY = p == null ? -1 : (int) Math.floor(p[1]);
+        // a second cursor drawn by the game, for when the normal one goes missing (toggle with its key)
+        if (dev.phonemod.phone.data.Settings.get().secondCursor) {
+            double ms = minecraft.getWindow().getGuiScale();
+            float size = (float) (22 / ms);
+            g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, dev.phonemod.phone.Ids.of("textures/ui/cursor.png"),
+                mouseX, mouseY, 0, 0, Math.max(4, Math.round(size)), Math.max(4, Math.round(size)), 64, 64, 64, 64);
+        }
     }
 
     private static double[] phone(double x, double y) {
@@ -159,6 +166,12 @@ public final class PhoneScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent e) {
         int key = e.key();
+        if (PhoneMod.POINTER_KEY.matches(e)) {
+            var st = dev.phonemod.phone.data.Settings.get();
+            st.secondCursor = !st.secondCursor;
+            st.save();
+            return true;
+        }
         App app = app();
         if (app.typing()) {
             if (app.keyPressed(key, e.modifiers())) return true;

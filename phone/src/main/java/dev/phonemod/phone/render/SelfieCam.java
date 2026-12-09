@@ -32,6 +32,39 @@ public final class SelfieCam {
 
     public static boolean inPass() { return pass; }
 
+    /** field of view used by the pass being drawn */
+    public static float passFov = 80f;
+    private static long lastBack;
+
+    /**
+     * The back camera when zoomed: the world drawn again from your eyes with a narrower lens, so a
+     * zoomed picture stays sharp (instead of blowing up a small part of the screen). No hands in it.
+     */
+    static boolean renderBack(GameRenderer gr, DeltaTracker delta, RenderTarget target, int pw, int ph, float fov) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || pass) return false;
+        long now = System.nanoTime();
+        long gap = dev.phonemod.phone.data.Settings.get().performance ? 66_000_000L : 30_000_000L;
+        if (now - lastBack < gap) return true;
+        lastBack = now;
+        try {
+            passFov = fov;
+            pass = true;
+            gr.renderLevel(delta);
+        } catch (Throwable e) {
+            failed = true;
+            if (!warned) { warned = true; System.err.println("[phone] camera pass failed: " + e); e.printStackTrace(); }
+            return false;
+        } finally {
+            pass = false;
+        }
+        RenderTarget main = mc.getMainRenderTarget();
+        CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
+        enc.copyTextureToTexture(main.getColorTexture(), target.getColorTexture(), 0, 0, 0, 0, 0, pw, ph);
+        enc.clearColorAndDepthTextures(main.getColorTexture(), 0, main.getDepthTexture(), 1.0);
+        return true;
+    }
+
     /** the real camera can't be used with a shader pack (it draws the world once per frame) */
     public static boolean usable() { return !failed && !Shaders.active(); }
 
@@ -84,6 +117,7 @@ public final class SelfieCam {
             acc.phone$setPosition(pos);
             acc.phone$setRotation(camYaw, Mth.clamp(camPitch, -89f, 89f));
             acc.phone$setDetached(true);
+            passFov = FOV;
             pass = true;
             gr.renderLevel(delta);
         } catch (Throwable e) {

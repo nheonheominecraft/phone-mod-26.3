@@ -60,6 +60,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         if (SelfieView.active()) SelfieView.update(gameRenderer, delta);
+        else if (BackView.active()) BackView.update(gameRenderer, delta);
         // with a shader pack and the back camera on, the phone is drawn flat on the HUD instead
         if (!Phone.get().visible() || PhoneHand.overlay()) return;
         try {
@@ -74,7 +75,13 @@ public final class PhoneScreenTexture extends AbstractTexture {
             int n = maxH / (guiScale0 * 19);
             if (n < 1) return;
             int th = n * 19 * guiScale0, tw = n * 9 * guiScale0;
-            if (th < 40 || tw > main.width) return;
+            // the GUI's real pixels per unit (the window size isn't always a multiple of the GUI scale):
+            // copy only what was actually drawn, so no strip of old picture shows at the edge
+            double ppx = main.width / (double) mc.getWindow().getGuiScaledWidth();
+            double ppy = main.height / (double) mc.getWindow().getGuiScaledHeight();
+            tw = Math.min(tw, (int) Math.floor(n * 9 * ppx) - 1);
+            th = Math.min(th, (int) Math.floor(n * 19 * ppy) - 1);
+            if (th < 40 || tw > main.width || th > main.height) return;
             tex.ensure(tw, th);
 
             GameRendererAccessor acc = (GameRendererAccessor) gameRenderer;

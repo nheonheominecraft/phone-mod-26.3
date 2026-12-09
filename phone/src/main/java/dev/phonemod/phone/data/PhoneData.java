@@ -26,6 +26,9 @@ public final class PhoneData {
         public long ts;
         /** file name in .minecraft/phone/media, or null */
         public String image;
+        /** voice message: file name in .minecraft/phone/media (16 kHz mu-law), and its length */
+        public String voice;
+        public int voiceMs;
         /** 0 sending, 1 sent, 2 failed (only for mine) */
         public int state = 1;
         public String error;

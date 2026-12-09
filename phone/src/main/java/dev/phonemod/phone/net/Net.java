@@ -138,7 +138,15 @@ public final class Net {
         m.mine = false;
         m.text = f.str("text");
         m.ts = f.json().get("ts").getAsLong();
-        if (f.data().length > 0) {
+        if (f.data().length > 0 && f.json().has("voice")) {
+            String file = m.id.replaceAll("[^a-zA-Z0-9-]", "") + ".ulaw";
+            m.voice = file;
+            m.voiceMs = f.json().get("voice").getAsInt();
+            byte[] bytes = f.data();
+            Images.WORKER.submit(() -> {
+                try { Files.write(Photos.mediaDir().resolve(file), bytes); } catch (Exception ignored) {}
+            });
+        } else if (f.data().length > 0) {
             String file = m.id.replaceAll("[^a-zA-Z0-9-]", "") + ".jpg";
             m.image = file;
             byte[] bytes = f.data();
@@ -155,7 +163,7 @@ public final class Net {
         if (!reading) t.unread++;
         d.save();
         if (!reading) {
-            String body = m.image != null && (m.text == null || m.text.isEmpty()) ? "Sent a photo" : m.text;
+            String body = m.voice != null ? "Voice message" : m.image != null && (m.text == null || m.text.isEmpty()) ? "Sent a photo" : m.text;
             Phone.get().notify(name, body, UUID.fromString(from), "messages", () -> {
                 Phone.get().open("messages");
                 MessagesApp.INSTANCE.openThread(from);
@@ -276,11 +284,22 @@ public final class Net {
         return m;
     }
 
+    /** send a recorded voice message (mu-law bytes from VoiceNotes) */
+    public static void sendVoice(String to, byte[] ulaw) {
+        PhoneData.Message m = newMine(to);
+        m.voice = m.id + ".ulaw";
+        m.voiceMs = dev.phonemod.phone.media.VoiceNotes.durationMs(ulaw);
+        try { Files.write(Photos.mediaDir().resolve(m.voice), ulaw); } catch (Exception ignored) {}
+        transmit(to, m, ulaw);
+        dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.SEND);
+    }
+
     private static void transmit(String to, PhoneData.Message m, byte[] image) {
         JsonObject o = RelayClient.msg("msg");
         o.addProperty("to", to);
         o.addProperty("id", m.id);
         o.addProperty("text", m.text == null ? "" : m.text);
+        if (m.voice != null) o.addProperty("voice", m.voiceMs);
         if (!RelayClient.get().send(o, image)) {
             m.state = 2;
             m.error = "Not delivered: no connection";
@@ -293,8 +312,8 @@ public final class Net {
         m.state = 0;
         m.error = null;
         byte[] img = null;
-        if (m.image != null) {
-            try { img = Files.readAllBytes(Photos.mediaDir().resolve(m.image)); } catch (Exception ignored) {}
+        if (m.image != null || m.voice != null) {
+            try { img = Files.readAllBytes(Photos.mediaDir().resolve(m.image != null ? m.image : m.voice)); } catch (Exception ignored) {}
         }
         transmit(to, m, img);
     }

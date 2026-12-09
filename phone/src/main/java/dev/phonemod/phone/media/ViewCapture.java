@@ -107,7 +107,8 @@ public final class ViewCapture {
         boolean due = photo != null;
         for (Feed f : FEEDS) if (f.active && now - f.last >= f.intervalMs) due = true;
         if (!due) return;
-        RenderTarget source = selfie && SelfieView.ready() ? SelfieView.target() : mc.getMainRenderTarget();
+        boolean back = !selfie && dev.phonemod.phone.render.BackView.active() && dev.phonemod.phone.render.BackView.ready();
+        RenderTarget source = selfie && SelfieView.ready() ? SelfieView.target() : back ? dev.phonemod.phone.render.BackView.target() : mc.getMainRenderTarget();
 
         busy = true;
         photoRequest = null;

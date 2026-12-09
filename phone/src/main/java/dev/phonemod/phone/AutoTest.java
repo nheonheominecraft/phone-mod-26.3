@@ -89,6 +89,7 @@ public final class AutoTest {
         step(null, mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 20, 0);
         step("37_focus_messages", mc -> { Phone.get().open("messages"); MessagesApp.INSTANCE.openThread(BOB); MessagesApp.INSTANCE.openEmoji(); }, null, 25, 0);
         step("37a_typing", mc -> { dev.phonemod.phone.data.PhoneData.get().thread(BOB, null).typingUntil = System.currentTimeMillis() + 5000; MessagesApp.INSTANCE.back(); MessagesApp.INSTANCE.openThread(BOB); }, null, 20, 0);
+        step("37c_voice_rec", mc -> dev.phonemod.phone.media.VoiceNotes.LEVELS.addAll(java.util.List.of(0.1f,0.4f,0.8f,0.5f,0.9f,0.3f,0.6f)), null, 2, 0);
         step("37b_dark_corner", mc -> { Settings.get().darkMode = true; Settings.get().caseColor = 0xFF7B3FE4; Phone.get().goHome(); }, null, 15, 0);
         step(null, mc -> { Settings.get().darkMode = false; Settings.get().caseColor = 0xFFD8202A; }, null, 1, 0);
         step("38_focus_camera", mc -> Phone.get().open("camera"), null, 30, 0);
@@ -110,6 +111,15 @@ public final class AutoTest {
         step(null, mc -> dev.phonemod.phone.call.CallManager.get().hangUp(), null, 50, 0);
         step(null, mc -> Phone.get().open("camera"), null, 5, 0);
         step("39_held_blue", mc -> { Phone.get().goHome(); mc.setScreen(null); Settings.get().caseColor = 0xFF2F5BD3; }, null, 25, 0);
+        String[] armTrials = {"-0.10,-0.10,-0.04", "-0.04,0.0,-0.04", "-0.02,0.06,-0.04", "-0.06,0.04,-0.10"};
+        for (int i = 0; i < armTrials.length; i++) {
+            final String[] v = armTrials[i].split(",");
+            final int n = i;
+            step("39a_arm" + n + "_held", mc -> { dev.phonemod.phone.render.PhoneHand.ARM_X = Float.parseFloat(v[0]);
+                dev.phonemod.phone.render.PhoneHand.ARM_Y = Float.parseFloat(v[1]); dev.phonemod.phone.render.PhoneHand.ARM_Z = Float.parseFloat(v[2]); }, null, 8, 0);
+            step("39b_arm" + n + "_focus", mc -> Phone.get().focus(), null, 20, 0);
+            step(null, mc -> mc.setScreen(null), null, 20, 0);
+        }
         step("40_look_down", mc -> mc.player.setXRot(50), null, 10, 0);
         step("41_third_person", mc -> { mc.player.setXRot(5); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 20, 0);
         step("41b_third_person_use", mc -> { mc.player.setYRot(mc.player.getYRot() + 40); Phone.get().focus(); }, null, 20, 0);

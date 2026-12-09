@@ -16,13 +16,16 @@ public final class TextField {
 
     public TextField(String placeholder) { this.placeholder = placeholder; }
 
+    /** room kept free at the right end of the field (for buttons drawn inside it) */
+    public int rightPad;
+
     public void render(G g, int x, int y, int w, int h, float size) {
         this.x = x; this.y = y; this.w = w; this.h = h;
         g.round(x, y, w, h, h / 2, Theme.field());
         if (focused) g.round(x, y, w, h, h / 2, (Theme.BLUE & 0x00FFFFFF) | 0x22000000);
         int tx = x + 8;
         int ty = (int) (y + (h - 8 * size) / 2f);
-        int inner = w - 16;
+        int inner = w - 16 - rightPad;
         if (text.isEmpty() && !focused) {
             g.text(g.ellipsize(placeholder, inner, size), tx, ty, Theme.sub(), size);
             return;

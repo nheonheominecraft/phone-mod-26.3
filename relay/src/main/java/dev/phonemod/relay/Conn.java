@@ -314,7 +314,7 @@ final class Conn {
         }
         if (f.data().length > relay.maxImageBytes) {
             ack.addProperty("ok", false);
-            ack.addProperty("text", "That photo is too big.");
+            ack.addProperty("text", f.json().has("voice") ? "That voice message is too long." : "That photo is too big.");
             send(ack, null);
             return;
         }
@@ -327,6 +327,7 @@ final class Conn {
         m.addProperty("text", text == null ? "" : text);
         m.addProperty("ts", System.currentTimeMillis());
         m.addProperty("img", f.data().length > 0);
+        if (f.json().has("voice")) m.addProperty("voice", f.json().get("voice").getAsInt());
         if (relay.online.containsKey(to)) relay.send(to, m, f.data());
         else relay.store.enqueue(to, m.toString(), f.data());
         ack.addProperty("ok", true);

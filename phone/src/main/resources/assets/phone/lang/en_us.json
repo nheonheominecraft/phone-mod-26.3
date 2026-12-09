@@ -2,5 +2,6 @@
   "key.phone.toggle": "Take out / put away phone",
   "key.phone.use": "Use phone (cursor) / answer call",
   "key.category.phone.phone": "Phone",
-  "key.phone.cursor": "Free the mouse to tap the phone (without raising it)"
+  "key.phone.cursor": "Free the mouse to tap the phone (without raising it)",
+  "key.phone.pointer": "Show a second cursor on the phone (on/off)"
 }

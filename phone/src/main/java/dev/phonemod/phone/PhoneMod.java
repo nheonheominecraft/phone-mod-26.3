@@ -33,7 +33,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.UUID;
 
 public final class PhoneMod implements ClientModInitializer {
-    public static KeyMapping PHONE_KEY, USE_KEY, CURSOR_KEY;
+    public static KeyMapping PHONE_KEY, USE_KEY, CURSOR_KEY, POINTER_KEY;
     private static final int[] HELD_KEYS = {GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_DOWN};
     private static final boolean[] heldDown = new boolean[HELD_KEYS.length];
     private static int statusTimer;
@@ -45,6 +45,7 @@ public final class PhoneMod implements ClientModInitializer {
         PHONE_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.phone.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, cat));
         USE_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.phone.use", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, cat));
         CURSOR_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.phone.cursor", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, cat));
+        POINTER_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.phone.pointer", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 
         Phone p = Phone.get();
         p.register(new PhoneApp(false), false);
@@ -90,6 +91,11 @@ public final class PhoneMod implements ClientModInitializer {
         }
         while (PHONE_KEY.consumeClick()) {
             if (phone.mode() == Phone.Mode.AWAY) phone.takeOut(); else phone.putAway();
+        }
+        while (POINTER_KEY.consumeClick()) {
+            var st = dev.phonemod.phone.data.Settings.get();
+            st.secondCursor = !st.secondCursor;
+            st.save();
         }
         while (CURSOR_KEY.consumeClick()) {
             if (phone.mode() != Phone.Mode.AWAY) phone.cursor();
