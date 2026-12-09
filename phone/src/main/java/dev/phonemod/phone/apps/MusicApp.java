@@ -98,14 +98,14 @@ public final class MusicApp extends BaseApp {
     }
 
     /** a small coloured square with the disc on it */
-    static void art(G g, Song s, int x, int y, int size) {
+    public static void art(G g, Song s, int x, int y, int size) {
         g.round(x, y, size, size, Math.max(2, size / 7), s.color());
         int d = Math.round(size * 0.7f);
         g.image(s.disc(), x + (size - d) / 2f, y + (size - d) / 2f, d, d, 16, 16);
     }
 
     /** the little moving equaliser bars by the song that's playing */
-    static void bars(G g, int x, int y, int c) {
+    public static void bars(G g, int x, int y, int c) {
         long t = System.currentTimeMillis();
         for (int i = 0; i < 3; i++) {
             int h = 2 + (int) Math.round(4 * (0.5 + 0.5 * Math.sin(t / (140.0 + i * 37) + i * 1.7)));
@@ -221,7 +221,7 @@ public final class MusicApp extends BaseApp {
 
     // ---------- icons ----------
 
-    static void playIcon(G g, int cx, int cy, int r, int c, boolean play) {
+    public static void playIcon(G g, int cx, int cy, int r, int c, boolean play) {
         if (play) {
             // a triangle, drawn as rows
             for (int i = -r; i <= r; i++) {
@@ -235,12 +235,12 @@ public final class MusicApp extends BaseApp {
         }
     }
 
-    static void nextIcon(G g, int cx, int cy, int r, int c) {
+    public static void nextIcon(G g, int cx, int cy, int r, int c) {
         playIcon(g, cx - r / 2 - 1, cy, r, c, true);
         playIcon(g, cx + r / 2 + 2, cy, r, c, true);
     }
 
-    static void prevIcon(G g, int cx, int cy, int r, int c) {
+    public static void prevIcon(G g, int cx, int cy, int r, int c) {
         for (int k = 0; k < 2; k++) {
             int ox = cx + (k == 0 ? r / 2 + 1 : -r / 2 - 2);
             for (int i = -r; i <= r; i++) {

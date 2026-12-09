@@ -224,7 +224,7 @@ public final class GramApp extends BaseApp {
         if (visible(y, 24)) {
             face(g, p.by, p.name, 8, y + 4, 16);
             g.text(p.name, 30, y + 6, Theme.text(), 0.65f);
-            g.text(ago(p.ts), 30, y + 14, Theme.sub(), 0.45f);
+            g.text(timeAgo(p.ts), 30, y + 14, Theme.sub(), 0.45f);
             hit(0, Math.max(y, viewTop), G.W / 2, 24, () -> openProfile(p.by));
             if (p.by.equals(me())) {
                 g.right("•••", G.W - 10, y + 8, Theme.text(), 0.6f);
@@ -302,7 +302,7 @@ public final class GramApp extends BaseApp {
         return y + 8;
     }
 
-    private static String ago(long ts) {
+    private static String timeAgo(long ts) {
         long s = Math.max(0, (System.currentTimeMillis() - ts) / 1000);
         if (s < 60) return "now";
         if (s < 3600) return s / 60 + "m";
@@ -510,7 +510,7 @@ public final class GramApp extends BaseApp {
             if (f > 0) g.round(x, App.STATUS + 2, Math.max(1, Math.round(bw * f)), 2, 1, 0xFFFFFFFF);
         }
         face(g, s.uuid, s.name, 8, App.STATUS + 8, 16);
-        g.text(s.name + "  " + ago(p.ts), 28, App.STATUS + 13, 0xFFFFFFFF, 0.6f);
+        g.text(s.name + "  " + timeAgo(p.ts), 28, App.STATUS + 13, 0xFFFFFFFF, 0.6f);
         g.right("×", G.W - 10, App.STATUS + 9, 0xFFFFFFFF, 1.1f);
         hit(G.W - 26, App.STATUS + 4, 26, 22, () -> storyUser = null);
         // tap the left third to go back, anywhere else to go on
