@@ -663,7 +663,7 @@ public final class MessagesApp extends BaseApp {
             holdAt = 0;
             for (Object[] br : bubbleRects) {
                 float[] r = (float[]) br[1];
-                if (G.in(holdX, holdY, r[0], r[1], r[2], r[3]) && holdY > top && holdY < bottom) {
+                if (G.in(holdX, holdY, (int) r[0], (int) r[1], (int) r[2], (int) r[3]) && holdY > top && holdY < bottom) {
                     menuMsg = (PhoneData.Message) br[0];
                     menuRect = r;
                     menuAt = System.currentTimeMillis();
