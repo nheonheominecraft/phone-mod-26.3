@@ -21,7 +21,9 @@ public final class SelfieCam {
     public static float FOV = 80f;
     /** where the phone is, from your eyes: forward, to the side of the phone hand, down */
     /** the phone is in your hand at arm's length: just in front of the shoulder of the phone arm */
-    public static float FORWARD = 0.80f, SIDE = 0.27f, DOWN = 0.18f;
+    public static float FORWARD = 0.85f, SIDE = 0.20f, DOWN = 0.22f;
+    /** the phone arm: stretched out level, passing just outside the lens */
+    public static float ARM_DOWN = -0.02f, ARM_OUT = 0.06f;
     private static boolean pass;
     private static long last;
     private static boolean warned, failed;

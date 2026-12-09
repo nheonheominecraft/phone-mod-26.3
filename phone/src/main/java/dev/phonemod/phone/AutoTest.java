@@ -96,6 +96,9 @@ public final class AutoTest {
         step("38b_camera_selfie", mc -> click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 50), null, 40, 0);
         step("38b1_third_person_ref", mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT), null, 10, 0);
         step(null, mc -> mc.options.setCameraType(CameraType.FIRST_PERSON), null, 5, 0);
+        step("38b1_selfie_v1", mc -> { var c = dev.phonemod.phone.render.SelfieCam.class; dev.phonemod.phone.render.SelfieCam.SIDE = 0.24f; dev.phonemod.phone.render.SelfieCam.DOWN = 0.20f; dev.phonemod.phone.render.SelfieCam.ARM_OUT = 0.12f; }, null, 12, 0);
+        step("38b1_selfie_v2", mc -> { dev.phonemod.phone.render.SelfieCam.SIDE = 0.16f; dev.phonemod.phone.render.SelfieCam.DOWN = 0.26f; dev.phonemod.phone.render.SelfieCam.ARM_OUT = 0.10f; dev.phonemod.phone.render.SelfieCam.ARM_DOWN = 0.0f; }, null, 12, 0);
+        step(null, mc -> { dev.phonemod.phone.render.SelfieCam.SIDE = 0.20f; dev.phonemod.phone.render.SelfieCam.DOWN = 0.22f; dev.phonemod.phone.render.SelfieCam.ARM_OUT = 0.06f; dev.phonemod.phone.render.SelfieCam.ARM_DOWN = -0.02f; }, null, 2, 0);
         step("38b2_selfie_shot", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_SPACE, 0), null, 20, 0);
         step("38b3_portrait", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_RIGHT, 0), null, 25, 0);
         step(null, mc -> log("selfie ready = " + dev.phonemod.phone.render.SelfieView.ready()), null, 1, 0);
