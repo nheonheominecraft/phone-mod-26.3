@@ -215,6 +215,9 @@ public final class AutoTest {
         step(null, mc -> dev.phonemod.phone.render.PhoneScreenTexture.dumpNext = mc.gameDirectory.toPath().resolve("phone-autotest").resolve("86_debug_main.png"), null, 5, 0);
         step(null, mc -> { dev.phonemod.phone.render.PhoneScreenTexture.debugPortrait = true; }, null, 5, 0);
         step("90_debug_flat_uv", mc -> {}, null, 2, 0);
+        step(null, mc -> { dev.phonemod.phone.render.PhoneScreenTexture.debugSkipCopy = true; }, null, 5, 0);
+        step("91_debug_skipcopy", mc -> {}, null, 2, 0);
+        step(null, mc -> { dev.phonemod.phone.render.PhoneScreenTexture.debugSkipCopy = false; }, null, 2, 0);
         step("88_debug_forced_portrait", mc -> dev.phonemod.phone.render.PhoneScreenTexture.dumpNext = mc.gameDirectory.toPath().resolve("phone-autotest").resolve("89_debug_forced_main.png"), null, 5, 0);
         step(null, mc -> { dev.phonemod.phone.render.PhoneScreenTexture.debugPortrait = false; }, null, 5, 0);
         step("83_landscape_held", mc -> mc.setScreen(null), null, 25, 0);
