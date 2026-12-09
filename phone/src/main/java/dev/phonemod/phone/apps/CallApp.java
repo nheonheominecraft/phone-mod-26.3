@@ -96,7 +96,8 @@ public final class CallApp extends BaseApp {
             int pw = 20, full = 96;
             int ph = Math.round(20 + (full - 20) * ve);
             int px = vx - pw / 2, py = vy + 10 - ph;
-            g.round(px, py, pw, ph, 10, 0xCC2C2C2E);
+            g.round(px - 1, py - 1, pw + 2, ph + 2, 11, 0x66FFFFFF);
+            g.round(px, py, pw, ph, 10, 0xF02C2C2E);
             float v = dev.phonemod.phone.data.Settings.get().callVolume;
             float f = (v - MIN_V) / (MAX_V - MIN_V);
             int fh = Math.round((ph - 4) * f);

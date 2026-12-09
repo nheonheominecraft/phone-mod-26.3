@@ -76,7 +76,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
     public static void update(GameRenderer gameRenderer, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        G.layout(Phone.get().landscapeUI());
+        G.layout(Phone.get().landscapeUI() && !debugPortrait);
         if (SelfieView.active()) SelfieView.update(gameRenderer, delta);
         else if (BackView.active()) BackView.update(gameRenderer, delta);
         // with a shader pack and the back camera on, the phone is drawn flat on the HUD instead
@@ -139,5 +139,6 @@ public final class PhoneScreenTexture extends AbstractTexture {
     private static boolean warned;
     /** test only: save the frame right after the phone was drawn into it */
     public static volatile java.nio.file.Path dumpNext;
+    public static volatile boolean debugPortrait;
     private static int frame;
 }

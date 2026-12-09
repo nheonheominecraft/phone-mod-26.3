@@ -25,7 +25,7 @@ public final class SelfieCam {
     /** the phone arm: stretched out level, passing just outside the lens */
     public static float ARM_DOWN = 0.45f, ARM_OUT = -0.10f;
     /** with the phone raised in front of your face */
-    public static float FRONT_FORWARD = 0.6f, FRONT_DOWN = 0.03f, FRONT_ARM_OUT = -0.45f, FRONT_ARM_DOWN = 0.40f;
+    public static float FRONT_FORWARD = 0.95f, FRONT_DOWN = 0.04f, FRONT_ARM_OUT = -0.45f, FRONT_ARM_DOWN = 0.40f;
 
     /** 0 = phone just in your hand, 1 = raised to your face */
     public static float focusAmount() {
