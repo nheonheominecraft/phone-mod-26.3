@@ -149,8 +149,12 @@ public final class PhoneRenderer {
 
     private static void statusBar(G g, boolean light) {
         int c = light ? 0xFFFFFFFF : 0xFF000000;
-        g.text(time(), 18, 7.5f, c, 0.75f);
-        int x = G.W - 18;
+        // lined up with the middle of the island, clear of the rounded corners
+        var pose = g.g.pose();
+        pose.pushMatrix();
+        pose.translate(0, 3.5f);
+        g.text(time(), 23, 7.5f, c, 0.75f);
+        int x = G.W - 21;
         // battery
         g.round(x - 14, 8, 13, 7, 2, c);
         g.round(x - 13, 9, 11, 5, 1, light ? 0xFF000000 : 0xFFFFFFFF);
@@ -169,6 +173,7 @@ public final class PhoneRenderer {
         // signal bars
         int sx = x - 38;
         for (int i = 0; i < 4; i++) g.fill(sx + i * 3, 14 - i * 2, 2, 1 + i * 2, c);
+        pose.popMatrix();
     }
 
     private static void banners(G g) {

@@ -41,8 +41,8 @@ public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidMod
         boolean lit = h.state() == 2;
         float hw = 3.1f, hh = 6.2f, th = 0.75f;
         float x0, x1, y0, y1, z0, z1;
-        if (lit) {
-            // in use: the arm is raised toward the face; stand the phone up in the hand, screen toward them
+        if (true) {
+            // held up: the arm is raised toward the face; stand the phone up in the hand, screen toward them
             ps.translate(cx * p, 10.5f * p, -2.2f * p);
             ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(UPRIGHT));
             x0 = -hw * p; x1 = hw * p;
@@ -71,8 +71,8 @@ public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidMod
         if (scr != null) {
             float in = 0.32f * p, z = fz0 - 0.02f * p;
             float sx0 = fx0 + in, sx1 = fx1 - in, sy0 = fy0 + in, sy1 = fy1 - in;
-            boolean fl = flip ^ (lit ? FLIP_USE : FLIP_HELD);
-            boolean mirror = lit ? MIRROR_USE : MIRROR_HELD;
+            boolean fl = flip ^ FLIP_USE;
+            boolean mirror = MIRROR_USE;
             float tv0 = fl ? 1 : 0, tv1 = fl ? 0 : 1, tu0 = mirror ? 1 : 0, tu1 = mirror ? 0 : 1;
             collector.submitCustomGeometry(ps, RenderTypes.entitySolid(scr), (pose, vc) -> {
                 // same winding as the box's screen face

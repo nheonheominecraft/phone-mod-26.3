@@ -29,7 +29,7 @@ public abstract class AvatarRendererMixin {
             PhoneSeen.Holding h = PhoneSeen.of(entity.getUUID());
             PhoneSeen.rememberEntity(state.id, h);
             if (h == null) return;
-            HumanoidModel.ArmPose pose = h.state() == 2 ? HumanoidModel.ArmPose.SPYGLASS : HumanoidModel.ArmPose.ITEM;
+            HumanoidModel.ArmPose pose = HumanoidModel.ArmPose.SPYGLASS; // always held up by the face, like the original
             if (state.mainArm == HumanoidArm.RIGHT) {
                 state.leftArmPose = pose;
             } else {

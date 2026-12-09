@@ -20,7 +20,7 @@ public final class SelfieCam {
     /** vertical field of view of the lens */
     public static float FOV = 70f;
     /** where the phone is, from your eyes: forward, to the side of the phone hand, down */
-    public static float FORWARD = 0.85f, SIDE = 0.31f, DOWN = 0.24f;
+    public static float FORWARD = 1.3f, SIDE = 0.24f, DOWN = 0.16f;
     private static boolean pass;
     private static long last;
     private static boolean warned, failed;

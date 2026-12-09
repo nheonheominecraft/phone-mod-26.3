@@ -118,8 +118,9 @@ public final class PhoneMod implements ClientModInitializer {
 
     private static void renderHud(GuiGraphics g, DeltaTracker delta) {
         Phone phone = Phone.get();
-        // the front camera: the view darkens around the edges while you're filming yourself
-        if (dev.phonemod.phone.render.SelfieView.active() && phone.mode() != Phone.Mode.AWAY) {
+        // looking at yourself in third person with your phone out: the view darkens around the edges
+        net.minecraft.client.Minecraft mcv = net.minecraft.client.Minecraft.getInstance();
+        if (phone.mode() != Phone.Mode.AWAY && !mcv.options.getCameraType().isFirstPerson()) {
             g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, Ids.of("textures/ui/vignette.png"), 0, 0, 0, 0,
                 g.guiWidth(), g.guiHeight(), 256, 256, 256, 256);
         }
