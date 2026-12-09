@@ -223,6 +223,13 @@ public final class AutoTest {
         step(null, mc -> { dev.phonemod.phone.render.PhoneScreenTexture.debugMesh = false; dev.phonemod.phone.render.PhoneScreenTexture.debugSrcZero = true; }, null, 4, 0);
         step("93_debug_src0", mc -> {}, null, 2, 0);
         step(null, mc -> dev.phonemod.phone.render.PhoneScreenTexture.dumpTex = mc.gameDirectory.toPath().resolve("phone-autotest").resolve("94_tex_landscape.png"), null, 5, 0);
+        step(null, mc -> dev.phonemod.phone.render.PhoneScreenTexture.debugVariant = 1, null, 3, 0);
+        step(null, mc -> dev.phonemod.phone.render.PhoneScreenTexture.dumpTex = mc.gameDirectory.toPath().resolve("phone-autotest").resolve("96_tex_v1.png"), null, 5, 0);
+        step(null, mc -> dev.phonemod.phone.render.PhoneScreenTexture.debugVariant = 2, null, 3, 0);
+        step(null, mc -> dev.phonemod.phone.render.PhoneScreenTexture.dumpTex = mc.gameDirectory.toPath().resolve("phone-autotest").resolve("96_tex_v2.png"), null, 5, 0);
+        step(null, mc -> dev.phonemod.phone.render.PhoneScreenTexture.debugVariant = 3, null, 3, 0);
+        step(null, mc -> dev.phonemod.phone.render.PhoneScreenTexture.dumpTex = mc.gameDirectory.toPath().resolve("phone-autotest").resolve("96_tex_v3.png"), null, 5, 0);
+        step(null, mc -> dev.phonemod.phone.render.PhoneScreenTexture.debugVariant = 0, null, 2, 0);
         step(null, mc -> { dev.phonemod.phone.render.PhoneScreenTexture.debugSrcZero = false; }, null, 2, 0);
         step("88_debug_forced_portrait", mc -> dev.phonemod.phone.render.PhoneScreenTexture.dumpNext = mc.gameDirectory.toPath().resolve("phone-autotest").resolve("89_debug_forced_main.png"), null, 5, 0);
         step(null, mc -> { dev.phonemod.phone.render.PhoneScreenTexture.debugPortrait = false; }, null, 5, 0);

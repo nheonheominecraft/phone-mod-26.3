@@ -138,7 +138,10 @@ public final class PhoneScreenTexture extends AbstractTexture {
 
             int srcY = flipV ? main.height - th : 0;
             if (debugSrcZero) srcY = 0;
-            if (!debugSkipCopy) enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, srcY, tw, th);
+            if (debugVariant == 1) enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, srcY, Math.min(tw, 216), th);
+            else if (debugVariant == 2) enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, main.height - 456, tw, 216);
+            else if (debugVariant == 3) enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, main.height - 456, tw, 456);
+            else if (!debugSkipCopy) enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, srcY, tw, th);
             dev.phonemod.phone.net.Nearby.afterScreen(tex.texture, tw, th);
             if (dumpTex != null) {
                 java.nio.file.Path out = dumpTex;
@@ -160,5 +163,6 @@ public final class PhoneScreenTexture extends AbstractTexture {
     public static volatile java.nio.file.Path dumpNext;
     public static volatile boolean debugPortrait, debugSkipCopy, debugMesh, debugSrcZero;
     public static volatile java.nio.file.Path dumpTex;
+    public static volatile int debugVariant;
     private static int frame;
 }
