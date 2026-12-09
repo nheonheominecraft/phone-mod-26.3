@@ -212,24 +212,34 @@ public final class CustomTones {
         }
     }
 
-    /** OGG Vorbis, with the stb_vorbis decoder that comes with Minecraft */
+    /** OGG Vorbis, with the stb_vorbis decoder that comes with Minecraft (reading into our own buffers) */
     private static Pcm ogg(Path f) throws Exception {
         byte[] bytes = Files.readAllBytes(f);
         ByteBuffer data = org.lwjgl.system.MemoryUtil.memAlloc(bytes.length);
+        long handle = 0;
         try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
             data.put(bytes).flip();
-            IntBuffer ch = stack.mallocInt(1), rate = stack.mallocInt(1);
-            ShortBuffer pcm = org.lwjgl.stb.STBVorbis.stb_vorbis_decode_memory(data, ch, rate);
-            if (pcm == null) throw new IllegalArgumentException("not an OGG Vorbis file");
+            IntBuffer err = stack.mallocInt(1);
+            handle = org.lwjgl.stb.STBVorbis.stb_vorbis_open_memory(data, err, null);
+            if (handle == 0) throw new IllegalArgumentException("not an OGG Vorbis file (" + err.get(0) + ")");
+            var info = org.lwjgl.stb.STBVorbisInfo.malloc(stack);
+            org.lwjgl.stb.STBVorbis.stb_vorbis_get_info(handle, info);
+            int ch = info.channels(), rate = info.sample_rate();
+            ShortCollector out = new ShortCollector();
+            ShortBuffer chunk = org.lwjgl.system.MemoryUtil.memAllocShort(4096 * ch);
             try {
-                int max = Math.min(pcm.remaining(), MAX_SECONDS * rate.get(0) * ch.get(0));
-                short[] s = new short[max];
-                pcm.get(s, 0, max);
-                return new Pcm(s, rate.get(0), ch.get(0));
+                while (out.size() < MAX_SECONDS * rate * ch) {
+                    chunk.clear();
+                    int frames = org.lwjgl.stb.STBVorbis.stb_vorbis_get_samples_short_interleaved(handle, ch, chunk);
+                    if (frames <= 0) break;
+                    for (int i = 0; i < frames * ch; i++) out.add(chunk.get(i));
+                }
             } finally {
-                org.lwjgl.system.MemoryUtil.memFree(pcm);
+                org.lwjgl.system.MemoryUtil.memFree(chunk);
             }
+            return new Pcm(out.toArray(), rate, ch);
         } finally {
+            if (handle != 0) org.lwjgl.stb.STBVorbis.stb_vorbis_close(handle);
             org.lwjgl.system.MemoryUtil.memFree(data);
         }
     }
