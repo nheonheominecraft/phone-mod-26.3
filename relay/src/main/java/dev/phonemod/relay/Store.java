@@ -99,6 +99,13 @@ public final class Store {
         return new HashSet<>(data.contacts.getOrDefault(uuid, Set.of()));
     }
 
+    /** they have a contact in common (enough to talk in a group chat) */
+    public synchronized boolean shareContact(String a, String b) {
+        Set<String> ca = data.contacts.getOrDefault(a, Set.of()), cb = data.contacts.getOrDefault(b, Set.of());
+        for (String c : ca) if (cb.contains(c)) return true;
+        return false;
+    }
+
     public synchronized boolean areContacts(String a, String b) {
         return data.contacts.getOrDefault(a, Set.of()).contains(b);
     }

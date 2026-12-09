@@ -9,7 +9,8 @@
     "GameRendererAccessor",
     "GameRendererMixin",
     "HumanoidModelMixin",
-    "ItemInHandRendererMixin"
+    "ItemInHandRendererMixin",
+    "LevelRendererLightMixin"
   ],
   "injectors": {
     "defaultRequire": 1

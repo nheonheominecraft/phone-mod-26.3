@@ -133,6 +133,50 @@ public final class AutoTest {
         step("39a_arm_held", mc -> {}, null, 8, 0);
         step("39b_arm_focus", mc -> Phone.get().focus(), null, 20, 0);
         step(null, mc -> mc.setScreen(null), null, 20, 0);
+        // ---- 1.8 features ----
+        step(null, mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 20, 0);
+        step("50_control_center", mc -> { dev.phonemod.phone.ui.ControlCenter.mouseClicked(150, 5);
+            dev.phonemod.phone.ui.ControlCenter.mouseDragged(150, 120); dev.phonemod.phone.ui.ControlCenter.mouseDragged(150, 220);
+            dev.phonemod.phone.ui.ControlCenter.mouseReleased(150, 220); }, null, 25, 0);
+        step("50b_flashlight", mc -> dev.phonemod.phone.render.Flashlight.toggle(), null, 10, 0);
+        step(null, mc -> dev.phonemod.phone.ui.ControlCenter.close(), null, 15, 0);
+        step("50c_flashlight_world", mc -> { mc.setScreen(null); Phone.get().goHome(); mc.player.setXRot(30); }, null, 30, 0);
+        step(null, mc -> { dev.phonemod.phone.render.Flashlight.toggle(); mc.player.setXRot(5); Phone.get().focus(); }, null, 20, 0);
+        step("51_notes", mc -> { ((dev.phonemod.phone.apps.NotesApp) Phone.get().app("notes")).demo(); Phone.get().open("notes"); }, null, 25, 0);
+        step("52_note_edit", mc -> ((dev.phonemod.phone.apps.NotesApp) Phone.get().app("notes")).openDemo(), null, 20, 0);
+        step("53_clock_world", mc -> { Phone.get().goHome(); Phone.get().open("clock"); }, null, 25, 0);
+        step("54_clock_alarms", mc -> { dev.phonemod.phone.apps.ClockApp.demo(); ((dev.phonemod.phone.apps.ClockApp) Phone.get().app("clock")).showTab(1); }, null, 15, 0);
+        step("55_stopwatch", mc -> ((dev.phonemod.phone.apps.ClockApp) Phone.get().app("clock")).showTab(2), null, 15, 0);
+        step("56_timer", mc -> ((dev.phonemod.phone.apps.ClockApp) Phone.get().app("clock")).showTab(3), null, 15, 0);
+        step("57_weather", mc -> { Phone.get().goHome(); Phone.get().open("weather"); }, null, 25, 0);
+        step("58_photos", mc -> { Phone.get().goHome(); Phone.get().open("photos"); }, null, 25, 0);
+        step("59_photo", mc -> ((dev.phonemod.phone.apps.PhotosApp) Phone.get().app("photos")).openFirst(), null, 25, 0);
+        step("60_reactions", mc -> {
+            Phone.get().goHome(); Phone.get().open("messages"); MessagesApp.INSTANCE.openThread(BOB);
+            var t = PhoneData.get().thread(BOB, null);
+            if (!t.messages.isEmpty()) {
+                var first = t.messages.get(0);
+                first.reactions = new java.util.HashMap<>(); first.reactions.put(BOB, "\u2764\uFE0F"); first.reactions.put("me", "\uD83D\uDE02");
+                var r = new PhoneData.Message(); r.id = "test-reply"; r.mine = true; r.text = "same lol"; r.ts = System.currentTimeMillis(); r.replyTo = first.id;
+                t.messages.add(r);
+                MessagesApp.INSTANCE.testReply(first);
+            }
+        }, null, 30, 0);
+        step("61_tapback_menu", mc -> MessagesApp.INSTANCE.testMenu(), null, 15, 0);
+        step("62_group", mc -> {
+            MessagesApp.INSTANCE.back(); MessagesApp.INSTANCE.back();
+            String gid = Net.newGroup("Base Crew", java.util.List.of(BOB, "11111111-2222-3333-4444-555555555555"));
+            var t = PhoneData.get().thread(gid, null);
+            var a = new PhoneData.Message(); a.id = "g1"; a.from = BOB; a.fromName = "Notch"; a.text = "who has the elytra"; a.ts = System.currentTimeMillis() - 5000; t.messages.add(a);
+            var b = new PhoneData.Message(); b.id = "g2"; b.from = "11111111-2222-3333-4444-555555555555"; b.fromName = "Steve"; b.text = "not me"; b.ts = System.currentTimeMillis() - 3000; t.messages.add(b);
+            var c = new PhoneData.Message(); c.id = "g3"; c.mine = true; c.text = "me :)"; c.ts = System.currentTimeMillis(); t.messages.add(c);
+            MessagesApp.INSTANCE.openThread(gid);
+        }, null, 25, 0);
+        step("63_messages_list", mc -> MessagesApp.INSTANCE.back(), null, 20, 0);
+        step("64_lock_swipe", mc -> { Phone.get().goHome(); Phone.get().lock(); dev.phonemod.phone.apps.LockApp.drag = 120; }, null, 20, 0);
+        step(null, mc -> { dev.phonemod.phone.apps.LockApp.drag = 0; Phone.get().unlock(); }, null, 15, 0);
+        step("65_settings_quality", mc -> { Phone.get().goHome(); Phone.get().open("settings"); }, null, 20, 0);
+        step(null, mc -> { mc.setScreen(null); Phone.get().goHome(); }, null, 10, 0);
         step("40_look_down", mc -> mc.player.setXRot(50), null, 10, 0);
         step("41_third_person", mc -> { mc.player.setXRot(5); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 20, 0);
         step("41b_third_person_use", mc -> { mc.player.setYRot(mc.player.getYRot() + 40); Phone.get().focus(); }, null, 20, 0);

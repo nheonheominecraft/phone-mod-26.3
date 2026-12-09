@@ -32,6 +32,12 @@ public final class PhoneData {
         /** 0 sending, 1 sent, 2 failed (only for mine) */
         public int state = 1;
         public String error;
+        /** in a group chat: who sent it (null for 1:1 chats and mine) */
+        public String from, fromName;
+        /** the message this one answers (its id), or null */
+        public String replyTo;
+        /** tapbacks: who (uuid, or "me") -> emoji */
+        public Map<String, String> reactions;
     }
 
     public static final class Thread {
@@ -43,6 +49,9 @@ public final class PhoneData {
         public long readUpTo, readAt;
         /** they're typing (shown until this time) */
         public transient long typingUntil;
+        /** a group chat: the other people in it (uuids); null for a 1:1 chat */
+        public List<String> members;
+        public boolean group() { return members != null; }
         public Message last() { return messages.isEmpty() ? null : messages.get(messages.size() - 1); }
     }
 

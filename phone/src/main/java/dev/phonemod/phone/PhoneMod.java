@@ -56,6 +56,9 @@ public final class PhoneMod implements ClientModInitializer {
         p.register(new ContactsApp(), false);
         p.register(new PhotosApp(), false);
         p.register(new AppStoreApp(), false);
+        p.register(new dev.phonemod.phone.apps.ClockApp(), false);
+        p.register(new dev.phonemod.phone.apps.WeatherApp(), false);
+        p.register(new dev.phonemod.phone.apps.NotesApp(), false);
 
         RelayClient.get().setListener(f -> { PhoneSeen.handle(f); dev.phonemod.phone.net.Nearby.handle(f); Net.handle(f); });
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> RelayClient.get().start());
@@ -83,6 +86,8 @@ public final class PhoneMod implements ClientModInitializer {
 
     private static void tick(Minecraft mc) {
         Phone phone = Phone.get();
+        dev.phonemod.phone.apps.ClockApp.globalTick();
+        dev.phonemod.phone.render.Flashlight.tick();
         // getting hit makes you drop the phone back in your pocket (can be turned off in Settings)
         if (mc.player != null) {
             int hurt = mc.player.hurtTime;

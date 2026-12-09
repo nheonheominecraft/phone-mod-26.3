@@ -43,7 +43,8 @@ public final class MessagesApp extends BaseApp {
         INSTANCE = this;
         input.onSubmit = text -> {
             if (thread != null) {
-                Net.sendText(thread, text);
+                if (replyTo != null) { Net.sendReply(thread, text, replyTo.id); replyTo = null; }
+                else Net.sendText(thread, text);
                 dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.SEND);
                 input.text = "";
                 scrollToEndNext = true;
@@ -86,6 +87,10 @@ public final class MessagesApp extends BaseApp {
         lastCount = -1;
         seen.clear();
         seenAll = false;
+        menuMsg = null;
+        replyTo = null;
+        groupMode = false;
+        picked.clear();
         input.focused = true;
     }
 
@@ -98,7 +103,7 @@ public final class MessagesApp extends BaseApp {
     }
 
     @Override
-    public boolean typing() { return input.focused || search.focused || emojiSearch.focused; }
+    public boolean typing() { return input.focused || search.focused || emojiSearch.focused || groupName.focused; }
 
     @Override
     protected int pageDepth() { return switch (view) { case LIST -> 0; case THREAD, NEW -> 1; default -> 2; }; }
@@ -108,6 +113,9 @@ public final class MessagesApp extends BaseApp {
 
     @Override
     public boolean back() {
+        if (menuMsg != null) { menuMsg = null; return true; }
+        if (replyTo != null && view == View.THREAD) { replyTo = null; return true; }
+        if (groupMode && view == View.NEW) { groupMode = false; picked.clear(); return true; }
         if (dev.phonemod.phone.media.VoiceNotes.recording()) { dev.phonemod.phone.media.VoiceNotes.cancel(); return true; }
         if (emojiOpen) { emojiOpen = false; emojiSearch.focused = false; return true; }
         input.focused = false;
@@ -130,10 +138,12 @@ public final class MessagesApp extends BaseApp {
             if (wasSearch && !emojiSearch.focused && !input.focused && y > G.H - EMOJI_H) emojiSearch.focused = false;
         }
         if (view == View.LIST) search.click(x, y);
+        if (view == View.NEW && groupMode) groupName.click(x, y);
     }
 
     @Override
     public boolean keyPressed(int key, int mods) {
+        if (groupName.key(key, mods)) return true;
         if (emojiSearch.key(key, mods)) return true;
         if (input.key(key, mods)) return true;
         return search.key(key, mods);
@@ -141,6 +151,7 @@ public final class MessagesApp extends BaseApp {
 
     @Override
     public boolean charTyped(char c) {
+        if (groupName.chr(c)) return true;
         if (emojiSearch.chr(c)) { emojiScroll = 0; return true; }
         if (input.chr(c)) return true;
         return search.chr(c);
@@ -178,7 +189,7 @@ public final class MessagesApp extends BaseApp {
             if (visible(y, 40)) {
                 PhoneData.Person p = d.contacts.get(t.uuid);
                 if (t.unread > 0) g.circle(6, y + 18, 3, Theme.BLUE);
-                g.face(UUID.fromString(t.uuid), t.name, 12, y + 6, 26);
+                avatar(g, t, 12, y + 6, 26);
                 if (p != null && p.online) g.circle(36, y + 30, 3, Theme.GREEN);
                 g.text(g.ellipsize(t.name == null ? "?" : t.name, 90, 0.8f), 44, y + 7, Theme.text(), 0.8f);
                 PhoneData.Message last = t.last();
@@ -209,12 +220,29 @@ public final class MessagesApp extends BaseApp {
     }
 
     private void drawNew(G g) {
-        bar(g, "New Message", "Back", () -> view = View.LIST);
+        bar(g, groupMode ? "New Group" : "New Message", groupMode ? "Cancel" : "Back", () -> {
+            if (groupMode) { groupMode = false; picked.clear(); } else view = View.LIST;
+        });
         viewTop = App.STATUS + 24;
         int y = viewTop + 6 - (int) scroll;
-        g.text("To:", 10, y + 2, Theme.sub(), 0.75f);
-        y += 16;
         List<PhoneData.Person> people = PhoneData.get().sortedContacts();
+        if (groupMode) {
+            groupName.render(g, 10, y, G.W - 20, 16, 0.7f);
+            y += 22;
+            g.text("Pick at least two people", 10, y, Theme.sub(), 0.55f);
+            y += 10;
+        } else {
+            g.text("To:", 10, y + 2, Theme.sub(), 0.75f);
+            y += 16;
+            if (people.size() >= 2) {
+                g.circle(23, y + 15, 11, Theme.BLUE);
+                g.center("+", 23, y + 10, 0xFFFFFFFF, 1f);
+                g.text("New Group", 42, y + 10, Theme.BLUE, 0.8f);
+                hit(0, y, G.W, 30, () -> { groupMode = true; picked.clear(); groupName.text = ""; });
+                g.hline(42, y + 30, G.W - 42, Theme.line());
+                y += 31;
+            }
+        }
         if (people.isEmpty()) {
             g.center("No contacts yet", G.W / 2f, y + 20, Theme.sub(), 0.8f);
             button(g, "Add contacts", G.W / 2 - 45, y + 38, 90, 18, Theme.BLUE, 0xFFFFFFFF, () -> Phone.get().open("contacts"));
@@ -224,22 +252,165 @@ public final class MessagesApp extends BaseApp {
             dot(g, 32, y + 24, p.online);
             g.text(p.name, 42, y + 10, Theme.text(), 0.8f);
             String id = p.uuid;
-            hit(0, y, G.W, 30, () -> openThread(id));
+            if (groupMode) {
+                boolean on = picked.contains(id);
+                g.circle(G.W - 20, y + 15, 7, on ? Theme.BLUE : Theme.line());
+                if (!on) g.circle(G.W - 20, y + 15, 6, Theme.bg());
+                else g.center("\u2713", G.W - 20, y + 11, 0xFFFFFFFF, 0.7f);
+                hit(0, y, G.W, 30, () -> { if (!picked.remove(id)) picked.add(id); });
+            } else hit(0, y, G.W, 30, () -> openThread(id));
             g.hline(42, y + 30, G.W - 42, Theme.line());
             y += 31;
         }
-        contentHeight = 16 + people.size() * 31;
+        contentHeight = y + (int) scroll - viewTop + 40;
+        if (groupMode && picked.size() >= 2) {
+            button(g, "Create Group (" + (picked.size() + 1) + ")", 20, G.H - 34, G.W - 40, 20, Theme.BLUE, 0xFFFFFFFF, () -> {
+                String id = Net.newGroup(groupName.text.trim(), new java.util.ArrayList<>(picked));
+                groupName.focused = false;
+                openThread(id);
+            });
+        }
     }
 
     // ---------- a conversation ----------
 
-    private record Laid(PhoneData.Message m, int y, int h, List<String> lines, int bw, int imgW, int imgH, DynImage img, boolean stamp) {}
+    private record Laid(PhoneData.Message m, int y, int h, List<String> lines, int bw, int imgW, int imgH, DynImage img, boolean stamp,
+                        int pre, String sender, String quote) {}
+
+    // ---------- tapbacks, replies, group chats ----------
+    private static final String[] TAPBACKS = {"\u2764\uFE0F", "\uD83D\uDC4D", "\uD83D\uDC4E", "\uD83D\uDE02", "\u203C\uFE0F", "\u2753"};
+    /** the message whose tapback menu is open (held down), and when it opened */
+    private PhoneData.Message menuMsg;
+    private long menuAt;
+    private float[] menuRect;
+    /** answering this message (shown over the input) */
+    private PhoneData.Message replyTo;
+    private long holdAt;
+    private double holdX, holdY;
+    private boolean swallowRelease;
+    private final List<Object[]> bubbleRects = new java.util.ArrayList<>();
+    // making a group chat
+    private boolean groupMode;
+    private final java.util.LinkedHashSet<String> picked = new java.util.LinkedHashSet<>();
+    private final TextField groupName = new TextField("Group name (optional)");
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        if (menuMsg != null) {
+            swallowRelease = false;
+            return super.mouseClicked(x, y, button);
+        }
+        if (view == View.THREAD) { holdAt = System.currentTimeMillis(); holdX = x; holdY = y; }
+        return super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        holdAt = 0;
+        if (swallowRelease) { swallowRelease = false; cancelPress(); return true; }
+        return super.mouseReleased(x, y, button);
+    }
+
+    /** test hook: opens the menu on the newest bubble on screen */
+    public void testMenu() {
+        if (bubbleRects.isEmpty()) return;
+        Object[] br = bubbleRects.get(bubbleRects.size() - 1);
+        menuMsg = (PhoneData.Message) br[0];
+        menuRect = (float[]) br[1];
+        menuAt = System.currentTimeMillis() - 1000;
+    }
+
+    /** test hook */
+    public void testReply(PhoneData.Message m) { replyTo = m; }
+
+    /** a group chat's picture: two faces overlapping, or a grey circle */
+    private void avatar(G g, PhoneData.Thread t, int x, int y, int size) {
+        if (t != null && t.group()) {
+            g.circle(x + size / 2, y + size / 2, size / 2, Theme.dark() ? 0xFF3A3A3C : 0xFFD1D1D6);
+            int s2 = Math.round(size * 0.55f);
+            List<String> mem = t.members;
+            if (mem.size() > 0) faceOf(g, mem.get(0), x + 1, y + 2, s2);
+            if (mem.size() > 1) faceOf(g, mem.get(1), x + size - s2 - 1, y + size - s2 - 2, s2);
+            return;
+        }
+        String id = t == null ? thread : t.uuid;
+        try { g.face(UUID.fromString(id), t == null ? "?" : t.name, x, y, size); } catch (Exception e) { g.circle(x + size / 2, y + size / 2, size / 2, 0xFF8E8E93); }
+    }
+
+    private static void faceOf(G g, String uuid, int x, int y, int size) {
+        String n = PhoneData.get().contacts.containsKey(uuid) ? PhoneData.get().nameOf(uuid) : Net.memberNames.getOrDefault(uuid, "?");
+        try { g.face(UUID.fromString(uuid), n, x, y, size); } catch (Exception ignored) {}
+    }
+
+    private static String previewOf(PhoneData.Message m) {
+        if (m.voice != null) return "Voice message";
+        if (m.image != null && (m.text == null || m.text.isEmpty())) return "Photo";
+        return m.text == null ? "" : m.text;
+    }
+
+    private PhoneData.Message find(PhoneData.Thread t, String id) {
+        if (id == null) return null;
+        for (int i = t.messages.size() - 1; i >= 0; i--) if (id.equals(t.messages.get(i).id)) return t.messages.get(i);
+        return null;
+    }
+
+    /** the held message's menu: a row of tapbacks over it, Reply / Copy under it (like iOS) */
+    private void drawMenu(G g, PhoneData.Thread t) {
+        float a = Math.min(1f, (System.currentTimeMillis() - menuAt) / 180f);
+        float e = 1 - (1 - a) * (1 - a);
+        g.fill(0, 0, G.W, G.H, ((int) (e * 150) << 24) | 0x000000);
+        hit(0, 0, G.W, G.H, () -> menuMsg = null);
+        float[] r = menuRect;
+        PhoneData.Message m = menuMsg;
+        boolean mine = m.mine;
+        // tapback bar
+        int bw = 6 * 20 + 8, bh = 24;
+        int bx = Math.round(Math.max(6, Math.min(G.W - 6 - bw, mine ? r[0] + r[2] - bw : r[0])));
+        int byy = Math.round(Math.max(App.STATUS + 4, r[1] - bh - 6));
+        var pose = g.g.pose();
+        pose.pushMatrix();
+        float sc = 0.6f + 0.4f * e;
+        pose.translate(bx + (mine ? bw : 0), byy + bh);
+        pose.scale(sc, sc);
+        pose.translate(-(bx + (mine ? bw : 0)), -(byy + bh));
+        g.round(bx, byy, bw, bh, 12, Theme.dark() ? 0xFF2C2C2E : 0xFFFFFFFF);
+        String mineR = m.reactions == null ? null : m.reactions.get("me");
+        for (int i = 0; i < TAPBACKS.length; i++) {
+            int cx = bx + 4 + i * 20 + 10;
+            if (TAPBACKS[i].equals(mineR)) g.circle(cx, byy + bh / 2, 10, Theme.BLUE);
+            g.center(TAPBACKS[i], cx, byy + 7, 0xFFFFFFFF, 0.9f);
+            final String em = TAPBACKS[i];
+            hit(cx - 10, byy, 20, bh, () -> {
+                Net.react(thread, m, em);
+                dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.TAP, 1.4f, 0.5f);
+                menuMsg = null;
+            });
+        }
+        pose.popMatrix();
+        // the bubble itself stays lit on top of the dimming
+        g.round(Math.round(r[0]) - 1, Math.round(r[1]) - 1, Math.round(r[2]) + 2, Math.round(r[3]) + 2, 9, 0x22FFFFFF);
+        // actions
+        int mw = 96, mh = m.text != null && !m.text.isEmpty() ? 44 : 22;
+        int mx = Math.round(Math.max(6, Math.min(G.W - 6 - mw, mine ? r[0] + r[2] - mw : r[0])));
+        int my = Math.round(Math.min(G.H - mh - 40, r[1] + r[3] + 6));
+        g.round(mx, my, mw, mh, 10, Theme.dark() ? 0xF02C2C2E : 0xF8FFFFFF);
+        g.text("Reply", mx + 10, my + 7, Theme.text(), 0.7f);
+        g.right("\u21A9", mx + mw - 10, my + 6, Theme.text(), 0.8f);
+        hit(mx, my, mw, 22, () -> { replyTo = m; menuMsg = null; input.focused = true; });
+        if (mh > 22) {
+            g.hline(mx, my + 22, mw, Theme.line());
+            g.text("Copy", mx + 10, my + 29, Theme.text(), 0.7f);
+            hit(mx, my + 22, mw, 22, () -> {
+                net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(m.text);
+                menuMsg = null;
+            });
+        }
+    }
 
     private void drawThread(G g, int mx, int my) {
         PhoneData d = PhoneData.get();
         PhoneData.Thread t = d.thread(thread, null);
         if (t.unread > 0 && Phone.get().mode() != Phone.Mode.AWAY) { t.unread = 0; d.save(); }
-        UUID peer = UUID.fromString(thread);
         PhoneData.Person person = d.contacts.get(thread);
 
         int top = App.STATUS + 42;
@@ -268,6 +439,22 @@ public final class MessagesApp extends BaseApp {
             int h = 0, bw = 0, iw = 0, ih = 0;
             List<String> lines = List.of();
             DynImage img = null;
+            int pre = 0;
+            String sender = null, quote = null;
+            if (t.group() && !m.mine) {
+                PhoneData.Message prev = i > from ? msgs.get(i - 1) : null;
+                if (prev == null || prev.mine || prev.from == null || !prev.from.equals(m.from) || stamp) {
+                    sender = m.fromName != null ? m.fromName : "?";
+                    pre += 9;
+                }
+            }
+            if (m.replyTo != null) {
+                PhoneData.Message orig = find(t, m.replyTo);
+                quote = orig == null ? "Reply" : previewOf(orig);
+                pre += 15;
+            }
+            if (m.reactions != null && !m.reactions.isEmpty()) pre += 7;
+            h += pre;
             if (m.image != null) {
                 img = Images.file(Photos.mediaDir().resolve(m.image), 320);
                 if (img != null) {
@@ -287,7 +474,7 @@ public final class MessagesApp extends BaseApp {
                 bw = tw + 13;
                 h += lines.size() * 9 + 8;
             }
-            laid.add(new Laid(m, y, h, lines, bw, iw, ih, img, stamp));
+            laid.add(new Laid(m, y, h, lines, bw, iw, ih, img, stamp, pre, sender, quote));
             y += h + 3;
         }
         PhoneData.Message lastMine = null;
@@ -317,6 +504,7 @@ public final class MessagesApp extends BaseApp {
         lastCount = msgs.size();
 
         g.clip(0, top, G.W, bottom - top);
+        bubbleRects.clear();
         int base = top - (int) scroll;
         long nowMs = System.currentTimeMillis();
         for (Laid l : laid) {
@@ -328,6 +516,16 @@ public final class MessagesApp extends BaseApp {
             float age = (nowMs - born) / 380f;
             if (!visible(by, l.h)) continue;
             boolean mine = l.m.mine;
+            if (l.sender != null) g.text(l.sender, 14, by, Theme.sub(), 0.5f);
+            if (l.quote != null) {
+                int qy = by + (l.sender != null ? 9 : 0);
+                String q = g.ellipsize(l.quote, 100, 0.55f);
+                int qw = Math.round(g.width(q, 0.55f, false)) + 12;
+                int qx = mine ? G.W - 8 - qw : 8;
+                g.round(qx, qy, qw, 12, 6, Theme.dark() ? 0xFF2C2C2E : 0xFFE9E9EB);
+                g.text(q, qx + 6, qy + 3, Theme.sub(), 0.55f);
+                g.fill(mine ? G.W - 14 : 14, qy + 12, 1, 3, Theme.line());
+            }
             var pz = g.g.pose();
             pz.pushMatrix();
             if (age < 1f) {
@@ -339,7 +537,12 @@ public final class MessagesApp extends BaseApp {
                 pz.scale(sc, sc);
                 pz.translate(-ax, -ay);
             }
-            int cy = by;
+            int cy = by + l.pre;
+            {
+                int bwid = Math.max(l.bw, l.imgW), bhgt = l.h - l.pre;
+                int bx0 = mine ? G.W - 8 - bwid : 8;
+                bubbleRects.add(new Object[]{l.m, new float[]{bx0, cy, bwid, bhgt}});
+            }
             if (l.m.image != null) {
                 int ix = mine ? G.W - 8 - l.imgW : 8;
                 if (l.img != null) {
@@ -397,6 +600,19 @@ public final class MessagesApp extends BaseApp {
                     hit(40, sy - 2, G.W - 40, 10, () -> Net.resend(thread, lm));
                 }
             }
+            if (l.m.reactions != null && !l.m.reactions.isEmpty()) {
+                // tapback badges on the bubble's top corner
+                int bwid = Math.max(l.bw, l.imgW);
+                int rx = mine ? G.W - 8 - bwid - 6 : 8 + bwid - 10;
+                int ry = by + l.pre - 9;
+                java.util.LinkedHashSet<String> ems = new java.util.LinkedHashSet<>(l.m.reactions.values());
+                int bwidth = 8 + ems.size() * 10;
+                if (mine) rx = Math.max(2, rx - (bwidth - 16));
+                g.round(rx - 1, ry - 1, bwidth + 2, 14, 7, Theme.bg());
+                g.round(rx, ry, bwidth, 12, 6, l.m.reactions.containsKey("me") ? Theme.BLUE : (Theme.dark() ? 0xFF3A3A3C : 0xFFE9E9EB));
+                int ex = rx + 4;
+                for (String em : ems) { g.text(em, ex, ry + 2, 0xFFFFFFFF, 0.6f); ex += 10; }
+            }
             pz.popMatrix();
         }
         seenAll = true;
@@ -419,7 +635,7 @@ public final class MessagesApp extends BaseApp {
         g.fill(0, 0, G.W, top, Theme.dark() ? 0xF2101010 : 0xF7F7F7F7);
         g.hline(0, top, G.W, Theme.line());
         backButton(g, "", App.STATUS + 8, () -> back());
-        g.face(peer, t.name, G.W / 2 - 10, App.STATUS + 1, 20);
+        avatar(g, t, G.W / 2 - 10, App.STATUS + 1, 20);
         if (person != null && person.online) {
             g.circle(G.W / 2 + 7, App.STATUS + 18, 3, Theme.dark() ? 0xFF101010 : 0xFFF7F7F7);
             g.circle(G.W / 2 + 7, App.STATUS + 18, 2, Theme.GREEN);
@@ -428,6 +644,8 @@ public final class MessagesApp extends BaseApp {
         g.center(g.ellipsize(name, 100, 0.6f) + " >", G.W / 2f, App.STATUS + 23, Theme.text(), 0.6f);
         if (person != null && person.status != null && person.online)
             g.center(g.ellipsize(person.status, 120, 0.45f), G.W / 2f, App.STATUS + 31, Theme.sub(), 0.45f);
+        if (t.group()) g.center((t.members.size() + 1) + " people", G.W / 2f, App.STATUS + 31, Theme.sub(), 0.45f);
+        if (!t.group()) {
         // call + facetime buttons
         g.image(dev.phonemod.phone.Ids.of("textures/ui/facetime_blue.png"), G.W - 42, App.STATUS + 6, 14, 14, 64, 64);
         g.image(dev.phonemod.phone.Ids.of("textures/ui/phone_blue.png"), G.W - 22, App.STATUS + 6, 14, 14, 64, 64);
@@ -438,6 +656,33 @@ public final class MessagesApp extends BaseApp {
             Phone.get().open("contacts");
             ContactsApp.INSTANCE.showPerson(tid);
         });
+        }
+
+        // held down on a bubble: its tapback menu opens
+        if (holdAt > 0 && menuMsg == null && dev.phonemod.phone.ui.PhoneScreen.mouseDown && System.currentTimeMillis() - holdAt > 420) {
+            holdAt = 0;
+            for (Object[] br : bubbleRects) {
+                float[] r = (float[]) br[1];
+                if (G.in(holdX, holdY, r[0], r[1], r[2], r[3]) && holdY > top && holdY < bottom) {
+                    menuMsg = (PhoneData.Message) br[0];
+                    menuRect = r;
+                    menuAt = System.currentTimeMillis();
+                    swallowRelease = true;
+                    dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.TAP, 0.8f, 0.5f);
+                    break;
+                }
+            }
+        }
+
+        // replying: what you're answering, above the input
+        if (replyTo != null) {
+            g.fill(0, bottom - 16, G.W, 16, Theme.dark() ? 0xF2161618 : 0xF7F2F2F7);
+            g.fill(8, bottom - 13, 2, 10, Theme.BLUE);
+            String who = replyTo.mine ? "yourself" : replyTo.fromName != null ? replyTo.fromName : t.name;
+            g.text(g.ellipsize("Replying to " + who + ": " + previewOf(replyTo), G.W - 40, 0.55f), 14, bottom - 11, Theme.sub(), 0.55f);
+            g.center("\u00d7", G.W - 12, bottom - 13, Theme.sub(), 0.9f);
+            hit(G.W - 22, bottom - 16, 22, 16, () -> replyTo = null);
+        }
 
         // input row (like Messages): emoji button, the field with photo and mic buttons inside it
         g.fill(0, bottom, G.W, G.H - bottom, Theme.bg());
@@ -472,6 +717,7 @@ public final class MessagesApp extends BaseApp {
         }
 
         if (emojiAnim > 0.01f) drawEmoji(g, bottom + 26);
+        if (menuMsg != null) drawMenu(g, t);
     }
 
     /** recording a voice message: cancel, the live waveform, the time and the stop (send) button */
@@ -650,6 +896,7 @@ public final class MessagesApp extends BaseApp {
 
     @Override
     public boolean mouseDragged(double x, double y, double dx, double dy) {
+        if (Math.abs(x - holdX) + Math.abs(y - holdY) > 4) holdAt = 0;
         if (emojiOpen && y > G.H - EMOJI_H) {
             emojiScroll -= (float) dy;
             super.mouseDragged(x, y, 0, 0); // still counts as movement so it isn't a tap

@@ -1,4 +1,0 @@
-net.minecraft.client.renderer.LevelRenderer
-net.minecraft.client.renderer.LightTexture
-list:net.minecraft.client.renderer.LevelRenderer\$
-net.minecraft.client.multiplayer.ClientLevel

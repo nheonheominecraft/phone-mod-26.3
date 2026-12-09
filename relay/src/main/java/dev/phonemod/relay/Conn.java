@@ -306,7 +306,14 @@ final class Conn {
         if (to == null || id == null) return;
         JsonObject ack = msg("sent");
         ack.addProperty("id", id);
-        if (!relay.store.areContacts(uuid, to)) {
+        boolean group = f.json().has("group");
+        if (group && !relay.store.areContacts(uuid, to) && !relay.store.shareContact(uuid, to)) {
+            // a group member you have nothing to do with: they just don't get it from you
+            ack.addProperty("ok", true);
+            send(ack, null);
+            return;
+        }
+        if (!group && !relay.store.areContacts(uuid, to)) {
             ack.addProperty("ok", false);
             ack.addProperty("text", "You can only text your contacts.");
             send(ack, null);
@@ -328,6 +335,13 @@ final class Conn {
         m.addProperty("ts", System.currentTimeMillis());
         m.addProperty("img", f.data().length > 0);
         if (f.json().has("voice")) m.addProperty("voice", f.json().get("voice").getAsInt());
+        // group chats, replies and tapbacks ride along
+        for (String k : new String[]{"group", "gname", "reply", "react", "emoji"}) {
+            String v = f.str(k);
+            if (v != null && v.length() <= 200) m.addProperty(k, v);
+        }
+        if (f.json().has("members") && f.json().get("members").isJsonArray() && f.json().getAsJsonArray("members").size() <= 32)
+            m.add("members", f.json().getAsJsonArray("members"));
         if (relay.online.containsKey(to)) relay.send(to, m, f.data());
         else relay.store.enqueue(to, m.toString(), f.data());
         ack.addProperty("ok", true);

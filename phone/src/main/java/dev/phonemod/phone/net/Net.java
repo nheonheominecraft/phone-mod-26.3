@@ -133,7 +133,46 @@ public final class Net {
     private static void incoming(Frames.Frame f) {
         String from = f.str("from");
         String name = f.str("fromName");
+        String group = f.str("group");
+        String threadId = group != null ? "g:" + group : from;
+        PhoneData d0 = PhoneData.get();
+        if (group != null) {
+            // a group chat: make sure we know it and who's in it
+            PhoneData.Thread gt = d0.thread(threadId, null);
+            String gname = f.str("gname");
+            if (gname != null && !gname.isBlank()) gt.name = gname;
+            java.util.List<String> mem = new java.util.ArrayList<>();
+            String me = me();
+            if (f.json().has("members")) for (JsonElement e : f.json().getAsJsonArray("members")) {
+                String u = e.getAsString();
+                if (!u.equals(me) && !mem.contains(u)) mem.add(u);
+            }
+            if (!mem.contains(from)) mem.add(from);
+            gt.members = mem;
+            if (gt.name == null || gt.name.equals("Unknown")) gt.name = "Group";
+            memberNames.put(from, name);
+        }
+        if (f.str("react") != null) {
+            // a tapback on one of the messages
+            PhoneData.Thread t = d0.thread(threadId, group != null ? null : name);
+            String target = f.str("react"), emoji = f.str("emoji");
+            for (PhoneData.Message old : t.messages) {
+                if (!old.id.equals(target)) continue;
+                if (old.reactions == null) old.reactions = new java.util.HashMap<>();
+                if (emoji == null || emoji.isEmpty()) old.reactions.remove(from); else old.reactions.put(from, emoji);
+                d0.save();
+                if (emoji != null && !emoji.isEmpty() && old.mine && !(MessagesApp.INSTANCE != null && MessagesApp.INSTANCE.isReading(threadId))) {
+                    String what = old.voice != null ? "a voice message" : old.image != null && (old.text == null || old.text.isEmpty()) ? "a photo" : "\u201c" + old.text + "\u201d";
+                    Phone.get().notify(group != null ? t.name : name, (group != null ? name + " " : "") + "reacted " + emoji + " to " + what,
+                        UUID.fromString(from), "messages", () -> { Phone.get().open("messages"); MessagesApp.INSTANCE.openThread(threadId); });
+                }
+                break;
+            }
+            return;
+        }
         PhoneData.Message m = new PhoneData.Message();
+        m.replyTo = f.str("reply");
+        if (group != null) { m.from = from; m.fromName = name; }
         m.id = f.str("id");
         m.mine = false;
         m.text = f.str("text");
@@ -155,22 +194,22 @@ public final class Net {
             });
         }
         PhoneData d = PhoneData.get();
-        PhoneData.Thread t = d.thread(from, name);
+        PhoneData.Thread t = d.thread(threadId, group != null ? null : name);
         for (PhoneData.Message old : t.messages) if (old.id.equals(m.id)) return; // duplicate
         t.typingUntil = 0;
         t.messages.add(m);
-        boolean reading = MessagesApp.INSTANCE != null && MessagesApp.INSTANCE.isReading(from);
+        boolean reading = MessagesApp.INSTANCE != null && MessagesApp.INSTANCE.isReading(threadId);
         if (!reading) t.unread++;
         d.save();
         if (!reading) {
             String body = m.voice != null ? "Voice message" : m.image != null && (m.text == null || m.text.isEmpty()) ? "Sent a photo" : m.text;
-            Phone.get().notify(name, body, UUID.fromString(from), "messages", () -> {
+            Phone.get().notify(group != null ? t.name : name, group != null ? name + ": " + body : body, UUID.fromString(from), "messages", () -> {
                 Phone.get().open("messages");
-                MessagesApp.INSTANCE.openThread(from);
+                MessagesApp.INSTANCE.openThread(threadId);
             });
         } else {
             dev.phonemod.phone.Sounds.notifySound(0.6f);
-            Net.read(from, m.ts);
+            if (group == null) Net.read(from, m.ts);
         }
     }
 
@@ -222,7 +261,7 @@ public final class Net {
 
     /** tells them you're typing (sent at most every few seconds) or that you stopped */
     public static void typing(String to, boolean on) {
-        if (to == null) return;
+        if (to == null || to.startsWith("g:")) return;
         long now = System.currentTimeMillis();
         Long last = typingSent.get(to);
         if (on && last != null && last > 0 && now - last < 4000) return;
@@ -238,6 +277,7 @@ public final class Net {
 
     /** tells them you've read their messages up to ts */
     public static void read(String to, long ts) {
+        if (to == null || to.startsWith("g:")) return;
         Long last = readSent.get(to);
         if (last != null && last >= ts) return;
         readSent.put(to, ts);
@@ -296,15 +336,82 @@ public final class Net {
 
     private static void transmit(String to, PhoneData.Message m, byte[] image) {
         JsonObject o = RelayClient.msg("msg");
-        o.addProperty("to", to);
         o.addProperty("id", m.id);
         o.addProperty("text", m.text == null ? "" : m.text);
         if (m.voice != null) o.addProperty("voice", m.voiceMs);
-        if (!RelayClient.get().send(o, image)) {
+        if (m.replyTo != null) o.addProperty("reply", m.replyTo);
+        if (!sendTo(to, o, image)) {
             m.state = 2;
             m.error = "Not delivered: no connection";
         }
         PhoneData.get().save();
+    }
+
+    /** names of people seen in group chats (who may not be your contacts) */
+    public static final java.util.Map<String, String> memberNames = new java.util.HashMap<>();
+
+    public static String me() {
+        var u = net.minecraft.client.Minecraft.getInstance().getUser().getProfileId();
+        return u == null ? "" : u.toString();
+    }
+
+    /** sends a frame to a person, or to everyone in a group chat ("g:..." ids) */
+    private static boolean sendTo(String to, JsonObject o, byte[] data) {
+        PhoneData.Thread t = PhoneData.get().threads.get(to);
+        if (t == null || !t.group()) {
+            o.addProperty("to", to);
+            return RelayClient.get().send(o, data);
+        }
+        com.google.gson.JsonArray mem = new com.google.gson.JsonArray();
+        mem.add(me());
+        for (String u : t.members) mem.add(u);
+        boolean ok = true;
+        for (String u : t.members) {
+            JsonObject c = o.deepCopy();
+            c.addProperty("to", u);
+            c.addProperty("group", to.substring(2));
+            c.addProperty("gname", t.name == null ? "" : t.name);
+            c.add("members", mem);
+            ok &= RelayClient.get().send(c, data);
+        }
+        return ok;
+    }
+
+    /** a tapback on a message (the same emoji again takes it off) */
+    public static void react(String thread, PhoneData.Message target, String emoji) {
+        if (target.reactions == null) target.reactions = new java.util.HashMap<>();
+        boolean off = emoji.equals(target.reactions.get("me"));
+        if (off) target.reactions.remove("me"); else target.reactions.put("me", emoji);
+        JsonObject o = RelayClient.msg("msg");
+        o.addProperty("id", UUID.randomUUID().toString());
+        o.addProperty("text", "");
+        o.addProperty("react", target.id);
+        o.addProperty("emoji", off ? "" : emoji);
+        sendTo(thread, o, null);
+        PhoneData.get().save();
+    }
+
+    /** starts a group chat with these contacts */
+    public static String newGroup(String name, java.util.List<String> members) {
+        String id = "g:" + UUID.randomUUID().toString().substring(0, 13);
+        PhoneData.Thread t = PhoneData.get().thread(id, name == null || name.isBlank() ? null : name);
+        t.members = new java.util.ArrayList<>(members);
+        if (t.name == null || t.name.equals("Unknown")) {
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (String u : members) names.add(PhoneData.get().nameOf(u));
+            t.name = String.join(", ", names);
+        }
+        PhoneData.get().save();
+        return id;
+    }
+
+    /** text with a reply to another message */
+    public static void sendReply(String to, String text, String replyTo) {
+        typing(to, false);
+        PhoneData.Message m = newMine(to);
+        m.text = text;
+        m.replyTo = replyTo;
+        transmit(to, m, null);
     }
 
     /** retry a failed message */
