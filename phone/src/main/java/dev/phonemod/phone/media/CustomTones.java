@@ -166,30 +166,29 @@ public final class CustomTones {
         return wav(f);
     }
 
-    /** AAC sound out of an MP4 / M4A file (JAAD) */
+    /** AAC sound out of an MP4 / M4A file: our own small MP4 reader finds the frames, JAAD decodes them */
     private static Pcm mp4(Path f) throws Exception {
+        Mp4Audio a = Mp4Audio.read(f);
+        var dec = new net.sourceforge.jaad.aac.Decoder(a.config());
+        var buf = new net.sourceforge.jaad.aac.SampleBuffer();
+        buf.setBigEndian(false);
+        ShortCollector out = new ShortCollector();
+        int rate = 0, ch = 0;
         try (var raf = new java.io.RandomAccessFile(f.toFile(), "r")) {
-            var container = new net.sourceforge.jaad.mp4.MP4Container(raf);
-            var tracks = container.getMovie().getTracks(net.sourceforge.jaad.mp4.api.AudioTrack.AudioCodec.AAC);
-            if (tracks.isEmpty()) throw new IllegalArgumentException("no AAC sound in this file");
-            var track = (net.sourceforge.jaad.mp4.api.AudioTrack) tracks.get(0);
-            var dec = new net.sourceforge.jaad.aac.Decoder(track.getDecoderSpecificInfo());
-            var buf = new net.sourceforge.jaad.aac.SampleBuffer();
-            buf.setBigEndian(false);
-            ShortCollector out = new ShortCollector();
-            int rate = 0, ch = 0;
-            while (track.hasMoreFrames()) {
-                var frame = track.readNextFrame();
-                try { dec.decodeFrame(frame.getData(), buf); } catch (Exception e) { continue; }
+            for (int i = 0; i < a.offsets().length; i++) {
+                byte[] frame = new byte[a.sizes()[i]];
+                raf.seek(a.offsets()[i]);
+                raf.readFully(frame);
+                try { dec.decodeFrame(frame, buf); } catch (Exception e) { continue; }
                 rate = buf.getSampleRate();
                 ch = buf.getChannels();
                 byte[] b = buf.getData();
-                for (int i = 0; i + 1 < b.length; i += 2) out.add((short) ((b[i] & 0xFF) | (b[i + 1] << 8)));
+                for (int k = 0; k + 1 < b.length; k += 2) out.add((short) ((b[k] & 0xFF) | (b[k + 1] << 8)));
                 if (rate > 0 && out.size() > MAX_SECONDS * rate * ch) break;
             }
-            if (rate == 0) throw new IllegalArgumentException("no sound decoded");
-            return new Pcm(out.toArray(), rate, ch);
         }
+        if (rate == 0) throw new IllegalArgumentException("no sound decoded");
+        return new Pcm(out.toArray(), rate, ch);
     }
 
     private static Pcm mp3(Path f) throws Exception {
@@ -228,7 +227,7 @@ public final class CustomTones {
                 pcm.get(s, 0, max);
                 return new Pcm(s, rate.get(0), ch.get(0));
             } finally {
-                org.lwjgl.system.libc.LibCStdlib.free(pcm);
+                org.lwjgl.system.MemoryUtil.memFree(pcm);
             }
         } finally {
             org.lwjgl.system.MemoryUtil.memFree(data);
