@@ -34,6 +34,9 @@ public final class VoiceNotes {
 
     public static boolean recording() { return recording; }
 
+    /** test only: show the recording bar without a microphone */
+    public static void fakeRecording(boolean on) { recording = on; recStart = System.currentTimeMillis() - 2300; }
+
     public static long recordedMs() { return recording ? System.currentTimeMillis() - recStart : 0; }
 
     public static String error() { return error; }
