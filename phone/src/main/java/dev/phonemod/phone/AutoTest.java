@@ -249,7 +249,8 @@ public final class AutoTest {
             log("video msg state=" + lm.state + " error=" + lm.error + " video=" + lm.video + " image=" + lm.image); }, null, 30, 0);
         step(null, mc -> { var v = firstVideo(); if (v != null) dev.phonemod.phone.net.GramClient.post(v, "first reel", false); }, null, 100, 0);
         step(null, mc -> { Phone.get().goHome(); Phone.get().open("gram"); dev.phonemod.phone.net.GramClient.refresh(); }, null, 60, 0);
-        step(null, mc -> log("reels: " + dev.phonemod.phone.net.GramClient.reels().size()), null, 1, 0);
+        step(null, mc -> { log("reels: " + dev.phonemod.phone.net.GramClient.reels().size());
+            for (var m : PhoneData.get().thread(BOB, null).messages) if (m.videoMs > 0) log("video msg state=" + m.state + " error=" + m.error + " video=" + m.video); }, null, 1, 0);
         step("113_instacraft_feed", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testFeed(), null, 60, 0);
         step("114_reels", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testReels(), null, 80, 0);
         step("115_explore", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testExplore(), null, 30, 0);
