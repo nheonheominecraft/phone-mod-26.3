@@ -115,7 +115,10 @@ public final class PhoneScreenTexture extends AbstractTexture {
             state.reset();
             GuiGraphics gg = new GuiGraphics(mc, state, -1, -1);
             float pt = delta.getGameTimeDeltaPartialTick(false);
+            boolean dbg = dumpNext != null;
+            if (dbg) gg.fill(0, 0, 40, 40, 0xFFFF0000);
             PhoneRenderer.renderScreen(gg, k, PhoneHand.mouseX, PhoneHand.mouseY, pt, sideways);
+            if (dbg) gg.fill(50, 0, 90, 40, 0xFF00FF00);
             acc.phone$guiRenderer().render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
             state.reset();
             if (dumpNext != null) {
