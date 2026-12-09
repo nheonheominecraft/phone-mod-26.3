@@ -41,6 +41,9 @@ public final class Json {
             T t = GSON.fromJson(Files.readString(file), type);
             return t == null ? fallback : t;
         } catch (Exception e) {
+            // keep the unreadable file instead of letting the next save write over it
+            System.err.println("[phone] could not read " + file + ": " + e);
+            try { Files.copy(file, file.resolveSibling(file.getFileName() + ".broken-" + System.currentTimeMillis())); } catch (Exception ignored) {}
             return fallback;
         }
     }

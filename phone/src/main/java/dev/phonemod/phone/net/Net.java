@@ -26,8 +26,19 @@ public final class Net {
         PhoneData d = PhoneData.get();
         switch (f.type()) {
             case "welcome" -> {
+                java.util.Set<String> before = new java.util.HashSet<>(d.contacts.keySet());
                 d.contacts.clear();
                 for (JsonElement e : f.json().getAsJsonArray("contacts")) put(d.contacts, e.getAsJsonObject());
+                // contacts this phone remembers but the relay has forgotten (its data was lost or reset):
+                // ask for them back; each pair comes back once both phones have asked
+                before.removeAll(d.contacts.keySet());
+                if (!before.isEmpty()) {
+                    JsonObject r = RelayClient.msg("restore");
+                    com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+                    for (String u : before) arr.add(u);
+                    r.add("uuids", arr);
+                    RelayClient.get().send(r, null);
+                }
                 d.requests.clear();
                 for (JsonElement e : f.json().getAsJsonArray("requests")) put(d.requests, e.getAsJsonObject());
                 d.outgoing.clear();

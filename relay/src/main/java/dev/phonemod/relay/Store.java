@@ -28,6 +28,8 @@ public final class Store {
         public Map<String, List<Queued>> queue = new HashMap<>();
         /** profile picture version (time it was set) per player */
         public Map<String, Long> avatars = new HashMap<>();
+        /** phones saying "this person was my contact" after the relay forgot it: uuid -> who they claim */
+        public Map<String, Set<String>> claims = new HashMap<>();
     }
 
     public static final class Queued {
@@ -48,22 +50,38 @@ public final class Store {
 
     public Store(Path file) {
         this.file = file;
-        if (Files.exists(file)) {
-            try {
-                Type t = new TypeToken<Data>() {}.getType();
-                Data d = GSON.fromJson(Files.readString(file), t);
-                if (d != null) data = d;
-                if (data.names == null) data.names = new HashMap<>();
-                if (data.contacts == null) data.contacts = new HashMap<>();
-                if (data.requests == null) data.requests = new HashMap<>();
-                if (data.queue == null) data.queue = new HashMap<>();
-                if (data.avatars == null) data.avatars = new HashMap<>();
-            } catch (Exception e) {
-                System.err.println("[relay] could not read " + file + ": " + e);
-            }
+        Path bak = file.resolveSibling(file.getFileName() + ".bak");
+        Data d = read(file);
+        if (d == null && Files.exists(bak)) {
+            d = read(bak);
+            if (d != null) System.err.println("[relay] " + file.getFileName() + " was missing or broken: restored from the backup");
         }
+        if (d != null) data = d;
+        if (data.names == null) data.names = new HashMap<>();
+        if (data.contacts == null) data.contacts = new HashMap<>();
+        if (data.requests == null) data.requests = new HashMap<>();
+        if (data.queue == null) data.queue = new HashMap<>();
+        if (data.avatars == null) data.avatars = new HashMap<>();
+        if (data.claims == null) data.claims = new HashMap<>();
+        int links = 0;
+        for (Set<String> c : data.contacts.values()) links += c.size();
+        System.out.println("[relay] loaded " + data.names.size() + " players and " + links / 2 + " contact pairs from " + file.toAbsolutePath());
+        // keep a copy of what loaded fine, in case the main file is ever lost
+        if (d != null) try { Files.copy(file.toAbsolutePath(), bak.toAbsolutePath(), StandardCopyOption.REPLACE_EXISTING); } catch (Exception ignored) {}
         saver.scheduleWithFixedDelay(this::saveIfDirty, 5, 5, TimeUnit.SECONDS);
         Runtime.getRuntime().addShutdownHook(new Thread(this::saveIfDirty));
+    }
+
+    private static Data read(Path f) {
+        if (!Files.exists(f)) return null;
+        try {
+            Type t = new TypeToken<Data>() {}.getType();
+            return GSON.fromJson(Files.readString(f), t);
+        } catch (Exception e) {
+            System.err.println("[relay] could not read " + f + ": " + e);
+            try { Files.copy(f, f.resolveSibling(f.getFileName() + ".broken-" + System.currentTimeMillis())); } catch (Exception ignored) {}
+            return null;
+        }
     }
 
     public void flush() { saveIfDirty(); }
@@ -162,9 +180,29 @@ public final class Store {
         touch();
     }
 
+    /**
+     * a phone remembers b as a contact but the relay doesn't (its data was lost): links them once
+     * both phones have said so. @return true if that linked them just now
+     */
+    public synchronized boolean claim(String a, String b) {
+        if (a.equals(b) || areContacts(a, b)) return false;
+        Set<String> back = data.claims.get(b);
+        if (back != null && back.remove(a)) {
+            if (back.isEmpty()) data.claims.remove(b);
+            Set<String> mine = data.claims.get(a);
+            if (mine != null) { mine.remove(b); if (mine.isEmpty()) data.claims.remove(a); }
+            link(a, b);
+            return true;
+        }
+        if (data.claims.computeIfAbsent(a, k -> new HashSet<>()).add(b)) touch();
+        return false;
+    }
+
     public synchronized void unlink(String a, String b) {
         Set<String> s = data.contacts.get(a); if (s != null) s.remove(b);
         s = data.contacts.get(b); if (s != null) s.remove(a);
+        s = data.claims.get(a); if (s != null) s.remove(b);
+        s = data.claims.get(b); if (s != null) s.remove(a);
         touch();
     }
 

@@ -196,6 +196,7 @@ final class Conn {
                 case "decline" -> { String from = f.str("uuid"); if (from != null) relay.store.clearRequest(from, uuid); }
                 case "cancel" -> { String to = f.str("uuid"); if (to != null) relay.store.clearRequest(uuid, to); }
                 case "remove" -> onRemove(f);
+                case "restore" -> onRestore(f);
                 case "msg" -> onMessage(f);
                 case "call" -> onCall(f);
                 case "answer" -> onAnswer(f);
@@ -295,6 +296,20 @@ final class Conn {
         JsonObject b = msg("contact_added");
         b.add("person", relay.person(uuid));
         relay.send(other, b, null);
+    }
+
+    /** the phone still has contacts the relay forgot: each pair is linked again once both phones say so */
+    private void onRestore(Frames.Frame f) {
+        if (!f.json().has("uuids") || !f.json().get("uuids").isJsonArray()) return;
+        var arr = f.json().getAsJsonArray("uuids");
+        if (arr.size() > 500) return;
+        int n = 0;
+        for (var e : arr) {
+            String other = e.getAsString();
+            if (other.length() > 40 || !other.matches("[0-9a-f-]+")) continue;
+            if (relay.store.claim(uuid, other)) { link(other); n++; }
+        }
+        if (n > 0) System.out.println("[relay] restored " + n + " contacts for " + name);
     }
 
     private void onRemove(Frames.Frame f) {
