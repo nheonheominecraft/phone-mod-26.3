@@ -301,6 +301,20 @@ public final class G {
         image(pic, x, y, size, size, 128, 128);
     }
 
+    /** a player's picture as a rounded square (call screens), with initials while it loads */
+    public void faceSquare(UUID uuid, String name, int x, int y, int size) {
+        Identifier pic = dev.phonemod.phone.media.Avatars.square(uuid);
+        if (pic == null) {
+            int hue = name == null ? 0 : Math.abs(name.hashCode());
+            round(x, y, size, size, Math.max(2, size / 7), 0xFF000000 | java.awt.Color.HSBtoRGB((hue % 360) / 360f, 0.45f, 0.75f));
+            String ini = name == null || name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
+            float ts = size / 13f;
+            center(ini, x + size / 2f, y + size / 2f - 4 * ts, 0xFFFFFFFF, ts);
+            return;
+        }
+        image(pic, x, y, size, size, 128, 128);
+    }
+
     // ---------- clipping ----------
 
     public void clip(int x, int y, int w, int h) { g.enableScissor(x, y, x + w, y + h); }

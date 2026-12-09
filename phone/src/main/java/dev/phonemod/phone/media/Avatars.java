@@ -35,8 +35,11 @@ public final class Avatars {
         final DynImage img;
         String key = "";
         boolean busy;
-        Round(UUID id) { img = new DynImage("face_" + id.toString().substring(0, 8), true); }
+        Round(UUID id) { this(id, "face_"); }
+        Round(UUID id, String prefix) { img = new DynImage(prefix + id.toString().substring(0, 8), true); }
     }
+
+    private static final Map<UUID, Round> SQUARE = new ConcurrentHashMap<>();
 
     private Avatars() {}
 
@@ -141,9 +144,14 @@ public final class Avatars {
     // ---------- the round texture ----------
 
     /** a round picture for this player, or null while nothing is loaded yet */
-    public static Identifier round(UUID id) {
+    public static Identifier round(UUID id) { return pic(id, false); }
+
+    /** the same picture as a rounded square (call screens) */
+    public static Identifier square(UUID id) { return pic(id, true); }
+
+    private static Identifier pic(UUID id, boolean square) {
         if (id == null) return null;
-        Round r = ROUND.computeIfAbsent(id, Round::new);
+        Round r = square ? SQUARE.computeIfAbsent(id, u -> new Round(u, "sq_")) : ROUND.computeIfAbsent(id, Round::new);
         Pending custom = CUSTOM.get(id.toString());
         Skins.Skin skin = custom == null ? Skins.get(id) : null;
         String key = custom != null ? "c" + custom.version : skin != null ? "s" : "";
@@ -153,7 +161,8 @@ public final class Avatars {
             int[] src = custom != null ? custom.px : null;
             int[] skinPx = skin != null ? skin.pixels : null;
             Images.WORKER.submit(() -> {
-                int[] out = src != null ? mask(src) : mask(face(skinPx));
+                int[] raw = src != null ? src : face(skinPx);
+                int[] out = square ? roundedSquare(raw) : mask(raw);
                 Minecraft.getInstance().execute(() -> {
                     r.img.set(out, SIZE, SIZE);
                     r.key = k;
@@ -175,6 +184,22 @@ public final class Avatars {
                 int hat = skin[(8 + sy) * 64 + 40 + sx];
                 if ((hat >>> 24) > 16) c = hat | 0xFF000000;
                 out[y * SIZE + x] = c;
+            }
+        }
+        return out;
+    }
+
+    /** rounds the corners of a square picture a little */
+    private static int[] roundedSquare(int[] px) {
+        int[] out = new int[SIZE * SIZE];
+        float r = SIZE * 0.14f;
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                float cx = Math.max(r, Math.min(SIZE - r, x + 0.5f)), cy = Math.max(r, Math.min(SIZE - r, y + 0.5f));
+                float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
+                float a = Math.max(0, Math.min(1, r - (float) Math.sqrt(dx * dx + dy * dy) + 0.5f));
+                int p = px[y * SIZE + x];
+                out[y * SIZE + x] = ((int) (a * 255) << 24) | (p & 0xFFFFFF);
             }
         }
         return out;

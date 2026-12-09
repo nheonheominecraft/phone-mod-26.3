@@ -180,6 +180,28 @@ public final class AutoTest {
         step(null, mc -> { dev.phonemod.phone.apps.LockApp.drag = 0; Phone.get().unlock(); }, null, 15, 0);
         step("65_settings_quality", mc -> { Phone.get().goHome(); Phone.get().open("settings"); }, null, 20, 0);
         step(null, mc -> { mc.setScreen(null); Phone.get().goHome(); }, null, 10, 0);
+        // ---- calls: incoming banner, in-call pill, call ended ----
+        step(null, mc -> { mc.setScreen(null); Phone.get().putAway(); }, null, 20, 0);
+        step("70_ring_hud", mc -> fakeCall("ring", "c1"), null, 25, 0);
+        step("71_ring_phone", mc -> { Phone.get().takeOut(); Phone.get().unlock(); Phone.get().focus(); Phone.get().open(dev.phonemod.phone.apps.CallApp.INSTANCE); }, null, 30, 0);
+        step("72_call_active", mc -> { dev.phonemod.phone.call.CallManager.get().answer(); fakeCall("answered", "c1"); }, null, 30, 0);
+        step("73_call_pill", mc -> { mc.setScreen(null); Phone.get().putAway(); }, null, 40, 0);
+        step("74_call_ended_pill", mc -> fakeCall("hangup", "c1"), null, 8, 0);
+        step(null, mc -> {}, null, 60, 0);
+        step(null, mc -> fakeCall("ring", "c2"), null, 10, 0);
+        step(null, mc -> { dev.phonemod.phone.call.CallManager.get().answer(); fakeCall("answered", "c2"); }, null, 10, 0);
+        step(null, mc -> { Phone.get().takeOut(); Phone.get().focus(); Phone.get().goHome(); Phone.get().open("notes"); }, null, 25, 0);
+        step("75_call_ended_screen", mc -> fakeCall("hangup", "c2"), null, 20, 0);
+        step(null, mc -> {}, null, 60, 0);
+        // ---- performance mode on the phone ----
+        step("76_perf_focus", mc -> { Settings.get().performance = true; Phone.get().goHome(); Phone.get().open("settings"); }, null, 25, 0);
+        step("77_perf_held", mc -> mc.setScreen(null), null, 20, 0);
+        step(null, mc -> { Settings.get().performance = false; Phone.get().focus(); Phone.get().goHome(); }, null, 20, 0);
+        step(null, mc -> { Phone.get().open("notes"); }, null, 10, 0);
+        step(null, mc -> { Phone.get().goHome(); Phone.get().open("weather"); }, null, 10, 0);
+        step("78_switcher", mc -> { Phone.get().goHome(); dev.phonemod.phone.ui.Switcher.show(); }, null, 30, 0);
+        step(null, mc -> dev.phonemod.phone.ui.Switcher.close(null), null, 20, 0);
+        step(null, mc -> { mc.setScreen(null); Phone.get().goHome(); }, null, 10, 0);
         step("40_look_down", mc -> mc.player.setXRot(50), null, 10, 0);
         step("41_third_person", mc -> { mc.player.setXRot(5); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 20, 0);
         step("41b_third_person_use", mc -> { mc.player.setYRot(mc.player.getYRot() + 40); Phone.get().focus(); }, null, 20, 0);
@@ -219,6 +241,16 @@ public final class AutoTest {
             }
         }
         log("button not found: " + key);
+    }
+
+    private static void fakeCall(String type, String id) {
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        o.addProperty("t", type);
+        o.addProperty("callId", id);
+        o.addProperty("from", BOB);
+        o.addProperty("fromName", "Notch");
+        o.addProperty("video", true);
+        dev.phonemod.phone.call.CallManager.get().handle(new dev.phonemod.phone.net.Frames.Frame(o, new byte[0]));
     }
 
     private static void log(String s) { System.out.println("[phone-autotest] " + s); }

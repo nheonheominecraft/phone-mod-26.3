@@ -603,11 +603,13 @@ public final class MessagesApp extends BaseApp {
             if (l.m.reactions != null && !l.m.reactions.isEmpty()) {
                 // tapback badges on the bubble's top corner
                 int bwid = Math.max(l.bw, l.imgW);
-                int rx = mine ? G.W - 8 - bwid - 6 : 8 + bwid - 10;
-                int ry = by + l.pre - 9;
                 java.util.LinkedHashSet<String> ems = new java.util.LinkedHashSet<>(l.m.reactions.values());
                 int bwidth = 8 + ems.size() * 10;
-                if (mine) rx = Math.max(2, rx - (bwidth - 16));
+                // over the bubble's inner top corner (the side facing the middle of the screen)
+                int left = mine ? G.W - 8 - bwid : 8, right = left + bwid;
+                int rx = mine ? left + 14 - bwidth : right - 14;
+                rx = Math.max(2, Math.min(G.W - 2 - bwidth, rx));
+                int ry = by + l.pre - 8;
                 g.round(rx - 1, ry - 1, bwidth + 2, 14, 7, Theme.bg());
                 g.round(rx, ry, bwidth, 12, 6, l.m.reactions.containsKey("me") ? Theme.BLUE : (Theme.dark() ? 0xFF3A3A3C : 0xFFE9E9EB));
                 int ex = rx + 4;

@@ -31,17 +31,25 @@ public final class CallApp extends BaseApp {
             g.cover(remote.id, 0, 0, G.W, G.H, remote.width(), remote.height());
             g.fill(0, 0, G.W, 60, 0x55000000);
         } else {
+            // dark, like the iPhone's call screen over a blurred lock screen
             for (int y = 0; y < G.H; y += 4) {
                 float t = y / (float) G.H;
-                int c = lerp(0xFF2C3E50, 0xFF0B0B10, t);
-                g.fill(0, y, G.W, 4, c);
+                g.fill(0, y, G.W, 4, lerp(0xFF2A2E37, 0xFF15171C, t));
             }
-            if (cm.video() || cm.state() != CallManager.State.ACTIVE) g.face(peer, cm.peerName(), G.W / 2 - 34, 110, 68);
-            else g.face(peer, cm.peerName(), G.W / 2 - 34, 110, 68);
+            // the picture breathes gently while it rings
+            float pulse = cm.state() == CallManager.State.INCOMING || cm.state() == CallManager.State.OUTGOING
+                ? 1f + 0.025f * (float) Math.sin(System.currentTimeMillis() / 260.0) : 1f;
+            int sz = Math.round(76 * pulse);
+            if (cm.state() == CallManager.State.ENDED) {
+                // fades out a little as it closes
+                float a = Math.min(1f, (System.currentTimeMillis() - cm.stateSince()) / 1800f);
+                sz = Math.round(76 * (1f - 0.06f * a));
+            }
+            g.faceSquare(peer, cm.peerName(), G.W / 2 - sz / 2, 96 + (76 - sz) / 2, sz);
         }
 
-        g.center(g.ellipsize(cm.peerName(), G.W - 70, 1.1f), G.W / 2f, 26, 0xFFFFFFFF, 1.1f);
-        g.center(statusText(cm), G.W / 2f, 40, 0xDDFFFFFF, 0.7f);
+        g.center(g.ellipsize(cm.peerName(), G.W - 40, 1.25f), G.W / 2f, 34, 0xFFFFFFFF, 1.25f);
+        g.center(statusText(cm), G.W / 2f, 52, 0xDDFFFFFF, 0.7f);
         if (cm.peerMuted() && cm.state() == CallManager.State.ACTIVE) g.center("muted", G.W / 2f, 50, 0xFFFF9F0A, 0.6f);
         String mic = cm.micProblem();
         if (mic != null && cm.state() == CallManager.State.ACTIVE) g.center(mic, G.W / 2f, 58, 0xFFFF6B6B, 0.6f);
@@ -53,9 +61,8 @@ public final class CallApp extends BaseApp {
         }
 
         if (cm.state() == CallManager.State.INCOMING) {
-            g.center(cm.video() ? "FaceTime Video..." : "Incoming call...", G.W / 2f, 196, 0xCCFFFFFF, 0.75f);
-            circleButton(g, 45, G.H - 70, 22, Theme.RED, "decline", "Decline", cm::decline);
-            circleButton(g, G.W - 45, G.H - 70, 22, Theme.GREEN, "accept", "Accept", cm::answer);
+            circleButton(g, 42, G.H - 58, 23, Theme.RED, "decline", "Decline", cm::decline);
+            circleButton(g, G.W - 42, G.H - 58, 23, Theme.GREEN, cm.video() ? "camera" : "accept", "Accept", cm::answer);
             return;
         }
         if (cm.state() == CallManager.State.ENDED) {
@@ -136,10 +143,10 @@ public final class CallApp extends BaseApp {
 
     private String statusText(CallManager cm) {
         return switch (cm.state()) {
-            case OUTGOING -> cm.video() ? "FaceTime..." : "calling...";
-            case INCOMING -> "";
+            case OUTGOING -> cm.video() ? "FaceTime Video..." : "calling...";
+            case INCOMING -> cm.video() ? "FaceTime Video" : "Phone Call";
             case ACTIVE -> cm.durationText();
-            case ENDED -> cm.endText() == null ? "Call ended" : cm.endText();
+            case ENDED -> cm.endText() == null || cm.endText().equals("Call ended") ? "Call Ended" : cm.endText();
             default -> "";
         };
     }

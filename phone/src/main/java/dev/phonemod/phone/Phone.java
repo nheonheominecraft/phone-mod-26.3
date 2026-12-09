@@ -149,6 +149,7 @@ public final class Phone {
         }
         if (fromHome && anim != Anim.UNLOCK) {
             startAnim(Anim.OPEN, app); // grows out of its icon
+            Sounds.play(Sounds.OPEN, 1f, 0.35f);
         } else {
             openAnim = openAnimPrev = 0f;
         }
@@ -219,6 +220,7 @@ public final class Phone {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof PhoneScreen) mc.setScreen(null);
         if (mode != Mode.AWAY) {
+            dev.phonemod.phone.call.CallManager.get().phoneAway();
             playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.2f, 0.5f);
             Sounds.play(Sounds.LOCK, 1f, 0.7f);
         }

@@ -134,6 +134,19 @@ public final class CallManager {
         end(state == State.ACTIVE ? "Call ended" : "Cancelled", true);
     }
 
+    /** the phone went in your pocket: FaceTime stops sending your picture (the call keeps going) */
+    public void phoneAway() {
+        if ((state == State.ACTIVE || state == State.OUTGOING) && camOn) {
+            camOn = false;
+            updateFeed();
+            applyCameraView();
+            sendState();
+        }
+    }
+
+    /** when the call ended (for the "Call Ended" pill) */
+    public long stateSince() { return stateSince; }
+
     public void toggleMute() { muted = !muted; if (audio != null) audio.setMuted(muted); sendState(); }
 
     public void toggleSpeaker() { speaker = !speaker; if (audio != null) audio.setVolume(speaker ? 1.8f : 1f); }
@@ -245,7 +258,7 @@ public final class CallManager {
         } else if (state == State.OUTGOING) {
             if (ringTicks++ % 80 == 0) { dev.phonemod.phone.Sounds.stop(ringing); ringing = null; ring(false); }
         } else if (state == State.ENDED) {
-            if (System.currentTimeMillis() - stateSince > 1800) {
+            if (System.currentTimeMillis() - stateSince > 2200) {
                 state = State.IDLE;
                 if (Phone.get().current() == CallApp.INSTANCE) Phone.get().back();
             }
@@ -332,6 +345,10 @@ public final class CallManager {
         State before = state;
         setState(State.ENDED);
         applyCameraView();
+        // the call ended while the phone is out in another app: show "Call Ended" for a moment
+        Phone ph = Phone.get();
+        if ((before == State.ACTIVE || before == State.OUTGOING) && ph.mode() != Phone.Mode.AWAY && ph.current() != CallApp.INSTANCE)
+            ph.open(CallApp.INSTANCE);
         if (before == State.INCOMING && !local && Phone.get().current() != CallApp.INSTANCE) state = State.IDLE;
     }
 

@@ -152,18 +152,69 @@ public final class PhoneMod implements ClientModInitializer {
         incomingCallHud(g, g.guiWidth());
     }
 
+    private static long ringShownAt;
+
     private static void incomingCallHud(GuiGraphics gg, int w) {
         CallManager cm = CallManager.get();
-        if (cm.state() != CallManager.State.INCOMING || Phone.get().mode() == Phone.Mode.FOCUS) return;
+        Phone phone = Phone.get();
         var pose = gg.pose();
-        pose.pushMatrix();
-        pose.translate(w / 2f - 90, 6);
+        long now = System.currentTimeMillis();
+        // someone's calling and the phone isn't up: a white banner drops in (like iOS)
+        if (cm.state() == CallManager.State.INCOMING && phone.mode() != Phone.Mode.FOCUS) {
+            if (ringShownAt == 0) ringShownAt = now;
+            float t = Math.min(1f, (now - ringShownAt) / 380f);
+            float u = t - 1, e = 1 + 2.2f * u * u * u + 1.2f * u * u;
+            int bw = Math.min(250, w - 20), bh = 34;
+            pose.pushMatrix();
+            pose.translate(w / 2f - bw / 2f, 6 - (1 - e) * 50);
+            G g = new G(gg, 1f);
+            g.round(0, 0, bw, bh, 17, 0xF8FFFFFF);
+            g.faceSquare(UUID.fromString(cm.peer()), cm.peerName(), 7, 5, 24);
+            g.text(g.ellipsize(cm.peerName(), bw - 110, 0.9f), 38, 7, 0xFF000000, 0.9f);
+            g.text((cm.video() ? "FaceTime Video" : "Phone Call") + " \u00b7 " + USE_KEY.getTranslatedKeyMessage().getString() + " to answer",
+                38, 20, 0xFF6E6E73, 0.55f);
+            g.circle(bw - 52, bh / 2, 12, 0xFFFF3B30);
+            g.image(Ids.of("textures/ui/decline.png"), bw - 59, bh / 2 - 7, 14, 14, 64, 64);
+            g.circle(bw - 22, bh / 2, 12, 0xFF34C759);
+            g.image(Ids.of(cm.video() ? "textures/ui/camera.png" : "textures/ui/accept.png"), bw - 29, bh / 2 - 7, 14, 14, 64, 64);
+            pose.popMatrix();
+            return;
+        }
+        ringShownAt = 0;
+        if (phone.mode() != Phone.Mode.AWAY) return;
+        // in a call with the phone put away: a green pill at the top of the screen
+        boolean live = cm.state() == CallManager.State.ACTIVE || cm.state() == CallManager.State.OUTGOING;
+        boolean ended = cm.state() == CallManager.State.ENDED && now - cm.stateSince() < 2200 && cm.peer() != null;
+        if (!live && !ended) return;
+        String label = ended ? "Call Ended" : cm.state() == CallManager.State.ACTIVE ? fmtDur(cm) : "Calling";
+        String name = cm.peerName() == null ? "" : cm.peerName();
         G g = new G(gg, 1f);
-        g.round(0, 0, 180, 34, 12, 0xF0101012);
-        g.face(UUID.fromString(cm.peer()), cm.peerName(), 7, 6, 22);
-        g.text(g.ellipsize(cm.peerName(), 110, 0.85f), 35, 7, 0xFFFFFFFF, 0.85f);
-        g.text((cm.video() ? "FaceTime" : "Call") + " - press " + USE_KEY.getTranslatedKeyMessage().getString() + " to answer",
-            35, 19, Theme.GREEN, 0.6f);
-        pose.popMatrix();
+        float ts = 0.8f;
+        int textW = Math.round(g.width(label + "   " + name, ts, false));
+        int pw = textW + 26, ph = 15;
+        float a = ended ? Math.max(0f, 1f - Math.max(0, now - cm.stateSince() - 1600) / 600f) : 1f;
+        int alpha = Math.round(a * 255);
+        int green = ended ? 0xFFFF3B30 : 0xFF34C759;
+        int pillC = (alpha << 24) | (ended ? 0xE5484D : 0x5FD36E) & 0xFFFFFF;
+        int lineC = (Math.round(alpha * 0.9f) << 24) | (green & 0xFFFFFF);
+        int px = w / 2 - pw / 2, py = 4;
+        // the lines on both sides
+        int lineW = Math.min(110, px - 10);
+        if (lineW > 0) {
+            g.round(px - lineW - 4, py + ph / 2 - 1, lineW, 3, 1, lineC);
+            g.round(px + pw + 4, py + ph / 2 - 1, lineW, 3, 1, lineC);
+        }
+        g.round(px - 1, py - 1, pw + 2, ph + 2, 8, (alpha << 24) | 0x2E7D3A);
+        g.round(px, py, pw, ph, 7, pillC);
+        // a dot that gently pulses while the call is live
+        float pulse = ended ? 1f : 0.6f + 0.4f * (float) (0.5 + 0.5 * Math.sin(now / 300.0));
+        g.circle(px + 9, py + ph / 2, 2, (Math.round(alpha * pulse) << 24) | 0xFFFFFF);
+        g.text(label + "   " + name, px + 15, py + 4, (alpha << 24) | 0xFFFFFF, ts);
+    }
+
+    private static String fmtDur(CallManager cm) {
+        String d = cm.durationText();
+        String[] p = d.split(":");
+        try { int m = Integer.parseInt(p[0]); return String.format("%02d:%s", m, p[1]); } catch (Exception e) { return d; }
     }
 }
