@@ -244,7 +244,9 @@ public final class AutoTest {
         step(null, mc -> { Phone.get().back(); Phone.get().goHome(); }, null, 20, 0);
         // ---- videos in Messages and on Instacraft (through the real relay) ----
         step(null, mc -> { var v = firstVideo(); log("video file: " + v); if (v != null) Net.sendVideo(BOB, v); }, null, 80, 0);
-        step("112_msg_video", mc -> { Phone.get().open("messages"); MessagesApp.INSTANCE.openThread(BOB); }, null, 30, 0);
+        step("112_msg_video", mc -> { Phone.get().open("messages"); MessagesApp.INSTANCE.openThread(BOB);
+            var t = PhoneData.get().thread(BOB, null); var lm = t.messages.get(t.messages.size() - 1);
+            log("video msg state=" + lm.state + " error=" + lm.error + " video=" + lm.video + " image=" + lm.image); }, null, 30, 0);
         step(null, mc -> { var v = firstVideo(); if (v != null) dev.phonemod.phone.net.GramClient.post(v, "first reel", false); }, null, 100, 0);
         step(null, mc -> { Phone.get().goHome(); Phone.get().open("gram"); dev.phonemod.phone.net.GramClient.refresh(); }, null, 60, 0);
         step(null, mc -> log("reels: " + dev.phonemod.phone.net.GramClient.reels().size()), null, 1, 0);
