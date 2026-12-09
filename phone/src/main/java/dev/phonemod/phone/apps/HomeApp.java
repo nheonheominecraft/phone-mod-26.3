@@ -171,11 +171,28 @@ public final class HomeApp extends BaseApp {
         }
     }
 
+    private final java.util.Map<String, Float> pressAnim = new java.util.HashMap<>();
+
     private void icon(G g, App app, int x, int y, int mx, int my) {
         rects.put(app.id(), new float[]{x, y, ICON, ICON});
         boolean hover = mx >= x && my >= y && mx < x + ICON && my < y + ICON;
+        // pressing an icon sinks it a little and darkens it; it springs back when you let go
+        boolean down = hover && dev.phonemod.phone.ui.PhoneScreen.mouseDown && Math.abs(offX) < 2 && pull < 0.05f;
+        float p = pressAnim.getOrDefault(app.id(), 0f);
+        p += ((down ? 1f : 0f) - p) * (down ? 0.35f : 0.22f);
+        if (p < 0.005f) p = 0;
+        pressAnim.put(app.id(), p);
+        var ip = g.g.pose();
+        ip.pushMatrix();
+        if (p > 0) {
+            float sc = 1f - 0.1f * p;
+            ip.translate(x + ICON / 2f, y + ICON / 2f);
+            ip.scale(sc, sc);
+            ip.translate(-(x + ICON / 2f), -(y + ICON / 2f));
+        }
         g.image(app.icon(), x, y, ICON, ICON, 128, 128);
-        if (hover) g.round(x, y, ICON, ICON, 8, 0x30000000);
+        if (p > 0) g.round(x, y, ICON, ICON, 9, (int) (p * 70) << 24);
+        ip.popMatrix();
         int badge = badge(app);
         if (badge > 0) {
             String n = badge > 99 ? "99+" : String.valueOf(badge);

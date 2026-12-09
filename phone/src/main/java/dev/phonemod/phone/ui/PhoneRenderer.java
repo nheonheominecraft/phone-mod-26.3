@@ -185,10 +185,13 @@ public final class PhoneRenderer {
         int y = 24;
         for (Phone.Banner b : list) {
             float age = b.age();
-            float slide = Math.min(1f, age * 5f);
+            // drops in with a soft spring, and slides back up when it's done (like iOS)
+            float t = Math.min(1f, age / 0.45f);
+            float u = t - 1;
+            float slide = 1 + 2.2f * u * u * u + 1.2f * u * u;
             float leave = (b.duration / 1000f) - age;
-            if (leave < 0.25f) slide = Math.max(0, leave * 4f);
-            int by = (int) (y - (1 - slide) * 60);
+            if (leave < 0.3f) { float q = Math.max(0, leave / 0.3f); slide = q * q * (3 - 2 * q); }
+            int by = Math.round(y - (1 - slide) * 60);
             drawBanner(g, b, 6, by, G.W - 12);
             y += 40;
         }

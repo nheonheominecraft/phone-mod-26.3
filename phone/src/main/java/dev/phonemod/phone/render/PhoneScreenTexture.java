@@ -74,28 +74,30 @@ public final class PhoneScreenTexture extends AbstractTexture {
             int maxH = Math.min(perf ? 640 : 1140, main.height);
             int n = maxH / (guiScale0 * 19);
             if (n < 1) return;
-            int th = n * 19 * guiScale0, tw = n * 9 * guiScale0;
-            // the GUI's real pixels per unit (the window size isn't always a multiple of the GUI scale):
-            // copy only what was actually drawn, so no strip of old picture shows at the edge
+            // the GUI's real pixels per unit (the window isn't always a multiple of the GUI scale).
+            // Pick the size in real pixels, then copy exactly what got drawn, so the edge never
+            // shows a strip of the old picture
             double ppx = main.width / (double) mc.getWindow().getGuiScaledWidth();
             double ppy = main.height / (double) mc.getWindow().getGuiScaledHeight();
-            tw = Math.min(tw, (int) Math.floor(n * 9 * ppx) - 1);
-            th = Math.min(th, (int) Math.floor(n * 19 * ppy) - 1);
+            int th = n * 19 * guiScale0;
+            float k = (float) (th / (G.H * ppy));
+            int tw = (int) Math.floor(G.W * k * ppx);
+            th = (int) Math.floor(G.H * k * ppy);
             if (th < 40 || tw > main.width || th > main.height) return;
             tex.ensure(tw, th);
 
+            CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
+            // start from black, so anything not drawn is black (not last frame's world)
+            enc.clearColorAndDepthTextures(main.getColorTexture(), 0xFF000000, main.getDepthTexture(), 1.0);
             GameRendererAccessor acc = (GameRendererAccessor) gameRenderer;
             GuiRenderState state = acc.phone$guiRenderState();
             state.reset();
             GuiGraphics gg = new GuiGraphics(mc, state, -1, -1);
-            int guiScale = mc.getWindow().getGuiScale();
-            float k = th / (float) (G.H * guiScale);
             float pt = delta.getGameTimeDeltaPartialTick(false);
             PhoneRenderer.renderScreen(gg, k, PhoneHand.mouseX, PhoneHand.mouseY, pt);
             acc.phone$guiRenderer().render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
             state.reset();
 
-            CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
             int srcY = flipV ? main.height - th : 0;
             enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, srcY, tw, th);
             dev.phonemod.phone.net.Nearby.afterScreen(tex.texture, tw, th);

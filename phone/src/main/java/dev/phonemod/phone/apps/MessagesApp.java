@@ -30,6 +30,8 @@ public final class MessagesApp extends BaseApp {
     private final TextField search = new TextField("Search");
     private int lastCount = -1;
     private boolean emojiOpen;
+    private float emojiAnim;
+    private long emojiStep;
     private float emojiScroll;
     private String emojiJump;
     private final TextField emojiSearch = new TextField("Search Emoji");
@@ -61,6 +63,18 @@ public final class MessagesApp extends BaseApp {
     /** opens the emoji keyboard (used by the in-game test) */
     public void openEmoji() { emojiOpen = true; emojiScroll = 0; }
 
+    /** when each message first showed, for its pop-in */
+    private final java.util.Map<String, Long> seen = new java.util.HashMap<>();
+    private boolean seenAll;
+
+    /** ease out with a little overshoot, like iOS' bubbles */
+    private static float backOut(float t) {
+        t = Math.min(1f, t);
+        float c1 = 1.5f, c3 = c1 + 1;
+        float u = t - 1;
+        return 1 + c3 * u * u * u + c1 * u * u;
+    }
+
     public void openThread(String uuid) {
         thread = uuid;
         view = View.THREAD;
@@ -70,6 +84,8 @@ public final class MessagesApp extends BaseApp {
         scroll = scrollTarget = 0;
         scrollToEndNext = true;
         lastCount = -1;
+        seen.clear();
+        seenAll = false;
         input.focused = true;
     }
 
@@ -227,7 +243,13 @@ public final class MessagesApp extends BaseApp {
         PhoneData.Person person = d.contacts.get(thread);
 
         int top = App.STATUS + 42;
-        int bottom = G.H - 34 - (emojiOpen ? EMOJI_H - 10 : 0);
+        // the emoji keyboard slides up (and the chat with it)
+        long kn = System.nanoTime();
+        float kdt = emojiStep == 0 ? 1f : Math.min(4f, (kn - emojiStep) / 16_666_666f);
+        emojiStep = kn;
+        emojiAnim += ((emojiOpen ? 1f : 0f) - emojiAnim) * (1 - (float) Math.pow(0.72, kdt));
+        if (Math.abs((emojiOpen ? 1f : 0f) - emojiAnim) < 0.01f) emojiAnim = emojiOpen ? 1f : 0f;
+        int bottom = G.H - 34 - Math.round(emojiAnim * (EMOJI_H - 10));
         viewTop = top;
         viewBottom = bottom;
 
@@ -296,11 +318,27 @@ public final class MessagesApp extends BaseApp {
 
         g.clip(0, top, G.W, bottom - top);
         int base = top - (int) scroll;
+        long nowMs = System.currentTimeMillis();
         for (Laid l : laid) {
             int by = base + l.y;
             if (l.stamp) g.center(dayStamp(l.m.ts), G.W / 2f, by - 11, Theme.sub(), 0.55f);
+            // new bubbles pop up into place (the ones already there when you opened the chat don't)
+            Long born = seen.get(l.m.id);
+            if (born == null) { born = seenAll ? nowMs : 0L; seen.put(l.m.id, born); }
+            float age = (nowMs - born) / 380f;
             if (!visible(by, l.h)) continue;
             boolean mine = l.m.mine;
+            var pz = g.g.pose();
+            pz.pushMatrix();
+            if (age < 1f) {
+                float e = backOut(Math.max(0f, age));
+                float ax = mine ? G.W - 8 : 8, ay = by + l.h;
+                pz.translate(0, (1 - Math.min(1f, age * 1.6f)) * 14f);
+                pz.translate(ax, ay);
+                float sc = 0.55f + 0.45f * e;
+                pz.scale(sc, sc);
+                pz.translate(-ax, -ay);
+            }
             int cy = by;
             if (l.m.image != null) {
                 int ix = mine ? G.W - 8 - l.imgW : 8;
@@ -359,7 +397,9 @@ public final class MessagesApp extends BaseApp {
                     hit(40, sy - 2, G.W - 40, 10, () -> Net.resend(thread, lm));
                 }
             }
+            pz.popMatrix();
         }
+        seenAll = true;
         if (typing) {
             int by = base + typingY;
             g.round(8, by, 34, 17, 8, Theme.bubbleOther());
@@ -431,7 +471,7 @@ public final class MessagesApp extends BaseApp {
             if (err != null) g.center(err, G.W / 2f, bottom - 8, Theme.RED, 0.55f);
         }
 
-        if (emojiOpen) drawEmoji(g, bottom + 26);
+        if (emojiAnim > 0.01f) drawEmoji(g, bottom + 26);
     }
 
     /** recording a voice message: cancel, the live waveform, the time and the stop (send) button */
@@ -441,6 +481,17 @@ public final class MessagesApp extends BaseApp {
         g.center("\u00d7", 15, cy - 4.5f, Theme.sub(), 0.95f);
         hit(5, bottom + 3, 20, 20, () -> { dev.phonemod.phone.media.VoiceNotes.cancel(); Net.typing(thread, false); });
         int px = 28, pw = G.W - 34;
+        // the pill grows out of the mic button, then the waveform and timer appear
+        long ms0 = dev.phonemod.phone.media.VoiceNotes.recordedMs();
+        float grow = Math.min(1f, ms0 / 280f);
+        grow = 1 - (1 - grow) * (1 - grow) * (1 - grow);
+        if (grow < 1f) {
+            int w = Math.round(19 + (pw - 19) * grow);
+            g.round(px + pw - w, bottom + 4, w, 19, 9, 0xFFFFD9D9);
+            g.circle(px + pw - 10, cy, 7, 0xFFFF3B30);
+            g.round(px + pw - 13, cy - 3, 6, 6, 1, 0xFFFFFFFF);
+            return;
+        }
         g.round(px, bottom + 4, pw, 19, 9, 0xFFFFD9D9);
         // waveform: the newest sound on the right, scrolling left
         java.util.List<Float> lv;

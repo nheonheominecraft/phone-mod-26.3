@@ -54,8 +54,7 @@ public abstract class BaseApp extends App {
     @Override
     public final void render(G g, int mx, int my, float pt) {
         hits.clear();
-        scroll += (scrollTarget - scroll) * 0.5f;
-        if (Math.abs(scrollTarget - scroll) < 0.3f) scroll = scrollTarget;
+        stepScroll();
 
         Object key = pageKey();
         int depth = pageDepth();
@@ -129,7 +128,7 @@ public abstract class BaseApp extends App {
     public boolean mouseDragged(double x, double y, double dx, double dy) {
         if (!pressed) return false;
         if (Math.abs(x - pressX) + Math.abs(y - pressY) > 4) moved = true;
-        if (moved) scrollBy(-dy);
+        if (moved) dragScroll(-dy);
         return true;
     }
 
@@ -138,7 +137,53 @@ public abstract class BaseApp extends App {
         if (!pressed) return false;
         pressed = false;
         if (!moved) return tap(x, y);
+        // let go while moving: it keeps gliding (like iOS)
+        if (System.nanoTime() - lastDrag > 90_000_000L) velocity = 0;
+        velocity = Math.max(-60f, Math.min(60f, velocity));
         return true;
+    }
+
+    // ---------- iOS-style scrolling: follows your finger, glides on, rubber-bands at the ends ----------
+    private float velocity;
+    private long lastDrag, lastStep;
+    private boolean dragging;
+
+    private float maxScroll() { return Math.max(0, contentHeight - (viewBottom - viewTop)); }
+
+    private void dragScroll(double d) {
+        float max = maxScroll();
+        // past either end it gets harder to pull
+        if (scrollTarget < 0 || scrollTarget > max) d *= 0.35;
+        scrollTarget += (float) d;
+        scroll = scrollTarget;
+        long now = System.nanoTime();
+        float frames = Math.max(1f, (now - lastDrag) / 16_666_666f);
+        velocity = lastDrag == 0 || frames > 6 ? (float) d : velocity * 0.4f + (float) d / Math.min(frames, 3f) * 0.6f;
+        lastDrag = now;
+        dragging = true;
+    }
+
+    private void stepScroll() {
+        long now = System.nanoTime();
+        float dt = lastStep == 0 ? 1f : Math.min(4f, (now - lastStep) / 16_666_666f);
+        lastStep = now;
+        boolean held = pressed && moved;
+        if (!held) dragging = false;
+        float max = maxScroll();
+        if (!held) {
+            if (Math.abs(velocity) > 0.05f) {
+                scrollTarget += velocity * dt;
+                velocity *= (float) Math.pow(0.95, dt);
+                if (scrollTarget < 0 || scrollTarget > max) velocity *= (float) Math.pow(0.6, dt);
+            } else velocity = 0;
+            // spring back from past the ends
+            if (scrollTarget < 0) scrollTarget += (0 - scrollTarget) * (1 - (float) Math.pow(0.78, dt));
+            if (scrollTarget > max) scrollTarget += (max - scrollTarget) * (1 - (float) Math.pow(0.78, dt));
+            if (Math.abs(scrollTarget) < 0.2f && scrollTarget < 0) scrollTarget = 0;
+            if (scrollTarget > max && scrollTarget - max < 0.2f) scrollTarget = max;
+        }
+        scroll += (scrollTarget - scroll) * (1 - (float) Math.pow(0.5, dt));
+        if (Math.abs(scrollTarget - scroll) < 0.2f) scroll = scrollTarget;
     }
 
     @Override
@@ -148,12 +193,13 @@ public abstract class BaseApp extends App {
     }
 
     protected void scrollBy(double d) {
-        float max = Math.max(0, contentHeight - (viewBottom - viewTop));
+        float max = maxScroll();
+        velocity = 0;
         scrollTarget = (float) Math.max(0, Math.min(max, scrollTarget + d));
-        if (Math.abs(d) < 30) scroll = scrollTarget - (float) (d * 0.3);
     }
 
     protected void scrollToEnd() {
+        velocity = 0;
         scrollTarget = Math.max(0, contentHeight - (viewBottom - viewTop));
     }
 
