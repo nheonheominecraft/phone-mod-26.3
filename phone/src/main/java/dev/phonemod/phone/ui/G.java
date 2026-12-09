@@ -41,8 +41,9 @@ public final class G {
     private static final Style[] TEXT = new Style[OVERSAMPLE.length], BOLD = new Style[OVERSAMPLE.length];
     static {
         for (int i = 0; i < OVERSAMPLE.length; i++) {
-            TEXT[i] = Style.EMPTY.withFont(new FontDescription.Resource(Ids.of("text_" + OVERSAMPLE[i])));
-            BOLD[i] = Style.EMPTY.withFont(new FontDescription.Resource(Ids.of("bold_" + OVERSAMPLE[i])));
+            // the phone's text is in Minecraft's own font (bold where it used to be semibold)
+            TEXT[i] = Style.EMPTY;
+            BOLD[i] = Style.EMPTY.withBold(true);
         }
     }
     /** index into OVERSAMPLE for the text being drawn right now */
@@ -197,6 +198,7 @@ public final class G {
     static {
         for (int i = 0; i < CLOCK_FONTS.length; i++)
             CLOCK[i] = CLOCK_FONTS[i].equals("pixel") ? Style.EMPTY
+                : CLOCK_FONTS[i].equals("classic") ? Style.EMPTY.withBold(true)
                 : Style.EMPTY.withFont(new FontDescription.Resource(Ids.of("clock_" + CLOCK_FONTS[i])));
     }
 
