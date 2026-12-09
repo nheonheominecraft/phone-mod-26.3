@@ -532,7 +532,7 @@ public final class GramApp extends BaseApp {
             }
             if (!drew) {
                 DynImage img = GramClient.image(p.id);
-                if (img != null) g.cover(img.id, 0, y, G.W, h, img.width(), img.height());
+                if (img != null) g.cover(img.id, 0, Math.round(y), G.W, h, img.width(), img.height());
                 if (cur) spinner(g, G.W / 2, Math.round(y + h / 2f));
             }
             // a dark fade at the bottom for the name and caption; buttons up the right side
