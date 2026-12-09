@@ -30,6 +30,10 @@ public final class PhoneHand {
     public static float WIDTH = 0.28f, DEPTH = 0.032f;
     /** nudge for the arm so the hand meets the phone */
     public static float ARM_X = -0.10f, ARM_Y = -0.10f, ARM_Z = -0.04f;
+    /** how much longer the holding arm is drawn, so it reaches the phone instead of stopping short */
+    public static float STRETCH = 1.0f;
+    /** the other (empty) hand while you use the phone: where it grips the phone's other side */
+    public static float OTHER_X = -0.10f, OTHER_Y = -0.10f, OTHER_Z = -0.04f;
 
     private static final float HAND_FOV = 70f;
 
@@ -42,7 +46,7 @@ public final class PhoneHand {
         Settings set = Settings.get();
         HumanoidArm arm = set.rightHand ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
         InteractionHand phoneHand = player.getMainArm() == arm ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
-        if (hand != phoneHand) return false;
+        if (hand != phoneHand) return renderOther(player, hand, pt, ps, collector, light, arm);
         float out = phone.outPrev + (phone.out - phone.outPrev) * pt;
         if (out <= 0.002f) { corners = null; return false; }
         boolean flat = overlay(); // the arm is drawn here, the phone itself over the HUD (see renderFlat)
@@ -76,7 +80,7 @@ public final class PhoneHand {
         ps.mulPose(Axis.XP.rotationDegrees(-HELD_PITCH));
         ps.mulPose(Axis.YP.rotationDegrees(f * HELD_YAW));
         ps.translate(-heldX - f * ARM_X, -HELD_Y + ARM_Y, -HELD_Z + ARM_Z);
-        drawArm(player, ps, collector, light, arm);
+        drawArm(player, ps, collector, light, arm, STRETCH);
         ps.popPose();
 
         boolean ready = PhoneScreenTexture.get().ready();
@@ -130,7 +134,44 @@ public final class PhoneHand {
     }
 
     /** vanilla's first-person arm (ItemInHandRenderer#renderPlayerArm with no swing) */
-    private static void drawArm(AbstractClientPlayer player, PoseStack ps, SubmitNodeCollector collector, int light, HumanoidArm arm) {
+    /**
+     * Your empty other hand: while you use the phone it comes up and holds the phone's other side
+     * (both hands on it), instead of hanging in the corner by itself.
+     */
+    private static boolean renderOther(AbstractClientPlayer player, InteractionHand hand, float pt, PoseStack ps,
+                                       SubmitNodeCollector collector, int light, HumanoidArm phoneArm) {
+        Phone phone = Phone.get();
+        if (!player.getItemInHand(hand).isEmpty()) return false;
+        float out = phone.outPrev + (phone.out - phone.outPrev) * pt;
+        if (out <= 0.002f) return false;
+        float focus = phone.focusPrev + (phone.focus - phone.focusPrev) * pt;
+        float e = focus * focus * (3 - 2 * focus);
+        HumanoidArm arm = phoneArm.getOpposite();
+        float f = arm == HumanoidArm.RIGHT ? 1 : -1;
+        float o = 1 - (1 - out) * (1 - out);
+        if (e < 0.01f) {
+            // just holding it: this hand stays down, out of the way
+            ps.pushPose();
+            ps.translate(0, -(o) * 0.7f, 0);
+            drawArm(player, ps, collector, light, arm, 1f);
+            ps.popPose();
+            return true;
+        }
+        Settings set = Settings.get();
+        float w = WIDTH * set.heldSize;
+        float h = PhoneMesh.height(w);
+        float tan = (float) Math.tan(Math.toRadians(HAND_FOV / 2));
+        float focusZ = -h / (0.9f * 2 * tan);
+        ps.pushPose();
+        // mirrors the holding arm: moved by as much as the phone moved from the (mirrored) held spot,
+        // rising up into place as the phone comes up
+        ps.translate(f * HELD_X - f * OTHER_X, -0.005f - HELD_Y + OTHER_Y - (1 - e) * 0.7f, focusZ - HELD_Z + OTHER_Z);
+        drawArm(player, ps, collector, light, arm, STRETCH);
+        ps.popPose();
+        return true;
+    }
+
+    private static void drawArm(AbstractClientPlayer player, PoseStack ps, SubmitNodeCollector collector, int light, HumanoidArm arm, float stretch) {
         if (player.isInvisible()) return;
         float f = arm == HumanoidArm.RIGHT ? 1 : -1;
         ps.translate(f * 0.64000005f, -0.6f, -0.71999997f);
@@ -140,6 +181,11 @@ public final class PhoneHand {
         ps.mulPose(Axis.XP.rotationDegrees(200f));
         ps.mulPose(Axis.YP.rotationDegrees(f * -135f));
         ps.translate(f * 5.6f, 0f, 0f);
+        if (stretch != 1f) {
+            // longer along the arm (from the shoulder), so the hand still meets the phone
+            ps.translate(0, -(stretch - 1) * 0.5f, 0);
+            ps.scale(1f, stretch, 1f);
+        }
         Minecraft mc = Minecraft.getInstance();
         AvatarRenderer<?> renderer = mc.getEntityRenderDispatcher().getPlayerRenderer(player);
         var skin = player.getSkin().body().texturePath();
