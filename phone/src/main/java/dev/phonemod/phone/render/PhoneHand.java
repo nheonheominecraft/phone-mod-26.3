@@ -29,11 +29,11 @@ public final class PhoneHand {
     public static float HELD_YAW = 16f, HELD_PITCH = -7f, HELD_ROLL = 6f;
     public static float WIDTH = 0.28f, DEPTH = 0.032f;
     /** nudge for the arm so the hand meets the phone */
-    public static float ARM_X = -0.10f, ARM_Y = -0.10f, ARM_Z = -0.04f;
+    public static float ARM_X = 0.0f, ARM_Y = 0.06f, ARM_Z = -0.04f;
     /** how much longer the holding arm is drawn, so it reaches the phone instead of stopping short */
-    public static float STRETCH = 1.0f;
+    public static float STRETCH = 1.7f;
     /** the other (empty) hand while you use the phone: where it grips the phone's other side */
-    public static float OTHER_X = -0.10f, OTHER_Y = -0.10f, OTHER_Z = -0.04f;
+    public static float OTHER_X = 0.04f, OTHER_Y = 0.06f, OTHER_Z = -0.04f;
 
     private static final float HAND_FOV = 70f;
 
