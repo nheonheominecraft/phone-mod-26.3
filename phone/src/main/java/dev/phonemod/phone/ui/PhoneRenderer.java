@@ -23,10 +23,17 @@ public final class PhoneRenderer {
     private PhoneRenderer() {}
 
     /** draws the phone's screen at a scale of k GUI units per phone unit, top-left at (0,0) */
-    public static void renderScreen(GuiGraphics gg, float k, int mx, int my, float pt) {
+    public static void renderScreen(GuiGraphics gg, float k, int mx, int my, float pt) { renderScreen(gg, k, mx, my, pt, false); }
+
+    /** @param turned draw a landscape app a quarter turn round, into the phone's portrait screen */
+    public static void renderScreen(GuiGraphics gg, float k, int mx, int my, float pt, boolean turned) {
         var pose = gg.pose();
         pose.pushMatrix();
         pose.scale(k, k);
+        if (turned) {
+            pose.translate(G.PW, 0);
+            pose.rotate((float) (Math.PI / 2));
+        }
         drawScreen(new G(gg, k), mx, my, pt);
         pose.popMatrix();
     }

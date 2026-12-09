@@ -100,13 +100,11 @@ public final class PhoneScreenTexture extends AbstractTexture {
             double ppy = main.height / (double) mc.getWindow().getGuiScaledHeight();
             int th = n * 19 * guiScale0;
             float k = (float) (th / (G.PH * ppy));
-            // landscape: the same scale, the picture just wide instead of tall
-            int tw = (int) Math.floor(G.W * k * ppx);
-            th = (int) Math.floor(G.H * k * ppy);
-            if (th < 20 || tw > main.width || th > main.height) return;
-            tex.ensure(Math.max(tw, (int) Math.floor(G.PW * k * ppx)), Math.max(th, (int) Math.floor(G.PH * k * ppy)));
-            uMax = tw / (float) tex.w;
-            vMax = th / (float) tex.h;
+            int tw = (int) Math.floor(G.PW * k * ppx);
+            th = (int) Math.floor(G.PH * k * ppy);
+            if (th < 40 || tw > main.width || th > main.height) return;
+            tex.ensure(tw, th);
+            // landscape: the wide app is drawn turned a quarter, so it's upright on the turned phone
             sideways = G.W > G.H;
 
             CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
@@ -117,7 +115,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
             state.reset();
             GuiGraphics gg = new GuiGraphics(mc, state, -1, -1);
             float pt = delta.getGameTimeDeltaPartialTick(false);
-            PhoneRenderer.renderScreen(gg, k, PhoneHand.mouseX, PhoneHand.mouseY, pt);
+            PhoneRenderer.renderScreen(gg, k, PhoneHand.mouseX, PhoneHand.mouseY, pt, sideways);
             acc.phone$guiRenderer().render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
             state.reset();
 
