@@ -102,6 +102,9 @@ public abstract class BaseApp extends App {
 
     private long pressAt;
 
+    /** forget the current press (for apps that handle a gesture themselves) */
+    protected void cancelPress() { pressed = false; }
+
     protected abstract void draw(G g, int mx, int my, float pt);
 
     /** a tap (press + release without moving). Default: run the topmost hit area. */

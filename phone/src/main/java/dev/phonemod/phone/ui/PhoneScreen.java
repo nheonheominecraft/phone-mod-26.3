@@ -113,6 +113,7 @@ public final class PhoneScreen extends Screen {
             if (b.onClick != null) b.onClick.run();
             return true;
         }
+        if (!Switcher.isOpen() && ControlCenter.mouseClicked(px, py)) return true;
         pressOnBar = py >= G.H - 14 && px > G.W / 2f - 50 && px < G.W / 2f + 50;
         if (pressOnBar) return true;
         if (Switcher.isOpen()) { Switcher.mouseClicked(px, py); return true; }
@@ -125,6 +126,7 @@ public final class PhoneScreen extends Screen {
         double[] pp = phone(e.x(), e.y());
         double px = pp[0], py = pp[1];
         if (Math.abs(px - pressX) + Math.abs(py - pressY) > 4) dragged = true;
+        if (ControlCenter.mouseDragged(px, py)) return true;
         if (pressOnBar) return true;
         if (Switcher.isOpen()) { Switcher.mouseDragged(px, py); return true; }
         double u = unitsPerPixel();
@@ -137,6 +139,7 @@ public final class PhoneScreen extends Screen {
         mouseDown = false;
         double[] pp = phone(e.x(), e.y());
         double px = pp[0], py = pp[1];
+        if (ControlCenter.mouseReleased(px, py)) return true;
         if (pressOnBar) {
             pressOnBar = false;
             // swipe up on the home bar: the app switcher; a tap goes home (and unlocks)

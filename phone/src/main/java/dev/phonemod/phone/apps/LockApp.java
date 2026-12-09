@@ -24,17 +24,74 @@ public final class LockApp extends BaseApp {
 
     @Override public boolean lightStatusBar() { return true; }
 
+    /** how far the lock screen has been pushed up by your finger (phone units) */
+    public static float drag;
+    private static float dragShown;
+    private double startY;
+    private boolean swiping;
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        startY = y;
+        swiping = true;
+        return super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, double dx, double dy) {
+        if (!swiping) return false;
+        super.mouseDragged(x, y, 0, 0);
+        double d = startY - y;
+        // follows your finger up; pulling down barely moves it
+        drag = (float) (d > 0 ? d : -Math.sqrt(-d) * 2);
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        boolean was = swiping;
+        swiping = false;
+        if (was && drag > 60) {
+            float from = Math.min(0.9f, dragShown / G.H);
+            drag = 0;
+            dragShown = 0;
+            notes.clear();
+            Phone.get().unlock(from);
+            return true;
+        }
+        boolean moved = Math.abs(drag) > 4;
+        drag = 0;
+        if (moved) return true; // not far enough: it springs back
+        return super.mouseReleased(x, y, button);
+    }
+
+    /** where the lock screen is drawn (it eases toward your finger, and back down when let go) */
+    public static float shown() { return dragShown; }
+
     @Override
     protected void draw(G g, int mx, int my, float pt) {
+        dragShown += (drag - dragShown) * (swiping ? 0.6f : 0.3f);
+        if (Math.abs(drag - dragShown) < 0.2f) dragShown = drag;
+        var pose = g.g.pose();
+        pose.pushMatrix();
+        pose.translate(0, -Math.max(dragShown, -30));
+        drawLock(g, mx, my, pt);
+        pose.popMatrix();
+    }
+
+    private void drawLock(G g, int mx, int my, float pt) {
         Settings s = Settings.get();
         String wp = "same".equals(s.lockWallpaper) ? s.wallpaper : s.lockWallpaper;
         Wallpapers.draw(g, wp, 0, 0, G.W, G.H);
         g.fill(0, 0, G.W, G.H, 0x22000000);
 
-        // padlock
+        // padlock: the shackle lifts open as you swipe
+        float open = Math.max(0, Math.min(1, dragShown / 60f));
+        int lift = Math.round(open * 3);
+        g.fill(G.W / 2 - 3, 21 - lift, 1, 4 + lift, 0xFFFFFFFF);
+        g.fill(G.W / 2 + 2, 21 - lift + (open > 0.5f ? 2 : 0), 1, 4 + lift - (open > 0.5f ? 2 : 0), 0xFFFFFFFF);
+        g.fill(G.W / 2 - 2, 20 - lift, 4, 1, 0xFFFFFFFF);
         g.round(G.W / 2 - 4, 24, 8, 7, 2, 0xFFFFFFFF);
-        g.round(G.W / 2 - 3, 20, 6, 7, 3, 0xFFFFFFFF);
-        g.round(G.W / 2 - 2, 22, 4, 5, 2, 0x00000000);
 
         LocalDate d = LocalDate.now();
         String date = d.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.getDefault()) + ", "
@@ -56,14 +113,20 @@ public final class LockApp extends BaseApp {
         }
 
         // flashlight + camera buttons
-        g.circle(30, G.H - 40, 14, 0x66000000);
-        g.round(27, G.H - 48, 6, 14, 2, 0xFFFFFFFF);
+        boolean fl = dev.phonemod.phone.render.Flashlight.on();
+        g.circle(30, G.H - 40, 14, fl ? 0xFFFFFFFF : 0x66000000);
+        g.image(dev.phonemod.phone.Ids.of("textures/ui/flashlight.png"), 23, G.H - 47, 14, 14, 64, 64, fl ? 0xFF1C1C1E : 0xFFFFFFFF);
+        hit(16, G.H - 54, 28, 28, dev.phonemod.phone.render.Flashlight::toggle);
         g.circle(G.W - 30, G.H - 40, 14, 0x66000000);
         g.round(G.W - 37, G.H - 44, 14, 9, 2, 0xFFFFFFFF);
         g.circle(G.W - 30, G.H - 40, 2, 0xFF333333);
         hit(G.W - 44, G.H - 54, 28, 28, () -> { Phone.get().unlock(); Phone.get().open("camera"); });
 
-        g.center("Swipe up to open", G.W / 2f, G.H - 20, 0xCCFFFFFF, 0.6f);
+        // "Swipe up to open" gently pulses, fading out as you swipe
+        double t = System.currentTimeMillis() / 1000.0;
+        float pulse = 0.55f + 0.45f * (float) (0.5 + 0.5 * Math.sin(t * 2.6));
+        int a = Math.round(pulse * 210 * (1 - open));
+        if (a > 4) g.center("Swipe up to open", G.W / 2f, G.H - 22 - (float) Math.abs(Math.sin(t * 1.3)) * 2, (a << 24) | 0xFFFFFF, 0.6f);
     }
 
     @Override

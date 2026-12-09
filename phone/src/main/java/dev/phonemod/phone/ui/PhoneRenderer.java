@@ -57,12 +57,17 @@ public final class PhoneRenderer {
             } else if (phone.anim == Phone.Anim.CLOSE && app == phone.home && phone.animApp != null) {
                 zoomApp(g, phone, phone.animApp, 1 - ease(ap), mx, my, pt);
             } else if (phone.anim == Phone.Anim.UNLOCK) {
-                float e = ease(ap);
+                float e = Phone.unlockFrom + (1 - Phone.unlockFrom) * ease(ap);
                 scaled(g, 1.12f - 0.12f * e, () -> app.render(g, mx, my, pt));
                 pose.pushMatrix();
                 pose.translate(0, -e * G.H);
                 phone.lock.render(g, -1, -1, pt);
                 pose.popMatrix();
+            } else if (app == phone.lock && dev.phonemod.phone.apps.LockApp.shown() > 0.5f) {
+                // swiping the lock screen up shows the home screen coming in underneath
+                float e = Math.min(1f, dev.phonemod.phone.apps.LockApp.shown() / G.H);
+                scaled(g, 1.12f - 0.12f * e, () -> phone.home.render(g, -1, -1, pt));
+                app.render(g, mx, my, pt);
             } else {
                 app.render(g, mx, my, pt);
             }
@@ -74,12 +79,16 @@ public final class PhoneRenderer {
         }
         pose.popMatrix();
 
-        if (!app.fullscreen()) statusBar(g, app.lightStatusBar());
+        ControlCenter.render(g, pt);
+        if (!app.fullscreen() || ControlCenter.active()) statusBar(g, app.lightStatusBar() || ControlCenter.active());
         island(g);
         if (app != phone.lock) banners(g);
         g.round(G.W / 2 - 34, G.H - 7, 68, 3, 2, app.lightStatusBar() || app == phone.home || app == phone.lock ? 0xFFFFFFFF : 0xFF000000);
         g.unclip();
 
+        // screen brightness (Control Center)
+        float br = dev.phonemod.phone.data.Settings.get().brightness;
+        if (br < 0.99f) g.fill(0, 0, G.W, G.H, ((int) ((1 - br) * 200) << 24));
         cornerMask(g, 0, 0, G.W, G.H, Math.round(SCREEN_R), 0xFF0B0B0C);
     }
 

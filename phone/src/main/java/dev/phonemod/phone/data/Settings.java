@@ -38,9 +38,15 @@ public final class Settings {
     /** draw a second cursor of our own over the phone (off unless you turn it on with its key) */
     public boolean secondCursor = false;
     public float callVolume = 1.0f;
+    /** the phone's own sounds (Control Center slider) */
+    public float volume = 1.0f;
+    /** the phone screen's brightness (Control Center slider) */
+    public float brightness = 1.0f;
     public boolean shareServer = true;
     public boolean showFps = false;
     public Set<String> installed = new HashSet<>();
+    /** favourite photos (file names) */
+    public Set<String> favorites = new HashSet<>();
     /** most recently used emoji, newest first */
     public java.util.List<Integer> recentEmoji = new java.util.ArrayList<>();
 
@@ -52,6 +58,7 @@ public final class Settings {
                 instance.relay = defaultRelay();
             }
             if (instance.installed == null) instance.installed = new HashSet<>();
+            if (instance.favorites == null) instance.favorites = new HashSet<>();
             if (instance.recentEmoji == null) instance.recentEmoji = new java.util.ArrayList<>();
             // nothing typed in yet: use the relay built into the jar
             if (instance.relay == null || instance.relay.isBlank()) instance.relay = defaultRelay();

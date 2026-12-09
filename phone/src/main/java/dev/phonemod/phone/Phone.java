@@ -50,6 +50,7 @@ public final class Phone {
     public float openAnim = 1f, openAnimPrev = 1f;
     /** 0 = in the hand, 1 = held up in front of you for use */
     public float focus, focusPrev;
+    private float outVel, focusVel;
 
     private App lastVisible;
     /** apps you've had open, most recent first (for the app switcher) */
@@ -76,6 +77,8 @@ public final class Phone {
 
     // ---------- screen transitions (drawn by PhoneRenderer) ----------
     public enum Anim { NONE, OPEN, CLOSE, UNLOCK }
+    /** where an unlock starts (0..1 of the way up), when it was already swiped partway */
+    public static float unlockFrom;
     public Anim anim = Anim.NONE;
     public long animStart;
     /** the app opening/closing, and the home-screen icon it grows from / shrinks into */
@@ -164,6 +167,7 @@ public final class Phone {
 
     /** back gesture / Esc inside the phone. @return false if there was nothing to go back from */
     public boolean back() {
+        if (dev.phonemod.phone.ui.ControlCenter.active()) { dev.phonemod.phone.ui.ControlCenter.close(); return true; }
         if (dev.phonemod.phone.ui.Switcher.isOpen()) { dev.phonemod.phone.ui.Switcher.close(current() == home ? null : current()); return true; }
         App cur = current();
         if (cur == lock || cur == home) return false;
@@ -182,7 +186,11 @@ public final class Phone {
 
     public void lock() { locked = true; }
 
-    public void unlock() {
+    public void unlock() { unlock(0f); }
+
+    /** @param from how far up the lock screen already is (0..1), when it was swiped */
+    public void unlock(float from) {
+        unlockFrom = from;
         if (locked() && mode != Mode.AWAY) {
             startAnim(Anim.UNLOCK, null); // lock screen slides up
             Sounds.play(Sounds.UNLOCK);
@@ -240,14 +248,17 @@ public final class Phone {
     public void tick() {
         outPrev = out;
         float target = mode == Mode.AWAY ? 0f : 1f;
-        out += (target - out) * 0.35f;
-        if (Math.abs(target - out) < 0.002f) out = target;
+        // springs: quick, with a soft little settle at the end (like the phone has some weight)
+        outVel = outVel * 0.52f + (target - out) * 0.30f;
+        out = Math.max(0f, out + outVel);
+        if (Math.abs(target - out) < 0.002f && Math.abs(outVel) < 0.002f) { out = target; outVel = 0; }
         openAnimPrev = openAnim;
         openAnim = Math.min(1f, openAnim + 0.25f);
         focusPrev = focus;
         float ft = mode == Mode.FOCUS ? 1f : 0f;
-        focus += (ft - focus) * 0.4f;
-        if (Math.abs(ft - focus) < 0.002f) focus = ft;
+        focusVel = focusVel * 0.5f + (ft - focus) * 0.33f;
+        focus = Math.max(-0.05f, focus + focusVel);
+        if (Math.abs(ft - focus) < 0.002f && Math.abs(focusVel) < 0.002f) { focus = ft; focusVel = 0; }
 
         // apps hear onOpen/onClose when they appear on / leave the visible screen
         App vis = mode == Mode.AWAY ? null : current();

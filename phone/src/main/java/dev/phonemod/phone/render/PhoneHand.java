@@ -51,9 +51,11 @@ public final class PhoneHand {
         if (out <= 0.002f) { corners = null; return false; }
         boolean flat = overlay(); // the arm is drawn here, the phone itself over the HUD (see renderFlat)
         float focus = phone.focusPrev + (phone.focus - phone.focusPrev) * pt;
-        float e = focus * focus * (3 - 2 * focus);
-        float o = 1 - (1 - out) * (1 - out);
+        float e = Math.max(0f, focus); // already eased by its spring (it can overshoot a touch)
+        float o = Math.min(1.04f, out);
         float f = arm == HumanoidArm.RIGHT ? 1 : -1;
+        // while it moves it tips a little toward where it's going
+        float swingTilt = (phone.focus - phone.focusPrev) * 38f + (phone.out - phone.outPrev) * 22f;
 
         float w = WIDTH * set.heldSize;
         float h = PhoneMesh.height(w);
@@ -65,7 +67,7 @@ public final class PhoneHand {
         float y = lerp(HELD_Y, -0.005f, e) - (1 - o) * 0.6f;
         float z = lerp(HELD_Z, focusZ, e);
         float yaw = lerp(-f * HELD_YAW, 0, e);
-        float pitch = lerp(HELD_PITCH, 0, e) - (1 - o) * 30f;
+        float pitch = lerp(HELD_PITCH, 0, e) - (1 - o) * 30f + swingTilt;
         float roll = lerp(f * HELD_ROLL, 0, e);
 
         ps.pushPose();
@@ -145,10 +147,10 @@ public final class PhoneHand {
         float out = phone.outPrev + (phone.out - phone.outPrev) * pt;
         if (out <= 0.002f) return false;
         float focus = phone.focusPrev + (phone.focus - phone.focusPrev) * pt;
-        float e = focus * focus * (3 - 2 * focus);
+        float e = Math.max(0f, focus);
         HumanoidArm arm = phoneArm.getOpposite();
         float f = arm == HumanoidArm.RIGHT ? 1 : -1;
-        float o = 1 - (1 - out) * (1 - out);
+        float o = Math.min(1.04f, out);
         if (e < 0.01f) {
             // just holding it: this hand stays down, out of the way
             ps.pushPose();

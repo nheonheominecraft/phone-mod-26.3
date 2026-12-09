@@ -1,6 +1,8 @@
 package dev.phonemod.phone.apps;
 
+import dev.phonemod.phone.Ids;
 import dev.phonemod.phone.Phone;
+import dev.phonemod.phone.Sounds;
 import dev.phonemod.phone.api.App;
 import dev.phonemod.phone.data.PhoneData;
 import dev.phonemod.phone.data.Settings;
@@ -12,105 +14,400 @@ import dev.phonemod.phone.ui.G;
 import dev.phonemod.phone.ui.Theme;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.TextStyle;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
+/**
+ * Photos, like the iPhone's: a tight grid split by day, a photo grows out of its square when you tap
+ * it (and shrinks back into it), swipe sideways between photos, scroll to zoom and drag to look
+ * around, tap to hide the bars. Favourite, share, set as wallpaper or delete from the bottom bar.
+ */
 public final class PhotosApp extends BaseApp {
-    private Path open;
-    private boolean sharing, confirmDelete;
+    private int openIndex = -1;
+    private boolean sharing, confirmDelete, favoritesOnly, chrome = true;
+    /** the grid square the open photo grew from, and the time it started (+) or started closing (-) */
+    private float[] fromRect;
+    private long heroStart;
+    private boolean closing;
+    /** sideways swipe between photos: finger offset, and the eased offset that is drawn */
+    private float swipe, swipeShown;
+    private boolean swiping, panning;
+    private double pressX, pressY, lastX, lastY;
+    private long pressAt, lastTapAt;
+    /** zoom on the open photo (1 = fit) and where you've moved it */
+    private float zoom = 1f, zoomShown = 1f, panX, panY;
+
+    private final List<float[]> cellRects = new ArrayList<>();
+    private List<Path> shownList = List.of();
 
     public PhotosApp() { super("photos", "Photos"); }
 
-    @Override
-    protected int pageDepth() { return open == null ? 0 : sharing ? 2 : 1; }
+    @Override public String description() { return "Your camera roll"; }
 
-    @Override
-    protected Object pageKey() { return open + ":" + sharing; }
+    // the photo view does its own grow / shrink, so the page doesn't also slide
+    @Override protected int pageDepth() { return sharing ? 1 : 0; }
+
+    @Override protected Object pageKey() { return sharing; }
 
     @Override
     public boolean back() {
         if (sharing) { sharing = false; return true; }
-        if (open != null) { open = null; confirmDelete = false; return true; }
+        if (openIndex >= 0) { closePhoto(); return true; }
         return false;
     }
 
-    @Override
-    public boolean lightStatusBar() { return open != null || Theme.dark(); }
+    @Override public boolean lightStatusBar() { return openIndex >= 0 || Theme.dark(); }
+
+    @Override public boolean fullscreen() { return openIndex >= 0 && !chrome; }
+
+    private List<Path> photos() {
+        List<Path> all = Photos.list();
+        if (!favoritesOnly) return all;
+        List<Path> l = new ArrayList<>();
+        for (Path p : all) if (Settings.get().favorites.contains(p.getFileName().toString())) l.add(p);
+        return l;
+    }
+
+    private void openPhoto(int i, float[] rect) {
+        openIndex = i;
+        fromRect = rect;
+        heroStart = System.nanoTime();
+        closing = false;
+        confirmDelete = false;
+        chrome = true;
+        zoom = zoomShown = 1f;
+        panX = panY = 0;
+        swipe = swipeShown = 0;
+    }
+
+    private void closePhoto() {
+        if (closing) return;
+        closing = true;
+        heroStart = System.nanoTime();
+        zoom = 1f;
+        panX = panY = 0;
+        // shrink back into its square (it may be another photo than the one opened, after swiping)
+        fromRect = openIndex < cellRects.size() ? cellRects.get(openIndex) : null;
+    }
+
+    private float heroT() { return Math.min(1f, (System.nanoTime() - heroStart) / 1e6f / 320f); }
 
     @Override
     protected void draw(G g, int mx, int my, float pt) {
-        if (open != null) { drawPhoto(g); return; }
-        background(g);
-        List<Path> photos = Photos.list();
-        viewTop = App.STATUS + 34;
-        viewBottom = G.H - 6;
-        int cell = (G.W - 4) / 3;
-        g.clip(0, viewTop, G.W, viewBottom - viewTop);
-        for (int i = 0; i < photos.size(); i++) {
-            int x = 2 + (i % 3) * cell, y = viewTop + (i / 3) * cell - (int) scroll;
-            if (!visible(y, cell)) continue;
-            DynImage img = Images.file(photos.get(i), 128);
-            if (img != null) g.cover(img.id, x + 1, y + 1, cell - 2, cell - 2, img.width(), img.height());
-            else g.fill(x + 1, y + 1, cell - 2, cell - 2, Theme.bg2());
-            Path p = photos.get(i);
-            hit(x, Math.max(y, viewTop), cell, cell, () -> { open = p; confirmDelete = false; });
-        }
-        g.unclip();
-        contentHeight = ((photos.size() + 2) / 3) * cell;
-        g.fill(0, 0, G.W, viewTop, Theme.bg());
-        g.text("Library", 12, App.STATUS + 8, Theme.text(), 1.6f);
-        g.right(photos.size() + " photos", G.W - 10, App.STATUS + 14, Theme.sub(), 0.6f);
-        if (photos.isEmpty()) {
-            g.center("No photos yet", G.W / 2f, viewTop + 50, Theme.sub(), 0.8f);
-            button(g, "Open Camera", G.W / 2 - 40, viewTop + 66, 80, 18, Theme.BLUE, 0xFFFFFFFF, () -> Phone.get().open("camera"));
+        shownList = photos();
+        if (openIndex >= shownList.size()) openIndex = shownList.isEmpty() ? -1 : shownList.size() - 1;
+        boolean overlay = openIndex >= 0;
+        // the grid stays underneath while a photo grows out of it / shrinks back
+        float t = heroT();
+        float ease = 1 - (float) Math.pow(1 - t, 3);
+        float showGrid = overlay ? (closing ? 1 : 1 - ease) : 1;
+        if (showGrid > 0.001f || !overlay) drawGrid(g, overlay ? -1 : mx, overlay ? -1 : my);
+        if (overlay) {
+            if (closing && t >= 1f) { openIndex = -1; closing = false; return; }
+            float e = closing ? 1 - ease : ease;
+            hits.clear(); // only the photo's own buttons now
+            drawPhoto(g, e);
         }
     }
 
-    private void drawPhoto(G g) {
-        g.fill(0, 0, G.W, G.H, 0xFF000000);
-        DynImage img = Images.file(open, 720);
-        if (img != null) {
-            float s = Math.min((float) G.W / img.width(), (float) (G.H - 80) / img.height());
-            int w = Math.round(img.width() * s), h = Math.round(img.height() * s);
-            g.image(img.id, (G.W - w) / 2f, (G.H - h) / 2f - 6, w, h, img.width(), img.height());
+    // ---------- the grid ----------
+
+    private void drawGrid(G g, int mx, int my) {
+        background(g);
+        List<Path> photos = shownList;
+        viewTop = App.STATUS + 50;
+        viewBottom = G.H - 6;
+        int gap = 1, cell = (G.W - 2 * gap) / 3;
+        g.clip(0, viewTop, G.W, viewBottom - viewTop);
+        cellRects.clear();
+        int y = viewTop - (int) scroll;
+        LocalDate lastDay = null;
+        int col = 0;
+        for (int i = 0; i < photos.size(); i++) {
+            Path p = photos.get(i);
+            LocalDate day = dayOf(p);
+            if (day != null && !day.equals(lastDay)) {
+                // a new day starts a new row, with a heading like iOS' "Today" / "Mon, 7 Dec"
+                if (col != 0) { y += cell + gap; col = 0; }
+                y += 4;
+                g.text(dayLabel(day), 6, y + 2, Theme.text(), 0.7f);
+                y += 14;
+                lastDay = day;
+            }
+            int x = col * (cell + gap);
+            cellRects.add(new float[]{x, y, cell, cell});
+            if (visible(y, cell)) {
+                DynImage img = Images.file(p, 128);
+                if (img != null) g.cover(img.id, x, y, cell, cell, img.width(), img.height());
+                else g.fill(x, y, cell, cell, Theme.bg2());
+                if (Settings.get().favorites.contains(p.getFileName().toString()))
+                    g.image(Ids.of("textures/ui/heart.png"), x + 3, y + cell - 11, 8, 8, 64, 64, 0xFFFFFFFF);
+                final int idx = i;
+                final float[] r = {x, y, cell, cell};
+                hit(x, Math.max(y, viewTop), cell, cell, () -> openPhoto(idx, r));
+            }
+            col++;
+            if (col == 3) { col = 0; y += cell + gap; }
         }
-        g.text("< Library", 8, App.STATUS + 4, Theme.BLUE, 0.8f);
-        hit(0, App.STATUS, 70, 18, () -> open = null);
+        if (col != 0) y += cell + gap;
+        contentHeight = y + (int) scroll - viewTop + 8;
+        g.unclip();
+
+        g.fill(0, 0, G.W, viewTop, Theme.bg());
+        g.text(favoritesOnly ? "Favorites" : "Library", 12, App.STATUS + 4, Theme.text(), 1.6f);
+        g.right(photos.size() + (photos.size() == 1 ? " photo" : " photos"), G.W - 10, App.STATUS + 10, Theme.sub(), 0.6f);
+        // All Photos / Favorites switch
+        int sx = 12, sy = App.STATUS + 30, sw = G.W - 24;
+        g.round(sx, sy, sw, 15, 7, Theme.field());
+        float k = favAnim += ((favoritesOnly ? 1f : 0f) - favAnim) * 0.3f;
+        g.round(Math.round(sx + 1 + k * (sw / 2f - 1)), sy + 1, sw / 2 - 1, 13, 6, Theme.dark() ? 0xFF636366 : 0xFFFFFFFF);
+        g.center("All Photos", sx + sw / 4f, sy + 4, Theme.text(), 0.55f);
+        g.center("Favorites", sx + sw * 3 / 4f, sy + 4, Theme.text(), 0.55f);
+        hit(sx, sy, sw / 2, 15, () -> { favoritesOnly = false; scroll = scrollTarget = 0; });
+        hit(sx + sw / 2, sy, sw / 2, 15, () -> { favoritesOnly = true; scroll = scrollTarget = 0; });
+        g.hline(0, viewTop - 1, G.W, Theme.line());
+        if (photos.isEmpty()) {
+            g.center(favoritesOnly ? "No favorites yet" : "No photos yet", G.W / 2f, viewTop + 50, Theme.sub(), 0.8f);
+            if (!favoritesOnly) button(g, "Open Camera", G.W / 2 - 40, viewTop + 66, 80, 18, Theme.BLUE, 0xFFFFFFFF, () -> Phone.get().open("camera"));
+        }
+    }
+
+    private float favAnim;
+
+    private static LocalDate dayOf(Path p) {
+        String n = p.getFileName().toString();
+        try { return LocalDate.parse(n.substring(0, 10)); } catch (Exception e) { return null; }
+    }
+
+    private static String dayLabel(LocalDate d) {
+        LocalDate now = LocalDate.now();
+        if (d.equals(now)) return "Today";
+        if (d.equals(now.minusDays(1))) return "Yesterday";
+        String s = d.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.getDefault()) + ", "
+            + d.getMonth().getDisplayName(TextStyle.SHORT, Locale.getDefault()) + " " + d.getDayOfMonth();
+        return d.getYear() == now.getYear() ? s : s + ", " + d.getYear();
+    }
+
+    // ---------- one photo ----------
+
+    private void drawPhoto(G g, float e) {
+        int bgA = Math.round(255 * e);
+        g.fill(0, 0, G.W, G.H, bgA << 24);
+        // eased swipe and zoom
+        swipeShown += (swipe - swipeShown) * (swiping ? 0.7f : 0.28f);
+        if (Math.abs(swipe - swipeShown) < 0.3f) swipeShown = swipe;
+        zoomShown += (zoom - zoomShown) * 0.3f;
+        if (Math.abs(zoom - zoomShown) < 0.002f) zoomShown = zoom;
+
+        for (int k = -1; k <= 1; k++) {
+            int idx = openIndex + k;
+            if (idx < 0 || idx >= shownList.size()) continue;
+            float off = k * (G.W + 12) + swipeShown;
+            if (k != 0 && Math.abs(off) > G.W + 10) continue;
+            DynImage img = Images.file(shownList.get(idx), 720);
+            DynImage thumb = Images.file(shownList.get(idx), 128);
+            DynImage use = img != null ? img : thumb;
+            if (use == null) continue;
+            float s = Math.min((float) G.W / use.width(), (float) (G.H - 40) / use.height());
+            float w = use.width() * s, h = use.height() * s;
+            float x = (G.W - w) / 2f + off, y = (G.H - h) / 2f;
+            if (k == 0) {
+                // zoomed in
+                float z = zoomShown;
+                x = G.W / 2f - (G.W / 2f - x) * z + panX;
+                y = G.H / 2f - (G.H / 2f - y) * z + panY;
+                w *= z;
+                h *= z;
+                // growing out of / shrinking into its grid square
+                if (e < 1f && fromRect != null) {
+                    float[] r = fromRect;
+                    // the square shows the middle of the photo, so start from that crop
+                    x = lerp(r[0], x, e); y = lerp(r[1], y, e); w = lerp(r[2], w, e); h = lerp(r[3], h, e);
+                }
+            }
+            g.image(use.id, x, y, w, h, use.width(), use.height());
+        }
+
+        if (e < 0.98f || closing) return;
+        if (!chrome) return;
+
+        Path cur = shownList.get(openIndex);
+        // top bar: back, date
+        g.fill(0, 0, G.W, App.STATUS + 22, 0xCC000000);
+        g.text("<", 8, App.STATUS + 6, Theme.BLUE, 1.1f);
+        g.text("Library", 17, App.STATUS + 7, Theme.BLUE, 0.8f);
+        hit(0, App.STATUS, 70, 22, this::closePhoto);
+        LocalDate d = dayOf(cur);
+        if (d != null) g.center(dayLabel(d), G.W / 2f, App.STATUS + 4, 0xFFFFFFFF, 0.7f);
+        String name = cur.getFileName().toString();
+        if (name.length() >= 19) g.center(name.substring(11, 16).replace('-', ':'), G.W / 2f, App.STATUS + 13, 0xAAFFFFFF, 0.5f);
 
         if (sharing) { drawShare(g); return; }
 
-        int y = G.H - 34;
-        g.fill(0, y - 6, G.W, 40, 0xCC111111);
-        button(g, "Send", 8, y, 52, 18, 0xFF2C2C2E, 0xFFFFFFFF, () -> sharing = true);
-        button(g, "Wallpaper", 64, y, 56, 18, 0xFF2C2C2E, 0xFFFFFFFF, () -> {
+        // bottom bar: share, favourite, wallpaper, delete
+        int y = G.H - 36;
+        g.fill(0, y - 6, G.W, 42, 0xCC000000);
+        boolean fav = Settings.get().favorites.contains(name);
+        icon(g, "share", G.W * 1 / 8, y + 6, 0xFF0A84FF, () -> sharing = true);
+        icon(g, fav ? "heart" : "heart_line", G.W * 3 / 8, y + 6, fav ? 0xFFFF375F : 0xFF0A84FF, () -> {
+            if (!Settings.get().favorites.remove(name)) Settings.get().favorites.add(name);
+            Settings.get().save();
+            heartPop = System.currentTimeMillis();
+            Sounds.play(Sounds.TAP, 1.3f, 0.4f);
+        });
+        icon(g, "wallpaper", G.W * 5 / 8, y + 6, 0xFF0A84FF, () -> {
             Settings s = Settings.get();
-            s.wallpaper = "p:" + open.getFileName();
+            s.wallpaper = "p:" + cur.getFileName();
             s.save();
             Phone.get().notify("Settings", "Wallpaper set", null, "settings", null);
         });
-        if (!confirmDelete) {
-            button(g, "Delete", 124, y, 48, 18, 0xFF2C2C2E, Theme.RED, () -> confirmDelete = true);
-        } else {
-            button(g, "Sure?", 124, y, 48, 18, Theme.RED, 0xFFFFFFFF, () -> {
-                Photos.delete(open);
-                open = null;
+        icon(g, "trash", G.W * 7 / 8, y + 6, 0xFF0A84FF, () -> confirmDelete = true);
+
+        if (confirmDelete) {
+            // iOS-style action sheet
+            g.fill(0, 0, G.W, G.H, 0x66000000);
+            hit(0, 0, G.W, G.H, () -> confirmDelete = false);
+            int sy = G.H - 92;
+            g.round(8, sy, G.W - 16, 46, 12, 0xF02C2C2E);
+            g.center("This photo will be deleted.", G.W / 2f, sy + 8, 0xFF8E8E93, 0.55f);
+            g.hline(8, sy + 22, G.W - 16, 0xFF3A3A3C);
+            g.center("Delete Photo", G.W / 2f, sy + 30, Theme.RED, 0.8f);
+            hit(8, sy + 22, G.W - 16, 24, () -> {
+                Photos.delete(cur);
                 confirmDelete = false;
+                List<Path> now = photos();
+                if (now.isEmpty()) { openIndex = -1; return; }
+                openIndex = Math.min(openIndex, now.size() - 1);
             });
+            g.round(8, sy + 50, G.W - 16, 24, 12, 0xF02C2C2E);
+            g.center("Cancel", G.W / 2f, sy + 58, Theme.BLUE, 0.8f);
+            hit(8, sy + 50, G.W - 16, 24, () -> confirmDelete = false);
         }
     }
 
+    private long heartPop;
+
+    private void icon(G g, String name, int cx, int cy, int color, Runnable r) {
+        float s = 13;
+        if (name.startsWith("heart") && System.currentTimeMillis() - heartPop < 300) {
+            float t = (System.currentTimeMillis() - heartPop) / 300f;
+            s *= 1 + 0.35f * (float) Math.sin(t * Math.PI);
+        }
+        g.image(Ids.of("textures/ui/" + name + ".png"), cx - s / 2, cy - s / 2 + 2, s, s, 64, 64, color);
+        hit(cx - 14, cy - 10, 28, 26, r);
+    }
+
+    private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
+
+    // ---------- touch on the open photo ----------
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        if (openIndex < 0 || sharing || confirmDelete || closing) return super.mouseClicked(x, y, button);
+        pressX = lastX = x; pressY = lastY = y; pressAt = System.currentTimeMillis();
+        swiping = false; panning = false;
+        return super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, double dx, double dy) {
+        if (openIndex < 0 || sharing || confirmDelete || closing) return super.mouseDragged(x, y, dx, dy);
+        double mx = x - lastX, my = y - lastY;
+        lastX = x; lastY = y;
+        if (zoom > 1.01f) {
+            panning = true;
+            panX += (float) mx;
+            panY += (float) my;
+            return true;
+        }
+        if (!swiping && Math.abs(x - pressX) > 5) swiping = true;
+        if (swiping) {
+            float d = (float) (x - pressX);
+            // the ends push back
+            if ((openIndex == 0 && d > 0) || (openIndex == shownList.size() - 1 && d < 0)) d *= 0.35f;
+            swipe = d;
+        } else if (y - pressY > 40) {
+            // pull down to close, like iOS
+            closePhoto();
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (openIndex < 0 || sharing || confirmDelete || closing) return super.mouseReleased(x, y, button);
+        cancelPress();
+        if (swiping) {
+            swiping = false;
+            float d = (float) (x - pressX);
+            if (d < -50 && openIndex < shownList.size() - 1) { openIndex++; swipeShown += G.W + 12; }
+            else if (d > 50 && openIndex > 0) { openIndex--; swipeShown -= G.W + 12; }
+            swipe = 0;
+            return true;
+        }
+        if (panning) { panning = false; return true; }
+        boolean tapped = Math.abs(x - pressX) + Math.abs(y - pressY) < 5;
+        if (tapped) {
+            // a button?
+            for (int i = hits.size() - 1; i >= 0; i--) {
+                Hit h = hits.get(i);
+                if (G.in(x, y, h.x(), h.y(), h.w(), h.h())) { h.action().run(); return true; }
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastTapAt < 300) {
+                // double tap: zoom in / out
+                zoom = zoom > 1.01f ? 1f : 2.2f;
+                panX = panY = 0;
+                lastTapAt = 0;
+            } else {
+                lastTapAt = now;
+                chrome = !chrome;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double amount) {
+        if (openIndex >= 0 && !sharing) {
+            zoom = Math.max(1f, Math.min(4f, zoom * (float) Math.pow(1.15, amount)));
+            if (zoom <= 1.01f) { zoom = 1f; panX = panY = 0; }
+            return true;
+        }
+        return super.mouseScrolled(x, y, amount);
+    }
+
+    @Override
+    public boolean keyPressed(int key, int mods) {
+        if (openIndex >= 0 && !sharing) {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT && openIndex < shownList.size() - 1) { openIndex++; swipeShown += G.W + 12; return true; }
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT && openIndex > 0) { openIndex--; swipeShown -= G.W + 12; return true; }
+        }
+        return false;
+    }
+
+    // test hook
+    public void openFirst() { if (!Photos.list().isEmpty()) openPhoto(0, new float[]{0, App.STATUS + 68, G.W / 3f, G.W / 3f}); }
+
     private void drawShare(G g) {
         int top = G.H / 2;
+        g.fill(0, 0, G.W, G.H, 0x55000000);
         g.round(0, top, G.W, G.H - top + 20, 14, Theme.bg2());
         g.text("Send to", 12, top + 10, Theme.text(), 0.85f);
+        g.right("Cancel", G.W - 12, top + 11, Theme.BLUE, 0.7f);
+        hit(G.W - 50, top + 4, 50, 18, () -> sharing = false);
         int y = top + 26;
         List<PhoneData.Person> people = PhoneData.get().sortedContacts();
         if (people.isEmpty()) g.center("No contacts yet", G.W / 2f, y + 20, Theme.sub(), 0.7f);
+        Path photo = shownList.get(openIndex);
         for (PhoneData.Person p : people) {
             if (y > G.H - 30) break;
             g.face(p.id(), p.name, 12, y, 18);
             g.text(p.name, 36, y + 5, Theme.text(), 0.75f);
             String id = p.uuid;
-            Path photo = open;
             hit(0, y - 2, G.W, 22, () -> {
                 Net.sendPhoto(id, photo);
                 sharing = false;

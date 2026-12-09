@@ -39,6 +39,8 @@ public final class Sounds {
     /** plays and returns the sound so it can be stopped early (or null) */
     public static net.minecraft.client.resources.sounds.SoundInstance start(SoundEvent s, float pitch, float volume) {
         if (!Settings.get().sounds) return null;
+        volume *= Math.max(0f, Math.min(1f, Settings.get().volume));
+        if (volume <= 0.01f) return null;
         try {
             var inst = SimpleSoundInstance.forUI(s, pitch, volume);
             Minecraft.getInstance().getSoundManager().play(inst);
