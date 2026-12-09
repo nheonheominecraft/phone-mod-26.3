@@ -263,6 +263,11 @@ public final class CallManager {
                 if (Phone.get().current() == CallApp.INSTANCE) Phone.get().back();
             }
         }
+        // looking at yourself from outside (F5) switches FaceTime's camera off, like putting the phone away
+        if (camOn && (state == State.ACTIVE || state == State.OUTGOING)) {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            if (!mc.options.getCameraType().isFirstPerson()) phoneAway();
+        }
         SelfieView.call = state == State.ACTIVE && camOn && front;
     }
 

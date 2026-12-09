@@ -22,7 +22,7 @@ public final class ControlCenter {
 
     private static final int TOP = 44;
     private static final int PAD = 14, GAP = 8;
-    private static final int TILE = (G.W - 2 * PAD - 3 * GAP) / 4; // a small square tile
+    private static final int TILE = (G.PW - 2 * PAD - 3 * GAP) / 4; // a small square tile
 
     private ControlCenter() {}
 

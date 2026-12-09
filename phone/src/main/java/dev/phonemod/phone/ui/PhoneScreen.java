@@ -169,6 +169,10 @@ public final class PhoneScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent e) {
         int key = e.key();
+        if (PhoneMod.LANDSCAPE_KEY.matches(e) && !app().typing()) {
+            Phone.get().toggleLandscape();
+            return true;
+        }
         if (PhoneMod.POINTER_KEY.matches(e)) {
             var st = dev.phonemod.phone.data.Settings.get();
             st.secondCursor = !st.secondCursor;

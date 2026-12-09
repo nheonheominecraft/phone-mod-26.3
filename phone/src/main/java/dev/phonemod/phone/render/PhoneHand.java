@@ -61,6 +61,14 @@ public final class PhoneHand {
         float h = PhoneMesh.height(w);
         float tan = (float) Math.tan(Math.toRadians(HAND_FOV / 2));
         float focusZ = -h / (0.9f * 2 * tan);
+        // on its side (landscape) it comes in closer, filling the screen's width instead
+        float landT = Math.max(0f, Math.min(1.05f, phone.landPrev + (phone.land - phone.landPrev) * pt));
+        if (landT > 0) {
+            var win = net.minecraft.client.Minecraft.getInstance().getWindow();
+            float aspect = (float) win.getWidth() / Math.max(1, win.getHeight());
+            float zLand = Math.min(-h / (0.9f * 2 * tan * aspect), -w / (0.9f * 2 * tan));
+            focusZ = lerp(focusZ, zLand, Math.min(1f, landT));
+        }
 
         float heldX = f > 0 ? -HELD_X : HELD_X;
         float x = lerp(heldX, 0, e);
@@ -84,15 +92,19 @@ public final class PhoneHand {
         ps.translate(-heldX - f * ARM_X, -HELD_Y + ARM_Y, -HELD_Z + ARM_Z);
         drawArm(player, ps, collector, light, arm, STRETCH);
         ps.popPose();
+        // turned on its side for landscape apps
+        if (landT > 0) ps.mulPose(Axis.ZP.rotationDegrees(landT * 90f));
 
         boolean ready = PhoneScreenTexture.get().ready();
         float vm = PhoneScreenTexture.vMax, um = PhoneScreenTexture.uMax;
         float v0 = PhoneScreenTexture.flipV ? vm : 0, v1 = PhoneScreenTexture.flipV ? 0 : vm;
         if (!flat) PhoneMesh.draw(ps, collector, light, w, DEPTH, set.caseColor,
             ready ? PhoneScreenTexture.ID : dev.phonemod.phone.Ids.of("textures/entity/phone.png"),
-            ready ? 0 : 0.5f, ready ? v0 : 0, ready ? um : 0.75f, ready ? v1 : 1, true);
+            ready ? 0 : 0.5f, ready ? v0 : 0, ready ? um : 0.75f, ready ? v1 : 1, true, ready && PhoneScreenTexture.sideways);
 
-        corners = project(ps.last().pose(), PhoneMesh.screenCorners(w, DEPTH));
+        float[][] cs = project(ps.last().pose(), PhoneMesh.screenCorners(w, DEPTH));
+        // a landscape picture: its top-left is the phone's top-right corner
+        corners = PhoneScreenTexture.sideways ? new float[][]{cs[1], cs[2], cs[3], cs[0]} : cs;
         ps.popPose();
         return true;
     }

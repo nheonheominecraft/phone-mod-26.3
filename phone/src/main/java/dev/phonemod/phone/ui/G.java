@@ -22,8 +22,17 @@ import java.util.UUID;
  * Rounded shapes use an anti-aliased circle texture, so edges stay smooth at any size.
  */
 public final class G {
-    public static final int W = 180;
-    public static final int H = 380;
+    /** the phone screen in portrait (the physical screen's shape) */
+    public static final int PW = 180, PH = 380;
+    /** the screen as apps see it right now: 180 x 380, or 380 x 180 in landscape */
+    public static int W = PW;
+    public static int H = PH;
+
+    /** switch the app layout between portrait and landscape */
+    public static void layout(boolean landscape) {
+        W = landscape ? PH : PW;
+        H = landscape ? PW : PH;
+    }
 
     private static final Identifier CIRCLE = Ids.of("textures/ui/circle.png");
     private static final Identifier MASK = Ids.of("textures/ui/corner_mask.png");

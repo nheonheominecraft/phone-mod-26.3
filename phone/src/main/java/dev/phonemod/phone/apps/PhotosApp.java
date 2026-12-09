@@ -47,6 +47,8 @@ public final class PhotosApp extends BaseApp {
 
     @Override public String description() { return "Your camera roll"; }
 
+    @Override public boolean supportsLandscape() { return true; }
+
     // the photo view does its own grow / shrink, so the page doesn't also slide
     @Override protected int pageDepth() { return sharing ? 1 : 0; }
 
@@ -120,7 +122,8 @@ public final class PhotosApp extends BaseApp {
         List<Path> photos = shownList;
         viewTop = App.STATUS + 50;
         viewBottom = G.H - 6;
-        int gap = 1, cell = (G.W - 2 * gap) / 3;
+        int cols = G.W > G.H ? 5 : 3;
+        int gap = 1, cell = (G.W - (cols - 1) * gap) / cols;
         g.clip(0, viewTop, G.W, viewBottom - viewTop);
         cellRects.clear();
         int y = viewTop - (int) scroll;
@@ -150,7 +153,7 @@ public final class PhotosApp extends BaseApp {
                 hit(x, Math.max(y, viewTop), cell, cell, () -> openPhoto(idx, r));
             }
             col++;
-            if (col == 3) { col = 0; y += cell + gap; }
+            if (col == cols) { col = 0; y += cell + gap; }
         }
         if (col != 0) y += cell + gap;
         contentHeight = y + (int) scroll - viewTop + 8;

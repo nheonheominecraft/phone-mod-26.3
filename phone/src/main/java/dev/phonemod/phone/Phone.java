@@ -50,6 +50,29 @@ public final class Phone {
     public float openAnim = 1f, openAnimPrev = 1f;
     /** 0 = in the hand, 1 = held up in front of you for use */
     public float focus, focusPrev;
+    /** landscape: wanted (the key), and how far the phone has turned (0 upright .. 1 on its side) */
+    private boolean landscape;
+    public float land, landPrev;
+    private float landVel;
+
+    public boolean landscapeWanted() { return landscape; }
+
+    public void toggleLandscape() {
+        landscape = !landscape;
+        App cur = current();
+        if (landscape && (cur == null || !cur.supportsLandscape()))
+            notify("Landscape", "Turns sideways in apps that support it", null, "settings", null);
+    }
+
+    /** should the phone be on its side right now */
+    public boolean landscapeTarget() {
+        App cur = current();
+        return landscape && mode != Mode.AWAY && cur != null && cur.supportsLandscape()
+            && !dev.phonemod.phone.ui.Switcher.isOpen() && !dev.phonemod.phone.ui.ControlCenter.active();
+    }
+
+    /** the app is laid out wide (the phone is more than halfway turned) */
+    public boolean landscapeUI() { return land > 0.5f && landscapeTarget(); }
     private float outVel, focusVel;
 
     private App lastVisible;
@@ -258,6 +281,11 @@ public final class Phone {
         openAnim = Math.min(1f, openAnim + 0.25f);
         focusPrev = focus;
         float ft = mode == Mode.FOCUS ? 1f : 0f;
+        landPrev = land;
+        float lt = landscapeTarget() ? 1f : 0f;
+        landVel = landVel * 0.5f + (lt - land) * 0.3f;
+        land = Math.max(-0.05f, Math.min(1.05f, land + landVel));
+        if (Math.abs(lt - land) < 0.002f && Math.abs(landVel) < 0.002f) { land = lt; landVel = 0; }
         focusVel = focusVel * 0.5f + (ft - focus) * 0.33f;
         focus = Math.max(-0.05f, focus + focusVel);
         if (Math.abs(ft - focus) < 0.002f && Math.abs(focusVel) < 0.002f) { focus = ft; focusVel = 0; }

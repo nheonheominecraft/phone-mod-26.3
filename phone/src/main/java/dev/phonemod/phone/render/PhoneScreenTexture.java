@@ -46,6 +46,8 @@ public final class PhoneScreenTexture extends AbstractTexture {
 
     /** how much of the texture the picture fills (it's made big once and reused, not remade at every size) */
     public static volatile float uMax = 1f, vMax = 1f;
+    /** the picture is a landscape one */
+    public static volatile boolean sideways;
     private final java.util.ArrayDeque<Object[]> retired = new java.util.ArrayDeque<>();
 
     private void ensure(int width, int height) {
@@ -74,6 +76,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
     public static void update(GameRenderer gameRenderer, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
+        G.layout(Phone.get().landscapeUI());
         if (SelfieView.active()) SelfieView.update(gameRenderer, delta);
         else if (BackView.active()) BackView.update(gameRenderer, delta);
         // with a shader pack and the back camera on, the phone is drawn flat on the HUD instead
@@ -96,11 +99,15 @@ public final class PhoneScreenTexture extends AbstractTexture {
             double ppx = main.width / (double) mc.getWindow().getGuiScaledWidth();
             double ppy = main.height / (double) mc.getWindow().getGuiScaledHeight();
             int th = n * 19 * guiScale0;
-            float k = (float) (th / (G.H * ppy));
+            float k = (float) (th / (G.PH * ppy));
+            // landscape: the same scale, the picture just wide instead of tall
             int tw = (int) Math.floor(G.W * k * ppx);
             th = (int) Math.floor(G.H * k * ppy);
-            if (th < 40 || tw > main.width || th > main.height) return;
-            tex.ensure(tw, th);
+            if (th < 20 || tw > main.width || th > main.height) return;
+            tex.ensure(Math.max(tw, (int) Math.floor(G.PW * k * ppx)), Math.max(th, (int) Math.floor(G.PH * k * ppy)));
+            uMax = tw / (float) tex.w;
+            vMax = th / (float) tex.h;
+            sideways = G.W > G.H;
 
             CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
             // start from black, so anything not drawn is black (not last frame's world)

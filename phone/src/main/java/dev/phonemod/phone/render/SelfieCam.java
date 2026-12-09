@@ -24,6 +24,18 @@ public final class SelfieCam {
     public static float FORWARD = 0.85f, SIDE = 0.20f, DOWN = 0.06f;
     /** the phone arm: stretched out level, passing just outside the lens */
     public static float ARM_DOWN = 0.45f, ARM_OUT = -0.10f;
+    /** with the phone raised in front of your face */
+    public static float FRONT_FORWARD = 0.6f, FRONT_DOWN = 0.03f, FRONT_ARM_OUT = -0.45f, FRONT_ARM_DOWN = 0.40f;
+
+    /** 0 = phone just in your hand, 1 = raised to your face */
+    public static float focusAmount() {
+        float f = dev.phonemod.phone.Phone.get().focus;
+        return Math.max(0f, Math.min(1f, f));
+    }
+
+    public static float armOut() { float f = focusAmount(); return ARM_OUT + (FRONT_ARM_OUT - ARM_OUT) * f; }
+
+    public static float armDown() { float f = focusAmount(); return ARM_DOWN + (FRONT_ARM_DOWN - ARM_DOWN) * f; }
     /** how much longer the arm is with the wide lens */
     public static float WIDE_STRETCH = 1.6f;
     private static boolean pass;
@@ -113,7 +125,10 @@ public final class SelfieCam {
             // a little hand shake
             double t = System.currentTimeMillis() / 1000.0;
             double shake = 0.006 * s;
-            Vec3 pos = eye.add(fwd.scale(FORWARD * s)).add(left.scale(side * SIDE * s)).add(up.scale(-DOWN * s))
+            // phone raised (J): held right in front of your face; just in your hand: out to the side
+            float fz = focusAmount();
+            float fwdD = FORWARD + (FRONT_FORWARD - FORWARD) * fz, sideD = SIDE * (1 - fz), downD = DOWN + (FRONT_DOWN - DOWN) * fz;
+            Vec3 pos = eye.add(fwd.scale(fwdD * s)).add(left.scale(side * sideD * s)).add(up.scale(-downD * s))
                 .add(Math.sin(t * 1.7) * shake, Math.sin(t * 2.3) * shake, Math.cos(t * 1.3) * shake);
             Vec3 aim = eye.add(up.scale(-0.04 * s)).subtract(pos);
             float camYaw = (float) Math.toDegrees(Math.atan2(-aim.x, aim.z));

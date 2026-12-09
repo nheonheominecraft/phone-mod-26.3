@@ -86,52 +86,61 @@ public final class CallApp extends BaseApp {
         });
         circleButton(g, G.W / 2, G.H - 52, 18, Theme.RED, "end", "end", cm::hangUp);
 
-        // volume: the small speaker by the end button opens a slider for their voice
+        // volume: tap the speaker by the end button and a slider grows up out of it; drag it up and down
         int vx = G.W / 2 + 40, vy = G.H - 52;
+        long now = System.currentTimeMillis();
+        float t = Math.min(1f, (now - volumeAt) / 240f);
+        float ve = volumeOpen ? 1 - (1 - t) * (1 - t) * (1 - t) : 1 - t * t;
+        if (!volumeOpen && t >= 1f) ve = 0;
+        if (ve > 0.01f) {
+            int pw = 20, full = 96;
+            int ph = Math.round(20 + (full - 20) * ve);
+            int px = vx - pw / 2, py = vy + 10 - ph;
+            g.round(px, py, pw, ph, 10, 0xCC2C2C2E);
+            float v = dev.phonemod.phone.data.Settings.get().callVolume;
+            float f = (v - MIN_V) / (MAX_V - MIN_V);
+            int fh = Math.round((ph - 4) * f);
+            if (fh > 0) g.round(px + 2, py + ph - 2 - fh, pw - 4, fh, 8, (Math.round(255 * ve) << 24) | 0xFFFFFF);
+            if (ve > 0.8f) g.center(Math.round(v * 100) + "%", vx, py - 9, 0xDDFFFFFF, 0.5f);
+            sliderX = px; sliderW = pw; sliderY = py + 2; sliderH = ph - 4;
+            if (volumeOpen) hit(px, py, pw, ph, () -> {});
+        } else {
+            sliderH = 0;
+        }
         g.circle(vx, vy, 10, volumeOpen ? 0xFFFFFFFF : 0x55FFFFFF);
         g.image(Ids.of("textures/ui/speaker.png"), vx - 6, vy - 6, 12, 12, 64, 64, volumeOpen ? 0xFF000000 : 0xFFFFFFFF);
-        hit(vx - 12, vy - 12, 24, 24, () -> volumeOpen = !volumeOpen);
-        if (volumeOpen) {
-            int px = 18, pw = G.W - 36, py = G.H - 158;
-            g.round(px, py, pw, 30, 12, 0xCC1C1C1E);
-            g.text("Their voice", px + 10, py + 5, 0xFFFFFFFF, 0.55f);
-            float v = dev.phonemod.phone.data.Settings.get().callVolume;
-            g.right(Math.round(v * 100) + "%", px + pw - 10, py + 5, 0xCCFFFFFF, 0.55f);
-            int tx = px + 10, tw = pw - 20, ty = py + 19;
-            float f = (v - MIN_V) / (MAX_V - MIN_V);
-            g.round(tx, ty - 2, tw, 4, 2, 0x55FFFFFF);
-            g.round(tx, ty - 2, Math.max(4, Math.round(tw * f)), 4, 2, 0xFFFFFFFF);
-            g.circle(tx + Math.round(tw * f), ty, 5, 0xFFFFFFFF);
-            sliderX = tx; sliderW = tw; sliderY = ty;
-            hit(px, py, pw, 30, () -> {});
-        } else {
-            sliderW = 0;
-        }
+        hit(vx - 12, vy - 12, 24, 24, () -> { volumeOpen = !volumeOpen; volumeAt = System.currentTimeMillis(); });
     }
 
     private static final float MIN_V = 0.2f, MAX_V = 3f;
     private boolean volumeOpen, dragging;
-    private int sliderX, sliderW, sliderY;
+    private long volumeAt;
+    private int sliderX, sliderW, sliderY, sliderH;
 
-    private void setVolumeAt(double x) {
-        if (sliderW <= 0) return;
-        float f = (float) Math.max(0, Math.min(1, (x - sliderX) / sliderW));
+    private void setVolumeAt(double y) {
+        if (sliderH <= 0) return;
+        float f = (float) Math.max(0, Math.min(1, (sliderY + sliderH - y) / sliderH));
         dev.phonemod.phone.data.Settings.get().callVolume = Math.round((MIN_V + f * (MAX_V - MIN_V)) * 20) / 20f;
     }
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-        if (volumeOpen && sliderW > 0 && Math.abs(y - sliderY) < 9 && x > sliderX - 6 && x < sliderX + sliderW + 6) {
+        if (volumeOpen && sliderH > 0 && x > sliderX - 6 && x < sliderX + sliderW + 6 && y > sliderY - 6 && y < sliderY + sliderH + 6) {
             dragging = true;
-            setVolumeAt(x);
+            setVolumeAt(y);
             return true;
+        }
+        if (volumeOpen) {
+            // a tap anywhere else (not on the speaker) folds it away
+            int vx = G.W / 2 + 40, vy = G.H - 52;
+            if (Math.abs(x - vx) > 12 || Math.abs(y - vy) > 12) { volumeOpen = false; volumeAt = System.currentTimeMillis(); }
         }
         return super.mouseClicked(x, y, button);
     }
 
     @Override
     public boolean mouseDragged(double x, double y, double dx, double dy) {
-        if (dragging) { setVolumeAt(x); return true; }
+        if (dragging) { setVolumeAt(y); return true; }
         return super.mouseDragged(x, y, dx, dy);
     }
 

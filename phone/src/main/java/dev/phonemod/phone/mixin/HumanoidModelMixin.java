@@ -21,8 +21,8 @@ public abstract class HumanoidModelMixin {
         if (dev.phonemod.phone.render.SelfieCam.inPass()) {
             // the arm reaches up to the phone from underneath it (the lens sits above your hand), so
             // it comes into the picture from the bottom corner and you never see inside it
-            arm.xRot = -(float) Math.PI / 2 + dev.phonemod.phone.render.SelfieCam.ARM_DOWN;
-            arm.yRot = m.head.yRot + (left ? -dev.phonemod.phone.render.SelfieCam.ARM_OUT : dev.phonemod.phone.render.SelfieCam.ARM_OUT);
+            arm.xRot = -(float) Math.PI / 2 + dev.phonemod.phone.render.SelfieCam.armDown();
+            arm.yRot = m.head.yRot + (left ? -dev.phonemod.phone.render.SelfieCam.armOut() : dev.phonemod.phone.render.SelfieCam.armOut());
             // the wide (.5x) lens sees much more around it: the arm reaches further, so the hand
             // ends up past and below the lens, out of the picture
             arm.yScale = dev.phonemod.phone.render.SelfieCam.passFov > 85f ? dev.phonemod.phone.render.SelfieCam.WIDE_STRETCH : 1f;

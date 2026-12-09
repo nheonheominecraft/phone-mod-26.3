@@ -33,6 +33,8 @@ public final class NotesApp extends BaseApp {
 
     @Override public String description() { return "Jot things down"; }
 
+    @Override public boolean supportsLandscape() { return true; }
+
     @Override public boolean typing() { return editing != null && !confirmDelete; }
 
     @Override public int splashColor() { return Theme.dark() ? 0xFF000000 : 0xFFF2F2F7; }

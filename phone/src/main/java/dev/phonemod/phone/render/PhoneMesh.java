@@ -42,6 +42,12 @@ public final class PhoneMesh {
      */
     public static void draw(PoseStack ps, SubmitNodeCollector collector, int light, float w, float depth, int caseColor,
                             Identifier screen, float u0, float v0, float u1, float v1, boolean bright) {
+        draw(ps, collector, light, w, depth, caseColor, screen, u0, v0, u1, v1, bright, false);
+    }
+
+    /** @param sideways the picture is a landscape one: it's laid along the phone (for a phone turned on its side) */
+    public static void draw(PoseStack ps, SubmitNodeCollector collector, int light, float w, float depth, int caseColor,
+                            Identifier screen, float u0, float v0, float u1, float v1, boolean bright, boolean sideways) {
         float s = w / PhoneRenderer.OUT_W;
         float h = PhoneRenderer.OUT_H * s;
         float zf = depth / 2, zb = -depth / 2;
@@ -73,7 +79,7 @@ public final class PhoneMesh {
             box(pose, vc, bx, h * 0.12f, bz0, bx + bt, h * 0.26f, bz1, button, light);
         });
 
-        float sx = G.W * s / 2, sy = G.H * s / 2, z = zf + 0.0016f;
+        float sx = G.PW * s / 2, sy = G.PH * s / 2, z = zf + 0.0016f;
         int sl = bright ? 0xF000F0 : light;
         // the screen is a rounded shape (a fan), so its corners never poke past the bezel
         float[][] round = outline(2 * sx, 2 * sy, PhoneRenderer.SCREEN_R * s, 4);
@@ -84,11 +90,19 @@ public final class PhoneMesh {
             for (int i = 0; i < round.length; i++) {
                 float[] a = round[i], b = round[(i + 1) % round.length];
                 sv(pose, vc, 0, 0, z, cu, cv, sl);
-                sv(pose, vc, a[0], a[1], z, uAt(a[0], sx, u0, u1), vAt(a[1], sy, v0, v1), sl);
-                sv(pose, vc, b[0], b[1], z, uAt(b[0], sx, u0, u1), vAt(b[1], sy, v0, v1), sl);
-                sv(pose, vc, b[0], b[1], z, uAt(b[0], sx, u0, u1), vAt(b[1], sy, v0, v1), sl);
+                float[] ta = tex(a, sx, sy, u0, v0, u1, v1, sideways), tb = tex(b, sx, sy, u0, v0, u1, v1, sideways);
+                sv(pose, vc, a[0], a[1], z, ta[0], ta[1], sl);
+                sv(pose, vc, b[0], b[1], z, tb[0], tb[1], sl);
+                sv(pose, vc, b[0], b[1], z, tb[0], tb[1], sl);
             }
         });
+    }
+
+    /** texture point for a screen point; sideways = the picture's top runs along the phone's right edge */
+    private static float[] tex(float[] p, float sx, float sy, float u0, float v0, float u1, float v1, boolean sideways) {
+        float sN = (p[0] + sx) / (2 * sx), tN = (sy - p[1]) / (2 * sy);
+        float iu = sideways ? tN : sN, iv = sideways ? 1 - sN : tN;
+        return new float[]{u0 + iu * (u1 - u0), v0 + iv * (v1 - v0)};
     }
 
     private static float uAt(float x, float sx, float u0, float u1) { return u0 + (x + sx) / (2 * sx) * (u1 - u0); }
@@ -104,7 +118,7 @@ public final class PhoneMesh {
     /** corners of the screen in phone space: top-left, top-right, bottom-right, bottom-left */
     public static float[][] screenCorners(float w, float depth) {
         float s = w / PhoneRenderer.OUT_W;
-        float sx = G.W * s / 2, sy = G.H * s / 2, z = depth / 2;
+        float sx = G.PW * s / 2, sy = G.PH * s / 2, z = depth / 2;
         return new float[][]{{-sx, sy, z}, {sx, sy, z}, {sx, -sy, z}, {-sx, -sy, z}};
     }
 

@@ -15,7 +15,7 @@ import java.util.List;
  */
 public final class Switcher {
     private static final float SCALE = 0.6f, GAP = 10f;
-    private static final float CW = G.W * SCALE, CH = G.H * SCALE;
+    private static final float CW = G.PW * SCALE, CH = G.PH * SCALE;
 
     private static boolean open;
     private static long openedAt, closingAt;
@@ -58,7 +58,7 @@ public final class Switcher {
 
     private static float cardX(int i) { return G.W / 2f - CW / 2 + i * stride() - scroll; }
 
-    private static final float CY = (G.H - CH) / 2f + 6;
+    private static final float CY = (G.PH - CH) / 2f + 6;
 
     private static float ease(float t) { return 1f - (float) Math.pow(1f - Math.min(1f, Math.max(0f, t)), 3); }
 
@@ -117,7 +117,14 @@ public final class Switcher {
         g.fill(0, 0, G.W, G.H, ((int) (150 * in * (1 - out))) << 24);
 
         var pose = g.g.pose();
-        for (int i = recents.size() - 1; i >= 0; i--) {
+        // back to front: the card being opened is drawn last so nothing slides over it
+        List<Integer> order = new ArrayList<>();
+        for (int i = recents.size() - 1; i >= 0; i--) order.add(i);
+        if (closingTo != null && closingAt != 0) {
+            int ci = recents.indexOf(closingTo);
+            if (ci >= 0) { order.remove(Integer.valueOf(ci)); order.add(ci); }
+        }
+        for (int i : order) {
             App app = recents.get(i);
             float x = cardX(i), y = CY;
             float s = SCALE;

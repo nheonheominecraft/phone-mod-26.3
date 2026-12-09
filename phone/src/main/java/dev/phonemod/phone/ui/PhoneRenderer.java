@@ -17,8 +17,8 @@ public final class PhoneRenderer {
     public static final int BEZEL = 4, CASE = 5;
     /** corner rounding of the case and of the screen (the original phone is nearly square) */
     public static final float OUTER_R = 4f, SCREEN_R = 1f;
-    public static final int OUT_W = G.W + 2 * (BEZEL + CASE);
-    public static final int OUT_H = G.H + 2 * (BEZEL + CASE);
+    public static final int OUT_W = G.PW + 2 * (BEZEL + CASE);
+    public static final int OUT_H = G.PH + 2 * (BEZEL + CASE);
 
     private PhoneRenderer() {}
 

@@ -66,6 +66,13 @@ public abstract class App {
     public boolean typing() { return false; }
 
     /**
+     * Apps that can be used sideways return true. While the landscape key is on and this app is
+     * showing, the phone turns in your hand and the app gets a wide screen: {@link G#W} x {@link G#H}
+     * become 380 x 180 (read them every frame instead of assuming 180 x 380).
+     */
+    public boolean supportsLandscape() { return false; }
+
+    /**
      * Keys pressed while the phone is in the hand (not in use). Only games want this; return true
      * from {@link #wantsHeldKeys()} and you'll get arrow keys and space here.
      */

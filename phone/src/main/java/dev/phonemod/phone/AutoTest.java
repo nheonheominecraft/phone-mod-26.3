@@ -114,6 +114,8 @@ public final class AutoTest {
         step(null, mc -> ((dev.phonemod.phone.apps.CameraApp) Phone.get().current()).setZoom(1), null, 5, 0);
         step("38t_selfie_turn", mc -> mc.player.setYRot(mc.player.getYRot() + 50), null, 15, 0);
         step(null, mc -> mc.player.setYRot(mc.player.getYRot() - 50), null, 3, 0);
+        step("38u_selfie_held", mc -> mc.setScreen(null), null, 25, 0);
+        step(null, mc -> Phone.get().focus(), null, 20, 0);
         step("38b1_third_person_ref", mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT), null, 10, 0);
         step(null, mc -> mc.options.setCameraType(CameraType.FIRST_PERSON), null, 5, 0);
         step("38b2_selfie_shot", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_SPACE, 0), null, 20, 0);
@@ -185,6 +187,9 @@ public final class AutoTest {
         step("70_ring_hud", mc -> fakeCall("ring", "c1"), null, 25, 0);
         step("71_ring_phone", mc -> { Phone.get().takeOut(); Phone.get().unlock(); Phone.get().focus(); Phone.get().open(dev.phonemod.phone.apps.CallApp.INSTANCE); }, null, 30, 0);
         step("72_call_active", mc -> { dev.phonemod.phone.call.CallManager.get().answer(); fakeCall("answered", "c1"); }, null, 30, 0);
+        step("72b_volume", mc -> click(mc, dev.phonemod.phone.ui.G.W / 2 + 40, dev.phonemod.phone.ui.G.H - 52), null, 15, 0);
+        step("72c_f5_cam_off", mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK), null, 15, 0);
+        step(null, mc -> mc.options.setCameraType(CameraType.FIRST_PERSON), null, 5, 0);
         step("73_call_pill", mc -> { mc.setScreen(null); Phone.get().putAway(); }, null, 40, 0);
         step("74_call_ended_pill", mc -> fakeCall("hangup", "c1"), null, 8, 0);
         step(null, mc -> {}, null, 60, 0);
@@ -200,7 +205,17 @@ public final class AutoTest {
         step(null, mc -> { Phone.get().open("notes"); }, null, 10, 0);
         step(null, mc -> { Phone.get().goHome(); Phone.get().open("weather"); }, null, 10, 0);
         step("78_switcher", mc -> { Phone.get().goHome(); dev.phonemod.phone.ui.Switcher.show(); }, null, 30, 0);
-        step(null, mc -> dev.phonemod.phone.ui.Switcher.close(null), null, 20, 0);
+        step("78b_switcher_closing", mc -> dev.phonemod.phone.ui.Switcher.close(Phone.get().recents().size() > 1 ? Phone.get().recents().get(1) : null), null, 4, 0);
+        step(null, mc -> {}, null, 20, 0);
+        // ---- landscape ----
+        step("80_landscape_photos", mc -> { Phone.get().goHome(); Phone.get().open("photos"); Phone.get().toggleLandscape(); }, null, 30, 0);
+        step("81_landscape_photo", mc -> ((dev.phonemod.phone.apps.PhotosApp) Phone.get().app("photos")).openFirst(), null, 25, 0);
+        step("82_landscape_notes", mc -> { Phone.get().goHome(); Phone.get().open("notes"); }, null, 30, 0);
+        step("83_landscape_held", mc -> mc.setScreen(null), null, 25, 0);
+        step("84_landscape_tap", mc -> { Phone.get().focus(); }, null, 25, 0);
+        step(null, mc -> { click(mc, 60, 50); }, null, 15, 0);
+        step("85_landscape_after_tap", mc -> {}, null, 2, 0);
+        step(null, mc -> { Phone.get().toggleLandscape(); }, null, 25, 0);
         step(null, mc -> { mc.setScreen(null); Phone.get().goHome(); }, null, 10, 0);
         step("40_look_down", mc -> mc.player.setXRot(50), null, 10, 0);
         step("41_third_person", mc -> { mc.player.setXRot(5); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 20, 0);
