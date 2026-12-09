@@ -86,10 +86,11 @@ public final class PhoneHand {
         ps.popPose();
 
         boolean ready = PhoneScreenTexture.get().ready();
-        float v0 = PhoneScreenTexture.flipV ? 1 : 0, v1 = PhoneScreenTexture.flipV ? 0 : 1;
+        float vm = PhoneScreenTexture.vMax, um = PhoneScreenTexture.uMax;
+        float v0 = PhoneScreenTexture.flipV ? vm : 0, v1 = PhoneScreenTexture.flipV ? 0 : vm;
         if (!flat) PhoneMesh.draw(ps, collector, light, w, DEPTH, set.caseColor,
             ready ? PhoneScreenTexture.ID : dev.phonemod.phone.Ids.of("textures/entity/phone.png"),
-            ready ? 0 : 0.5f, ready ? v0 : 0, ready ? 1 : 0.75f, ready ? v1 : 1, true);
+            ready ? 0 : 0.5f, ready ? v0 : 0, ready ? um : 0.75f, ready ? v1 : 1, true);
 
         corners = project(ps.last().pose(), PhoneMesh.screenCorners(w, DEPTH));
         ps.popPose();

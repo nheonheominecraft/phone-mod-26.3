@@ -163,7 +163,7 @@ public final class ControlCenter {
             alpha(dnd ? 0xFF555555 : 0xAAFFFFFF, a), 0.5f);
 
         tile(g, col(0), row(1), TILE, TILE, s.darkMode, 0xFF1C1C1E, "moon", a);
-        tile(g, col(1), row(1), TILE, TILE, s.performance, 0xFFFF9F0A, "size", a);
+        tile(g, col(1), row(1), TILE, TILE, s.performance, 0xFFFFD60A, "battery", a);
         slider(g, col(2), row(1), s.brightness, "sun", a);
         slider(g, col(3), row(1), s.volume, "speaker", a);
         tile(g, col(0), row(2), TILE, TILE, Flashlight.on(), 0xFFFFFFFF, "flashlight", a);

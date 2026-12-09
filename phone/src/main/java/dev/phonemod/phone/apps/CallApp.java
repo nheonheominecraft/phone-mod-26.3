@@ -17,7 +17,11 @@ public final class CallApp extends BaseApp {
     private CallApp() { super("call", "Call"); }
 
     @Override public Identifier icon() { return Ids.of("textures/app/phone.png"); }
-    @Override public boolean fullscreen() { return true; }
+    // the status bar shows, except over their FaceTime picture
+    @Override public boolean fullscreen() {
+        CallManager cm = CallManager.get();
+        return cm.state() == CallManager.State.ACTIVE && cm.peerCam();
+    }
     @Override public boolean lightStatusBar() { return true; }
 
     @Override
@@ -54,7 +58,7 @@ public final class CallApp extends BaseApp {
         String mic = cm.micProblem();
         if (mic != null && cm.state() == CallManager.State.ACTIVE) g.center(mic, G.W / 2f, 58, 0xFFFF6B6B, 0.6f);
 
-        DynImage self = cm.selfVideo();
+        DynImage self = cm.state() == CallManager.State.ACTIVE || cm.state() == CallManager.State.OUTGOING ? cm.selfVideo() : null;
         if (self != null) {
             g.round(G.W - 50, 22, 42, 74, 6, 0xFF000000);
             g.cover(self.id, G.W - 49, 23, 40, 72, self.width(), self.height());

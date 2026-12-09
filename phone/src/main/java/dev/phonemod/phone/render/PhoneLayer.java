@@ -73,7 +73,9 @@ public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidMod
             float sx0 = fx0 + in, sx1 = fx1 - in, sy0 = fy0 + in, sy1 = fy1 - in;
             boolean fl = flip ^ FLIP_USE;
             boolean mirror = MIRROR_USE;
-            float tv0 = fl ? 1 : 0, tv1 = fl ? 0 : 1, tu0 = mirror ? 1 : 0, tu1 = mirror ? 0 : 1;
+            boolean own = scr == PhoneScreenTexture.ID;
+            float vm = own ? PhoneScreenTexture.vMax : 1f, um = own ? PhoneScreenTexture.uMax : 1f;
+            float tv0 = fl ? vm : 0, tv1 = fl ? 0 : vm, tu0 = mirror ? um : 0, tu1 = mirror ? 0 : um;
             collector.submitCustomGeometry(ps, RenderTypes.entitySolid(scr), (pose, vc) -> {
                 // same winding as the box's screen face
                 v(pose, vc, sx0, sy1, z, 0xFFFFFFFF, tu0, tv1, 0xF000F0, 0, 0, -1);

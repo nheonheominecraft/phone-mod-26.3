@@ -195,7 +195,7 @@ public final class PhoneMod implements ClientModInitializer {
         float a = ended ? Math.max(0f, 1f - Math.max(0, now - cm.stateSince() - 1600) / 600f) : 1f;
         int alpha = Math.round(a * 255);
         int green = ended ? 0xFFFF3B30 : 0xFF34C759;
-        int pillC = (alpha << 24) | (ended ? 0xE5484D : 0x5FD36E) & 0xFFFFFF;
+        int pillC = (alpha << 24) | (ended ? 0xE5484D : 0x2FB24C) & 0xFFFFFF;
         int lineC = (Math.round(alpha * 0.9f) << 24) | (green & 0xFFFFFF);
         int px = w / 2 - pw / 2, py = 4;
         // the lines on both sides

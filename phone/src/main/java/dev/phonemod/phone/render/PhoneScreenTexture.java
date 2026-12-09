@@ -44,17 +44,32 @@ public final class PhoneScreenTexture extends AbstractTexture {
 
     public boolean ready() { return texture != null; }
 
+    /** how much of the texture the picture fills (it's made big once and reused, not remade at every size) */
+    public static volatile float uMax = 1f, vMax = 1f;
+    private final java.util.ArrayDeque<Object[]> retired = new java.util.ArrayDeque<>();
+
     private void ensure(int width, int height) {
-        if (texture != null && w == width && h == height) return;
-        if (texture != null) { textureView.close(); texture.close(); }
-        var device = RenderSystem.getDevice();
-        texture = device.createTexture(() -> "Phone screen", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING,
-            TextureFormat.RGBA8, width, height, 1, 1);
-        textureView = device.createTextureView(texture);
-        sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-        w = width;
-        h = height;
+        // let go of old textures only a few frames later (some drivers still read them for a moment)
+        while (!retired.isEmpty() && (int) retired.peek()[2] < frameNo - 3) {
+            Object[] r = retired.poll();
+            try { ((com.mojang.blaze3d.textures.GpuTextureView) r[0]).close(); ((GpuTexture) r[1]).close(); } catch (Throwable ignored) {}
+        }
+        if (texture == null || w < width || h < height) {
+            int nw = Math.max(width, texture == null ? 0 : w), nh = Math.max(height, texture == null ? 0 : h);
+            if (texture != null) retired.add(new Object[]{textureView, texture, frameNo});
+            var device = RenderSystem.getDevice();
+            texture = device.createTexture(() -> "Phone screen", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING,
+                TextureFormat.RGBA8, nw, nh, 1, 1);
+            textureView = device.createTextureView(texture);
+            sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            w = nw;
+            h = nh;
+        }
+        uMax = width / (float) w;
+        vMax = height / (float) h;
     }
+
+    private static int frameNo;
 
     public static void update(GameRenderer gameRenderer, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
@@ -67,6 +82,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
             PhoneScreenTexture tex = get();
             boolean perf = dev.phonemod.phone.data.Settings.get().performance;
             // performance mode: a smaller screen image, redrawn every other frame
+            frameNo++;
             if (perf && tex.ready() && (frame++ & 1) == 1) return;
             RenderTarget main = mc.getMainRenderTarget();
             int guiScale0 = mc.getWindow().getGuiScale();
