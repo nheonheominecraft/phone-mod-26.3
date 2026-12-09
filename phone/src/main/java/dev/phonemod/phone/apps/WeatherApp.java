@@ -23,10 +23,12 @@ public final class WeatherApp extends BaseApp {
 
     @Override public int splashColor() { return 0xFF3A7BD5; }
 
-    private record Now(String place, int temp, String cond, boolean rain, boolean thunder, boolean snow,
+    public record Now(String place, int temp, String cond, boolean rain, boolean thunder, boolean snow,
                        double hour, long day, int moon, String dim) {}
 
-    private Now read() {
+    public static Now now() { return read(); }
+
+    private static Now read() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return new Now("Nowhere", 70, "Clear", false, false, false, 12, 1, 0, "overworld");
         Level lv = mc.level;
@@ -182,7 +184,7 @@ public final class WeatherApp extends BaseApp {
         return n.hour >= 6 && n.hour < 18.5 ? "Clear. Mobs come out in about " + realMin + " min." : "Clear night. Watch for mobs.";
     }
 
-    private static void weatherIcon(G g, int cx, int cy, Now n, double h) {
+    public static void weatherIcon(G g, int cx, int cy, Now n, double h) {
         boolean day = h >= 6 && h < 18.5;
         if (n.rain || n.snow) {
             cloud(g, cx, cy - 2, 0xFFE8EEF4);

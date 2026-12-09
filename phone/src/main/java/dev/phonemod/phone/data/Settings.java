@@ -49,6 +49,15 @@ public final class Settings {
     public Set<String> favorites = new HashSet<>();
     /** most recently used emoji, newest first */
     public java.util.List<Integer> recentEmoji = new java.util.ArrayList<>();
+    /** pretend battery, 0..100 */
+    public float battery = 100f;
+    /** lock screen clock: font (index into G.CLOCK_FONTS) and colour */
+    public int lockFont = 0;
+    public int lockColor = 0xFFFFFFFF;
+    /** lock screen widgets under the clock: up to four small ones ("battery", "weather", "alarm", "date", "music", "photos") */
+    public java.util.List<String> lockWidgets = new java.util.ArrayList<>(java.util.List.of("weather", "battery"));
+    /** home screen widgets, in order: "type:size" (size s = 2x2, m = 4x2), e.g. "clock:s" */
+    public java.util.List<String> homeWidgets = new java.util.ArrayList<>(java.util.List.of("clock:s", "weather:s"));
 
     public static Settings get() {
         if (instance == null) {
@@ -60,6 +69,9 @@ public final class Settings {
             if (instance.installed == null) instance.installed = new HashSet<>();
             if (instance.favorites == null) instance.favorites = new HashSet<>();
             if (instance.recentEmoji == null) instance.recentEmoji = new java.util.ArrayList<>();
+            if (instance.lockWidgets == null) instance.lockWidgets = new java.util.ArrayList<>();
+            if (instance.homeWidgets == null) instance.homeWidgets = new java.util.ArrayList<>();
+            if (instance.lockColor == 0) instance.lockColor = 0xFFFFFFFF;
             // nothing typed in yet: use the relay built into the jar
             if (instance.relay == null || instance.relay.isBlank()) instance.relay = defaultRelay();
         }

@@ -28,6 +28,8 @@ public final class PhoneHand {
     public static float HELD_X = -0.36f, HELD_Y = -0.12f, HELD_Z = -0.66f;
     public static float HELD_YAW = 16f, HELD_PITCH = -7f, HELD_ROLL = 6f;
     public static float WIDTH = 0.28f, DEPTH = 0.032f;
+    /** test hook: spin the held phone round to look at its back */
+    public static float SHOW_BACK = 0;
     /** nudge for the arm so the hand meets the phone */
     public static float ARM_X = 0.0f, ARM_Y = 0.06f, ARM_Z = -0.04f;
     /** how much longer the holding arm is drawn, so it reaches the phone instead of stopping short */
@@ -98,9 +100,11 @@ public final class PhoneHand {
         boolean ready = PhoneScreenTexture.get().ready();
         float vm = PhoneScreenTexture.vMax, um = PhoneScreenTexture.uMax;
         float v0 = PhoneScreenTexture.vTop, v1 = PhoneScreenTexture.vBottom;
+        if (SHOW_BACK > 0) { ps.pushPose(); ps.mulPose(Axis.YP.rotationDegrees(SHOW_BACK)); }
         if (!flat) PhoneMesh.draw(ps, collector, light, w, DEPTH, set.caseColor,
             ready ? PhoneScreenTexture.ID : dev.phonemod.phone.Ids.of("textures/entity/phone.png"),
             ready ? 0 : 0.5f, ready ? v0 : 0, ready ? um : 0.75f, ready ? v1 : 1, true, ready && PhoneScreenTexture.sideways);
+        if (SHOW_BACK > 0) ps.popPose();
 
         float[][] cs = project(ps.last().pose(), PhoneMesh.screenCorners(w, DEPTH));
         // a landscape picture: its top-left is the phone's top-right corner

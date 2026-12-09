@@ -58,6 +58,7 @@ public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidMod
         final float fx0 = x0, fx1 = x1, fy0 = y0, fy1 = y1, fz0 = z0, fz1 = z1;
         collector.submitCustomGeometry(ps, RenderTypes.entityCutout(TEX), (pose, vc) -> {
             box(pose, vc, fx0, fy0, fz0, fx1, fy1, fz1, caseColor, lit, light);
+            PhoneBack.draw(pose, vc, fx1 - fx0, fy1 - fy0, fz1, 1, fz1 - fz0, caseColor, 0.6f * p, light);
         });
         // what's on their screen, live (yours from your own phone, others' sent by their phones)
         Identifier scr = null;

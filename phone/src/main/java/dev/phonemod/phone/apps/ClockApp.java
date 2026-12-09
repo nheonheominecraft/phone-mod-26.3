@@ -73,6 +73,21 @@ public final class ClockApp extends BaseApp {
     // ---------- running in the background ----------
 
     /** every client tick, open or not */
+    /** the next alarm that will go off, as "7:00 AM" (null if none are on) */
+    public static String nextAlarm() {
+        LocalTime t = LocalTime.now();
+        int now = t.getHour() * 60 + t.getMinute();
+        Alarm best = null;
+        int bestD = Integer.MAX_VALUE;
+        for (Alarm a : alarms()) {
+            if (!a.on) continue;
+            int d = ((a.hour * 60 + a.minute) - now + 1440) % 1440;
+            if (d == 0) d = 1440;
+            if (d < bestD) { bestD = d; best = a; }
+        }
+        return best == null ? null : fmtTime(best.hour, best.minute);
+    }
+
     public static void globalTick() {
         long now = System.currentTimeMillis();
         // timer finished

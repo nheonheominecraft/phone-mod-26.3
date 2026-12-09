@@ -267,6 +267,26 @@ public final class AutoTest {
         step("85_landscape_after_tap", mc -> {}, null, 2, 0);
         step(null, mc -> { Phone.get().toggleLandscape(); }, null, 25, 0);
         step(null, mc -> { mc.setScreen(null); Phone.get().goHome(); }, null, 10, 0);
+        // ---- widgets, lock screen editor, the phone's back ----
+        step("118_home_widgets", mc -> { Phone.get().focus(); Phone.get().goHome(); Phone.get().home.testDone(); }, null, 30, 0);
+        step("119_home_edit", mc -> { var w = Settings.get().homeWidgets; w.clear(); w.addAll(java.util.List.of("music:m", "photos:s", "battery:s", "calendar:m", "clock:s", "weather:s"));
+            Phone.get().home.testEdit(); }, null, 30, 0);
+        step("120_widget_gallery", mc -> Phone.get().home.testGallery(), null, 25, 0);
+        step("121_home_widgets2", mc -> Phone.get().home.testDone(), null, 30, 0);
+        step("121b_home_page2", mc -> Phone.get().home.testPage(1), null, 20, 0);
+        step(null, mc -> Phone.get().home.testPage(0), null, 5, 0);
+        step("122_lock_custom", mc -> { Phone.get().lock(); Phone.get().lock.testCustomize(0); }, null, 25, 0);
+        step("123_lock_fonts", mc -> Phone.get().lock.testCustomize(1), null, 25, 0);
+        step("124_lock_widget_sheet", mc -> Phone.get().lock.testCustomize(2), null, 25, 0);
+        step("125_lock_thin", mc -> { Settings.get().lockFont = 1; Settings.get().lockColor = 0xFFFFD1DC;
+            Settings.get().lockWidgets = new java.util.ArrayList<>(java.util.List.of("weather", "battery", "alarm", "date"));
+            Phone.get().lock.testDone(); }, null, 25, 0);
+        step("125b_lock_tall", mc -> { Settings.get().lockFont = 4; Settings.get().lockColor = 0xFFFFFFFF; }, null, 15, 0);
+        step("125c_lock_serif", mc -> Settings.get().lockFont = 5, null, 15, 0);
+        step(null, mc -> { Settings.get().lockFont = 0; Phone.get().unlock(); Phone.get().goHome(); }, null, 15, 0);
+        step("126_phone_back", mc -> { mc.setScreen(null); dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 180; }, null, 20, 0);
+        step("127_phone_back_angle", mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 145, null, 10, 0);
+        step(null, mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 0, null, 5, 0);
         step("40_look_down", mc -> mc.player.setXRot(50), null, 10, 0);
         step("41_third_person", mc -> { mc.player.setXRot(5); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 20, 0);
         step("41b_third_person_use", mc -> { mc.player.setYRot(mc.player.getYRot() + 40); Phone.get().focus(); }, null, 20, 0);

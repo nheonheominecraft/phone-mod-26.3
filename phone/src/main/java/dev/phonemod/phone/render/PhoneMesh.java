@@ -61,6 +61,7 @@ public final class PhoneMesh {
             fan(pose, vc, outer, zf, caseC, light, 0, 0, 1, false);
             fan(pose, vc, bezel, zf + 0.0008f, 0xFF0B0B0C, light, 0, 0, 1, false);
             fan(pose, vc, outer, zb, back, light, 0, 0, -1, true);
+            PhoneBack.draw(pose, vc, w, h, zb, -1, depth, caseC, PhoneRenderer.OUTER_R * s, light);
             for (int i = 0; i < outer.length; i++) {
                 float[] a = outer[i], b = outer[(i + 1) % outer.length];
                 float nx = b[1] - a[1], ny = -(b[0] - a[0]);

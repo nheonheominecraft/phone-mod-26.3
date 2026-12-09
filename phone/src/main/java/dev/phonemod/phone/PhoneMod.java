@@ -92,6 +92,7 @@ public final class PhoneMod implements ClientModInitializer {
         dev.phonemod.phone.apps.ClockApp.globalTick();
         dev.phonemod.phone.render.Flashlight.tick();
         dev.phonemod.phone.media.MusicPlayer.tick();
+        dev.phonemod.phone.data.Battery.tick();
         // getting hit makes you drop the phone back in your pocket (can be turned off in Settings)
         if (mc.player != null) {
             int hurt = mc.player.hurtTime;

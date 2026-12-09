@@ -189,6 +189,37 @@ public final class G {
         return font.width(c);
     }
 
+    // ---------- the lock screen clock's fonts ----------
+
+    public static final String[] CLOCK_FONTS = {"classic", "thin", "light", "heavy", "condensed", "serif", "pixel"};
+    public static final String[] CLOCK_FONT_NAMES = {"Classic", "Thin", "Light", "Heavy", "Tall", "Serif", "Pixel"};
+    private static final Style[] CLOCK = new Style[CLOCK_FONTS.length];
+    static {
+        for (int i = 0; i < CLOCK_FONTS.length; i++)
+            CLOCK[i] = CLOCK_FONTS[i].equals("pixel") ? Style.EMPTY
+                : Style.EMPTY.withFont(new FontDescription.Resource(Ids.of("clock_" + CLOCK_FONTS[i])));
+    }
+
+    private static Component clockRun(String s, int font) {
+        return Component.literal(s).withStyle(CLOCK[Math.max(0, Math.min(CLOCK.length - 1, font))]);
+    }
+
+    public float clockWidth(String s, int font, float size) { return font(clockRun(s, font)) * size; }
+
+    private float font(Component c) { return this.font.width(c); }
+
+    /** big clock text in one of the clock fonts, centred on cx */
+    public void clockText(String s, float cx, float y, int argb, float size, int font) {
+        Component c = clockRun(s, font);
+        float w = this.font.width(c) * size;
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(cx - w / 2f, y);
+        pose.scale(size, size);
+        g.drawString(this.font, c, 0, 0, argb, false);
+        pose.popMatrix();
+    }
+
     public void center(String s, float cx, float y, int argb, float size) {
         text(s, cx - width(s, size) / 2f, y, argb, size);
     }
@@ -292,6 +323,27 @@ public final class G {
         int rw = Math.round(w / s), rh = Math.round(h / s);
         int u = (texW - rw) / 2, v = (texH - rh) / 2;
         region(tex, x, y, w, h, u, v, rw, rh, texW, texH);
+    }
+
+    /** a picture cropped to fill a rounded rect (the corners drawn row by row so they come out round), tinted argb */
+    public void roundCover(Identifier tex, int x, int y, int w, int h, int texW, int texH, int r, int argb) {
+        if (w <= 0 || h <= 0) return;
+        r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+        float s = Math.max((float) w / texW, (float) h / texH);
+        int rw = Math.max(1, Math.round(w / s)), rh = Math.max(1, Math.round(h / s));
+        float u = (texW - rw) / 2f, v = (texH - rh) / 2f;
+        clip(x, y + r, w, h - 2 * r);
+        g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, u, v, w, h, rw, rh, texW, texH, argb);
+        unclip();
+        for (int j = 0; j < r; j++) {
+            float dy = r - j - 0.5f;
+            int ix = Math.round(r - (float) Math.sqrt(Math.max(0, r * r - dy * dy)));
+            for (int row : new int[]{y + j, y + h - 1 - j}) {
+                clip(x + ix, row, w - 2 * ix, 1);
+                g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, u, v, w, h, rw, rh, texW, texH, argb);
+                unclip();
+            }
+        }
     }
 
     /** a player's face (with hat layer), size x size units */

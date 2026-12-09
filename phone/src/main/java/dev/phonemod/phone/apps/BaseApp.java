@@ -102,6 +102,13 @@ public abstract class BaseApp extends App {
 
     private long pressAt;
 
+    /** a finger held down in one place for at least ms (a long press) */
+    protected boolean holding(long ms) { return pressed && !moved && System.currentTimeMillis() - pressAt >= ms; }
+
+    protected double pressX() { return pressX; }
+
+    protected double pressY() { return pressY; }
+
     /** forget the current press (for apps that handle a gesture themselves) */
     protected void cancelPress() { pressed = false; }
 
