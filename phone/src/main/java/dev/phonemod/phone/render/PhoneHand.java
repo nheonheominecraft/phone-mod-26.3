@@ -100,7 +100,7 @@ public final class PhoneHand {
         float v0 = PhoneScreenTexture.flipV ? vm : 0, v1 = PhoneScreenTexture.flipV ? 0 : vm;
         if (!flat) PhoneMesh.draw(ps, collector, light, w, DEPTH, set.caseColor,
             ready ? PhoneScreenTexture.ID : dev.phonemod.phone.Ids.of("textures/entity/phone.png"),
-            ready ? 0 : 0.5f, ready ? v0 : 0, ready ? um : 0.75f, ready ? v1 : 1, true);
+            ready ? 0 : 0.5f, ready ? v0 : 0, ready ? um : 0.75f, ready ? v1 : 1, true, ready && PhoneScreenTexture.sideways);
 
         float[][] cs = project(ps.last().pose(), PhoneMesh.screenCorners(w, DEPTH));
         // a landscape picture: its top-left is the phone's top-right corner
