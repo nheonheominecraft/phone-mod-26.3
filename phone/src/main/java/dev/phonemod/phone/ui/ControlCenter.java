@@ -138,7 +138,7 @@ public final class ControlCenter {
         float e = Math.min(1f, shown);
 
         // the screen behind dims and blurs (darkened, like iOS' frosted glass)
-        g.fill(0, 0, G.W, G.H, ((int) (e * 175) << 24) | 0x101014);
+        g.fill(0, 0, G.W, G.H, ((int) (e * 215) << 24) | 0x101014);
         var pose = g.g.pose();
         pose.pushMatrix();
         // the panel drops in from the top-right corner, growing to full size
@@ -155,7 +155,7 @@ public final class ControlCenter {
         // Do Not Disturb (wide)
         boolean dnd = s.dnd > 0;
         int x = col(2), y = row(0), w = TILE * 2 + GAP;
-        g.round(x, y, w, TILE, 12, alpha(dnd ? 0xFFFFFFFF : 0x99505054, a));
+        g.round(x, y, w, TILE, 12, alpha(dnd ? 0xFFFFFFFF : 0xE6343438, a));
         g.circle(x + 15, y + TILE / 2, 9, alpha(dnd ? 0xFF5E5CE6 : 0x66FFFFFF, a));
         g.image(Ids.of("textures/ui/moon.png"), x + 9, y + TILE / 2 - 6, 12, 12, 64, 64, alpha(0xFFFFFFFF, a));
         g.text("Focus", x + 28, y + TILE / 2 - 7, alpha(dnd ? 0xFF000000 : 0xFFFFFFFF, a), 0.6f);
@@ -182,14 +182,14 @@ public final class ControlCenter {
 
     private static void tile(G g, int x, int y, int w, int h, boolean on, int onColor, String icon, int a) {
         boolean lightTile = on && (onColor & 0xFFFFFF) == 0xFFFFFF;
-        g.round(x, y, w, h, 12, alpha(on ? onColor : 0x99505054, a));
+        g.round(x, y, w, h, 12, alpha(on ? onColor : 0xE6343438, a));
         int ic = lightTile ? 0xFF1C1C1E : 0xFFFFFFFF;
         g.image(Ids.of("textures/ui/" + icon + ".png"), x + w / 2f - 7, y + h / 2f - 7, 14, 14, 64, 64, alpha(ic, a));
     }
 
     private static void slider(G g, int x, int y, float v, String icon, int a) {
         int h = SLIDER_H;
-        g.round(x, y, TILE, h, 12, alpha(0x99505054, a));
+        g.round(x, y, TILE, h, 12, alpha(0xE6343438, a));
         int fh = Math.round(h * Math.max(0, Math.min(1, v)));
         if (fh > 0) {
             g.clip(x, y + h - fh, TILE, fh);

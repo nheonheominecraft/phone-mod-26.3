@@ -140,8 +140,11 @@ public final class AutoTest {
             dev.phonemod.phone.ui.ControlCenter.mouseReleased(150, 220); }, null, 25, 0);
         step("50b_flashlight", mc -> dev.phonemod.phone.render.Flashlight.toggle(), null, 10, 0);
         step(null, mc -> dev.phonemod.phone.ui.ControlCenter.close(), null, 15, 0);
-        step("50c_flashlight_world", mc -> { mc.setScreen(null); Phone.get().goHome(); mc.player.setXRot(30); }, null, 30, 0);
-        step(null, mc -> { dev.phonemod.phone.render.Flashlight.toggle(); mc.player.setXRot(5); Phone.get().focus(); }, null, 20, 0);
+        step(null, mc -> { mc.setScreen(null); Phone.get().goHome(); dev.phonemod.phone.render.Flashlight.toggle();
+            mc.player.connection.sendCommand("time set 18000"); mc.player.setXRot(35); }, null, 40, 0);
+        step("50c_night_no_light", mc -> {}, null, 2, 0);
+        step("50d_night_flashlight", mc -> dev.phonemod.phone.render.Flashlight.toggle(), null, 40, 0);
+        step(null, mc -> { dev.phonemod.phone.render.Flashlight.toggle(); mc.player.connection.sendCommand("time set 1000"); mc.player.setXRot(5); Phone.get().focus(); }, null, 30, 0);
         step("51_notes", mc -> { ((dev.phonemod.phone.apps.NotesApp) Phone.get().app("notes")).demo(); Phone.get().open("notes"); }, null, 25, 0);
         step("52_note_edit", mc -> ((dev.phonemod.phone.apps.NotesApp) Phone.get().app("notes")).openDemo(), null, 20, 0);
         step("53_clock_world", mc -> { Phone.get().goHome(); Phone.get().open("clock"); }, null, 25, 0);
