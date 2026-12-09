@@ -82,18 +82,37 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" timeout 25m gradle ${{ steps.v.outputs.args }} :phone:runClient --stacktrace > worldtest-out.txt 2>&1 || true
           grep "phone-autotest" worldtest-out.txt | tail -40
 
+      - name: Sodium test (real client with Sodium, screenshots)
+        id: sodiumtest
+        if: steps.build.outcome == 'success' && !contains(github.event.head_commit.message, '[probe]') && !contains(github.event.head_commit.message, '[nosodium]')
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          PHONE_AUTOTEST: 'sodium'
+        run: |
+          cp phone/run/logs/latest.log /tmp/world-client.log 2>/dev/null || true
+          mkdir -p /tmp/keep-shots && find . -path '*phone-autotest*' -name '*.png' -exec cp {} /tmp/keep-shots/ \;
+          rm -rf phone/run/saves/* phone/run/phone-autotest
+          xvfb-run -a -s "-screen 0 1280x720x24" timeout 12m gradle ${{ steps.v.outputs.args }} -Psodium=1 :phone:runClient --stacktrace > sodiumtest-out.txt 2>&1 || true
+          grep "phone-autotest\|Sodium\|sodium" sodiumtest-out.txt | tail -30
+          cp phone/run/logs/latest.log /tmp/sodium-client.log 2>/dev/null || true
+          grep -q "sodium run ok" sodiumtest-out.txt
+
       - name: Publish jars, screenshots and logs to the ci-output branch
         if: always()
         run: |
           mkdir -p /tmp/out/screenshots /tmp/out/logs
           cp phone/build/libs/phone-*.jar railrunners/build/libs/railrunners-*.jar relay/build/libs/phone-relay-*.jar /tmp/out/ 2>/dev/null || true
           rm -f /tmp/out/*-sources.jar
+          cp /tmp/keep-shots/*.png /tmp/out/screenshots/ 2>/dev/null || true
           find . -path '*phone-autotest*' -name '*.png' -exec cp {} /tmp/out/screenshots/ \; 2>/dev/null || true
+          cp sodiumtest-out.txt /tmp/out/logs/ 2>/dev/null || true
+          cp /tmp/sodium-client.log /tmp/out/logs/ 2>/dev/null || true
           cp probe-out.txt build-out.txt gametest-out.txt worldtest-out.txt /tmp/out/logs/ 2>/dev/null || true
-          cp phone/run/logs/latest.log /tmp/out/logs/world-client.log 2>/dev/null || true
+          cp /tmp/world-client.log /tmp/out/logs/world-client.log 2>/dev/null || cp phone/run/logs/latest.log /tmp/out/logs/world-client.log 2>/dev/null || true
           find . -path '*clientGameTest*' -name 'crash-*.txt' -exec cp {} /tmp/out/logs/ \; 2>/dev/null || true
           cp /tmp/relay/relay.log /tmp/relay/bob.log /tmp/out/logs/ 2>/dev/null || true
-          echo "${{ github.sha }} build=${{ steps.build.outcome }} gametest=${{ steps.gametest.outcome }} worldtest=${{ steps.worldtest.outcome }}" > /tmp/out/RESULT.txt
+          echo "${{ github.sha }} build=${{ steps.build.outcome }} gametest=${{ steps.gametest.outcome }} worldtest=${{ steps.worldtest.outcome }} sodium=${{ steps.sodiumtest.outcome }}" > /tmp/out/RESULT.txt
           cd /tmp/out
           git init -q -b ci-output
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"

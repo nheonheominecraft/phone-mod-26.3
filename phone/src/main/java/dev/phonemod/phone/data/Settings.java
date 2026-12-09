@@ -28,6 +28,11 @@ public final class Settings {
     public String ringtone = "default";
     /** lighter rendering for slower computers */
     public boolean performance = false;
+    /** camera / FaceTime picture: 0 low, 1 medium, 2 high (how often it updates and how sharp it is) */
+    public int cameraQuality = 2;
+
+    /** the camera quality actually used (performance mode always means low) */
+    public int camQ() { return performance ? 0 : Math.max(0, Math.min(2, cameraQuality)); }
     /** put the phone away when you get hit */
     public boolean putAwayWhenHit = true;
     /** draw a second cursor of our own over the phone (off unless you turn it on with its key) */

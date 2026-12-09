@@ -6,6 +6,15 @@ base { archivesName = 'phone' }
 
 repositories {
     maven { name = 'henkelmax'; url = 'https://maven.maxhenkel.de/repository/public' }
+    exclusiveContent {
+        forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+// -Psodium: run the game with Sodium too (compatibility test on the build server)
+if (project.hasProperty('sodium')) {
+    dependencies { modLocalRuntime "maven.modrinth:sodium:mc1.21.11-0.8.13-fabric" }
 }
 
 dependencies {

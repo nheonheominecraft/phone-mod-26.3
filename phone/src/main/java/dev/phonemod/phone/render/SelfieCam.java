@@ -34,6 +34,9 @@ public final class SelfieCam {
 
     public static boolean inPass() { return pass; }
 
+    /** time between camera pictures for each quality (low ~12, medium ~20, high ~33 per second) */
+    private static final long[] GAP = {80_000_000L, 48_000_000L, 30_000_000L};
+
     /** field of view used by the pass being drawn */
     public static float passFov = 80f;
     private static long lastBack;
@@ -46,7 +49,7 @@ public final class SelfieCam {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || pass) return false;
         long now = System.nanoTime();
-        long gap = dev.phonemod.phone.data.Settings.get().performance ? 66_000_000L : 30_000_000L;
+        long gap = GAP[dev.phonemod.phone.data.Settings.get().camQ()];
         if (now - lastBack < gap) return true;
         lastBack = now;
         try {
@@ -76,7 +79,7 @@ public final class SelfieCam {
         LocalPlayer player = mc.player;
         if (player == null || pass) return false;
         long now = System.nanoTime();
-        long gap = dev.phonemod.phone.data.Settings.get().performance ? 66_000_000L : 30_000_000L;
+        long gap = GAP[dev.phonemod.phone.data.Settings.get().camQ()];
         if (now - last < gap) return true; // ~30 fps is plenty (15 in performance mode); keep the last picture
         last = now;
 

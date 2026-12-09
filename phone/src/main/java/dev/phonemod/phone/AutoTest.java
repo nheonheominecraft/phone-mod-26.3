@@ -58,6 +58,19 @@ public final class AutoTest {
             press(cws, "selectWorld.create");
         }, mc -> mc.level != null && mc.player != null && mc.screen == null, 100, 20 * 60 * 15);
         step("30_world", mc -> { mc.player.setYRot(200); mc.player.setXRot(5); }, null, 20, 0);
+        if ("sodium".equals(System.getenv("PHONE_AUTOTEST"))) {
+            // a short run with Sodium loaded: the phone, its screen and every camera
+            step("S1_held", mc -> { Phone.get().takeOut(); Phone.get().unlock(); Phone.get().goHome(); }, null, 30, 0);
+            step("S2_focus", mc -> Phone.get().focus(), null, 25, 0);
+            step("S3_camera", mc -> Phone.get().open("camera"), null, 35, 0);
+            step("S4_zoom3x", mc -> ((dev.phonemod.phone.apps.CameraApp) Phone.get().current()).setZoom(3), null, 25, 0);
+            step("S5_selfie", mc -> { ((dev.phonemod.phone.apps.CameraApp) Phone.get().current()).setZoom(1);
+                click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 50); }, null, 40, 0);
+            step("S6_third", mc -> { Phone.get().goHome(); mc.setScreen(null); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 25, 0);
+            step(null, mc -> log("sodium run ok, selfie ready=" + dev.phonemod.phone.render.SelfieView.ready()), null, 2, 0);
+            ClientTickEvents.END_CLIENT_TICK.register(AutoTest::tick);
+            return;
+        }
         step(null, mc -> Net.addContact("Notch"), mc -> PhoneData.get().contacts.containsKey(BOB), 40, 600);
         step("31_held_lock", mc -> Phone.get().takeOut(), null, 30, 0);
         step("32_held_home", mc -> { Phone.get().unlock(); Phone.get().goHome(); }, null, 15, 0);
