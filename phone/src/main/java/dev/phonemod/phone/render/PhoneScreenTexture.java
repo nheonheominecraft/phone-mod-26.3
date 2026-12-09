@@ -46,6 +46,8 @@ public final class PhoneScreenTexture extends AbstractTexture {
 
     /** how much of the texture the picture fills (it's made big once and reused, not remade at every size) */
     public static volatile float uMax = 1f, vMax = 1f;
+    /** where the picture's top and bottom rows are in the texture */
+    public static volatile float vTop = 1f, vBottom = 0f;
     /** the picture is a landscape one */
     public static volatile boolean sideways;
     private final java.util.ArrayDeque<Object[]> retired = new java.util.ArrayDeque<>();
@@ -121,37 +123,19 @@ public final class PhoneScreenTexture extends AbstractTexture {
             state.reset();
             GuiGraphics gg = new GuiGraphics(mc, state, -1, -1);
             float pt = delta.getGameTimeDeltaPartialTick(false);
-            boolean dbg = dumpNext != null;
-            if (dbg) gg.fill(0, 0, 40, 40, 0xFFFF0000);
             PhoneRenderer.renderScreen(gg, k, PhoneHand.mouseX, PhoneHand.mouseY, pt, false);
-            if (dbg) gg.fill(50, 0, 90, 40, 0xFF00FF00);
             acc.phone$guiRenderer().render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
             state.reset();
-            if (dumpNext != null) {
-                java.nio.file.Path out = dumpNext;
-                dumpNext = null;
-                System.out.println("[phone] dump uMax=" + uMax + " vMax=" + vMax + " cap=" + tex.w + "x" + tex.h + " tw=" + tw + " th=" + th + " k=" + k + " G=" + G.W + "x" + G.H + " sideways=" + sideways + " app=" + Phone.get().current().id());
-                net.minecraft.client.Screenshot.takeScreenshot(main, img -> {
-                    try { img.writeToFile(out); } catch (Exception e) { e.printStackTrace(); } finally { img.close(); }
-                });
-            }
 
-            int srcY = flipV ? main.height - th : 0;
-            if (debugSrcZero) srcY = 0;
-            if (debugVariant == 1) enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, srcY, Math.min(tw, 216), th);
-            else if (debugVariant == 2) enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, main.height - 456, tw, 216);
-            else if (debugVariant == 3) enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, main.height - 456, tw, 456);
-            else if (!debugSkipCopy) enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, srcY, tw, th);
-            dev.phonemod.phone.net.Nearby.afterScreen(tex.texture, tw, th);
-            if (dumpTex != null) {
-                java.nio.file.Path out = dumpTex;
-                dumpTex = null;
-                var t = new com.mojang.blaze3d.pipeline.TextureTarget("phone dbg", tex.w, tex.h, false);
-                enc.copyTextureToTexture(tex.texture, t.getColorTexture(), 0, 0, 0, 0, 0, tex.w, tex.h);
-                net.minecraft.client.Screenshot.takeScreenshot(t, img -> {
-                    try { img.writeToFile(out); } catch (Exception e) { e.printStackTrace(); } finally { img.close(); }
-                });
-            }
+            // copy a full portrait-tall strip even for a short landscape picture (short copies came out
+            // empty on some drivers); the picture then sits at one end of it
+            int ch = Math.max(th, ph);
+            if (ch > main.height) ch = th;
+            int cy = flipV ? main.height - ch : 0;
+            enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, cy, tw, ch);
+            vTop = flipV ? ch / (float) tex.h : 0;
+            vBottom = flipV ? (ch - th) / (float) tex.h : th / (float) tex.h;
+            if (!sideways) dev.phonemod.phone.net.Nearby.afterScreen(tex.texture, tw, th);
             enc.clearColorAndDepthTextures(main.getColorTexture(), 0, main.getDepthTexture(), 1.0);
         } catch (Throwable t) {
             if (!warned) { warned = true; System.err.println("[phone] screen texture failed: " + t); t.printStackTrace(); }
@@ -159,10 +143,6 @@ public final class PhoneScreenTexture extends AbstractTexture {
     }
 
     private static boolean warned;
-    /** test only: save the frame right after the phone was drawn into it */
-    public static volatile java.nio.file.Path dumpNext;
-    public static volatile boolean debugPortrait, debugSkipCopy, debugMesh, debugSrcZero;
-    public static volatile java.nio.file.Path dumpTex;
-    public static volatile int debugVariant;
+
     private static int frame;
 }
