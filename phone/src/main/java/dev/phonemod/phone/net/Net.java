@@ -18,6 +18,23 @@ import java.util.UUID;
 public final class Net {
     private Net() {}
 
+    /** the relay's version (null: one from before relays said, i.e. older than 1.10.2) */
+    public static String relayVersion;
+    public static boolean welcomed;
+
+    /** the relay is at least this version (e.g. "1.10.0") */
+    public static boolean relayAtLeast(String v) {
+        if (relayVersion == null) return false;
+        String[] a = relayVersion.split("\\."), b = v.split("\\.");
+        for (int i = 0; i < Math.max(a.length, b.length); i++) {
+            int x = i < a.length ? parse(a[i]) : 0, y = i < b.length ? parse(b[i]) : 0;
+            if (x != y) return x > y;
+        }
+        return true;
+    }
+
+    private static int parse(String s) { try { return Integer.parseInt(s.replaceAll("[^0-9]", "")); } catch (Exception e) { return 0; } }
+
     /** last result of "add contact", shown in the Contacts app */
     public static String addResult;
     public static boolean addResultOk;
@@ -26,6 +43,8 @@ public final class Net {
         PhoneData d = PhoneData.get();
         switch (f.type()) {
             case "welcome" -> {
+                relayVersion = f.str("relayVersion");
+                welcomed = true;
                 java.util.Set<String> before = new java.util.HashSet<>(d.contacts.keySet());
                 d.contacts.clear();
                 for (JsonElement e : f.json().getAsJsonArray("contacts")) put(d.contacts, e.getAsJsonObject());

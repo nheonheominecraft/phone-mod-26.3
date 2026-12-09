@@ -112,6 +112,16 @@ public final class GramApp extends BaseApp {
 
     private static String me() { return Net.me(); }
 
+    /** why Instacraft can't work right now, or null */
+    private static String relayProblem() {
+        if (!dev.phonemod.phone.net.RelayClient.get().connected())
+            return "Not connected to the phone relay, so Instacraft can't load. Check Settings > Relay Server.";
+        if (Net.welcomed && !Net.relayAtLeast("1.10.0"))
+            return "This server's PhoneRelay plugin is out of date, so posts and profiles can't load. Update it to 1.10.2 or newer"
+                + " (and remove any older PhoneRelay jars from the plugins folder).";
+        return null;
+    }
+
     private void tab(View v) {
         if (view != v) tabAt = System.currentTimeMillis();
         view = v;
@@ -262,6 +272,13 @@ public final class GramApp extends BaseApp {
         hit(12, Math.max(y + 2, top), sw / 2, 14, () -> everyoneTab = false);
         hit(12 + sw / 2, Math.max(y + 2, top), sw / 2, 14, () -> everyoneTab = true);
         y += 20;
+        String problem = relayProblem();
+        if (problem != null) {
+            g.round(10, y, G.W - 20, 40, 10, Theme.dark() ? 0xFF3A2A1E : 0xFFFFF4E5);
+            List<String> ls = g.wrap(problem, G.W - 36, 0.5f);
+            for (int i = 0; i < ls.size() && i < 4; i++) g.text(ls.get(i), 18, y + 6 + i * 8, Theme.dark() ? 0xFFFFC27A : 0xFF8A4B00, 0.5f);
+            y += 46;
+        }
         if (list.isEmpty()) {
             g.center(everyoneTab ? "Nothing posted yet" : "Welcome to Instacraft", G.W / 2f, y + 30, Theme.text(), 0.75f);
             if (!everyoneTab) {
@@ -615,7 +632,15 @@ public final class GramApp extends BaseApp {
         viewBottom = G.H - 30;
         if (pr == null) {
             g.fill(0, 0, G.W, top, Theme.bg());
-            spinner(g, G.W / 2, top + 40);
+            if (!mine) { g.text("<", 8, App.STATUS + 4, Theme.text(), 1.1f); hit(0, App.STATUS, 30, 20, this::back); }
+            long asked = GramClient.profileAsked.getOrDefault(profileOf, 0L);
+            String problem = relayProblem();
+            if (problem == null && System.currentTimeMillis() - asked < 6000) { spinner(g, G.W / 2, top + 40); return; }
+            // no answer: say why if we know, and offer to try again
+            g.center("Couldn't load this profile", G.W / 2f, top + 30, Theme.text(), 0.75f);
+            List<String> ls = g.wrap(problem != null ? problem : "The phone relay didn't answer. Check your connection and try again.", G.W - 30, 0.5f);
+            for (int i = 0; i < ls.size(); i++) g.center(ls.get(i), G.W / 2f, top + 44 + i * 8, Theme.sub(), 0.5f);
+            button(g, "Try Again", G.W / 2 - 35, top + 50 + ls.size() * 8, 70, 16, BLUE, 0xFFFFFFFF, () -> GramClient.profile(profileOf));
             return;
         }
         int y = top + 6 - (int) scroll;

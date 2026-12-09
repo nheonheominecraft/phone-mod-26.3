@@ -60,7 +60,11 @@ public final class GramClient {
         feedAt = System.currentTimeMillis();
     }
 
+    /** when each profile was last asked for (to show "couldn't load" if no answer comes) */
+    public static final Map<String, Long> profileAsked = new HashMap<>();
+
     public static void profile(String uuid) {
+        profileAsked.put(uuid, System.currentTimeMillis());
         JsonObject o = RelayClient.msg("g_profile"); o.addProperty("uuid", uuid); send(o, null);
     }
 

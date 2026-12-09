@@ -154,6 +154,7 @@ final class Conn {
         JsonObject w = msg("welcome");
         w.addProperty("uuid", uuid);
         w.addProperty("name", name);
+        w.addProperty("relayVersion", RelayServer.VERSION);
         JsonArray contacts = new JsonArray();
         for (String c : relay.store.contacts(uuid)) contacts.add(relay.person(c));
         w.add("contacts", contacts);
