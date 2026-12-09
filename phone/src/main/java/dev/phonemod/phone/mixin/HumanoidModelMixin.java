@@ -19,9 +19,8 @@ public abstract class HumanoidModelMixin {
         boolean left = SelfieView.phoneLeft();
         ModelPart arm = left ? m.leftArm : m.rightArm;
         if (dev.phonemod.phone.render.SelfieCam.inPass()) {
-            // the arm is stretched out level to the phone (the camera), passing just outside and
-            // below the lens, so it comes into the picture from the corner, big and close, like a
-            // real selfie
+            // the arm reaches up to the phone from underneath it (the lens sits above your hand), so
+            // it comes into the picture from the bottom corner and you never see inside it
             arm.xRot = -(float) Math.PI / 2 + dev.phonemod.phone.render.SelfieCam.ARM_DOWN;
             arm.yRot = m.head.yRot + (left ? -dev.phonemod.phone.render.SelfieCam.ARM_OUT : dev.phonemod.phone.render.SelfieCam.ARM_OUT);
         } else {

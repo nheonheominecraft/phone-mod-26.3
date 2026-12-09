@@ -97,15 +97,8 @@ public final class AutoTest {
         step("38_focus_camera", mc -> Phone.get().open("camera"), null, 30, 0);
         step("38a_camera_shot", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_SPACE, 0), null, 16, 0);
         step("38b_camera_selfie", mc -> click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 50), null, 40, 0);
-        String[] selfieTrials = {"0,0.14,0.26,0.16", "0.35,0.0,0.10,0.16", "0.45,-0.10,0.06,0.20", "0.30,0.05,0.12,0.24"};
-        for (int i = 0; i < selfieTrials.length; i++) {
-            final String[] v = selfieTrials[i].split(",");
-            step("38s_selfie" + i, mc -> { var C = dev.phonemod.phone.render.SelfieCam.class;
-                dev.phonemod.phone.render.SelfieCam.ARM_DOWN = Float.parseFloat(v[0]); dev.phonemod.phone.render.SelfieCam.ARM_OUT = Float.parseFloat(v[1]);
-                dev.phonemod.phone.render.SelfieCam.DOWN = Float.parseFloat(v[2]); dev.phonemod.phone.render.SelfieCam.SIDE = Float.parseFloat(v[3]); }, null, 15, 0);
-            step("38t_selfie" + i + "_turn", mc -> mc.player.setYRot(mc.player.getYRot() + 50), null, 15, 0);
-            step(null, mc -> mc.player.setYRot(mc.player.getYRot() - 50), null, 3, 0);
-        }
+        step("38t_selfie_turn", mc -> mc.player.setYRot(mc.player.getYRot() + 50), null, 15, 0);
+        step(null, mc -> mc.player.setYRot(mc.player.getYRot() - 50), null, 3, 0);
         step("38b1_third_person_ref", mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT), null, 10, 0);
         step(null, mc -> mc.options.setCameraType(CameraType.FIRST_PERSON), null, 5, 0);
         step("38b2_selfie_shot", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_SPACE, 0), null, 20, 0);
