@@ -12,7 +12,7 @@ import java.util.List;
 
 public final class HomeApp extends BaseApp {
     public static final List<String> DOCK = List.of("phone", "messages", "camera", "settings");
-    private static final int COLS = 4, ICON = 34;
+    private static final int COLS = 4, ICON = 38;
 
     public HomeApp() { super("home", "Home"); }
 
@@ -53,10 +53,10 @@ public final class HomeApp extends BaseApp {
         if (fromTop && ty > 0 && Math.abs(ty) > Math.abs(tx)) {
             pull = (float) Math.min(1, ty / 140);
             offX = 0;
-        } else if (startY < G.H - 64) {
-            // the app grid (not the dock) follows a drag to the right, like trying to turn the
+        } else if (startY < G.H - 66) {
+            // the app grid (not the dock) follows a drag to the left, like turning to the next
             // page, with more resistance the further it goes; it springs back on release
-            offX = tx > 0 ? (float) (Math.sqrt(tx) * 4.2) : 0;
+            offX = tx < 0 ? (float) (-Math.sqrt(-tx) * 4.2) : 0;
             pull = 0;
         }
         return true;
@@ -147,14 +147,14 @@ public final class HomeApp extends BaseApp {
         }
         dock.sort((a, b) -> DOCK.indexOf(a.id()) - DOCK.indexOf(b.id()));
 
-        int cellW = (G.W - 16) / COLS;
+        int cellW = (G.W - 12) / COLS;
         var gp = g.g.pose();
         gp.pushMatrix();
         gp.translate(offX, 0);
         for (int i = 0; i < grid.size(); i++) {
             int col = i % COLS, row = i / COLS;
-            int cx = 8 + col * cellW + cellW / 2;
-            int y = App.STATUS + 16 + row * 56;
+            int cx = 6 + col * cellW + cellW / 2;
+            int y = App.STATUS + 14 + row * 62;
             icon(g, grid.get(i), cx - ICON / 2, y, mx, my);
             String label = g.ellipsize(grid.get(i).name(), cellW - 2, 0.6f);
             g.center(label, cx + 0.5f, y + ICON + 4.5f, 0x88000000, 0.6f);
@@ -162,17 +162,12 @@ public final class HomeApp extends BaseApp {
         }
         gp.popMatrix();
 
-        // search pill
-        g.round(G.W / 2 - 26, G.H - 80, 52, 13, 7, 0x55000000);
-        g.center("Search", G.W / 2f + 3, G.H - 76.5f, 0xEEFFFFFF, 0.6f);
-        g.circle(G.W / 2 - 16, G.H - 74, 2, 0xEEFFFFFF);
-
         // dock
-        g.round(8, G.H - 60, G.W - 16, 50, 18, 0x55FFFFFF);
+        g.round(7, G.H - 64, G.W - 14, 54, 18, 0x55FFFFFF);
         int dw = (G.W - 16) / Math.max(4, dock.size());
         for (int i = 0; i < dock.size(); i++) {
             int cx = 8 + i * dw + dw / 2;
-            icon(g, dock.get(i), cx - ICON / 2, G.H - 52, mx, my);
+            icon(g, dock.get(i), cx - ICON / 2, G.H - 57, mx, my);
         }
     }
 

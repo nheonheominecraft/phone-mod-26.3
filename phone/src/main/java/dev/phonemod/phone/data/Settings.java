@@ -28,6 +28,8 @@ public final class Settings {
     public String ringtone = "default";
     /** lighter rendering for slower computers */
     public boolean performance = false;
+    /** put the phone away when you get hit */
+    public boolean putAwayWhenHit = true;
     public float callVolume = 1.0f;
     public boolean shareServer = true;
     public boolean showFps = false;

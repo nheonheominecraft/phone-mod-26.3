@@ -82,7 +82,7 @@ public final class CameraApp extends BaseApp {
         ViewCapture.close(feed);
         feed = null;
         SelfieView.camera = false;
-        SelfieCam.FOV = 70f;
+        SelfieCam.FOV = 80f;
         countdownEnd = 0;
         burstLeft = 0;
     }
@@ -91,7 +91,7 @@ public final class CameraApp extends BaseApp {
         SelfieView.camera = selfie();
         float z = zoom();
         if (selfie()) {
-            SelfieCam.FOV = mode == PORTRAIT ? 52f : z < 1f ? 88f : 70f;
+            SelfieCam.FOV = mode == PORTRAIT ? 62f : z < 1f ? 96f : 80f;
             if (feed != null) feed.crop = 1f;
         } else if (feed != null) {
             feed.crop = crop();

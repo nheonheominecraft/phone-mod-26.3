@@ -76,8 +76,12 @@ public final class PhoneScreen extends Screen {
 
     private App app() { return Phone.get().current(); }
 
+    /** true while a mouse button is held (the pointer shrinks a little) */
+    public static boolean mouseDown;
+
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
+        mouseDown = true;
         double[] pp = phone(e.x(), e.y());
         double px = pp[0], py = pp[1];
         pressX = px;
@@ -123,6 +127,7 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent e) {
+        mouseDown = false;
         double[] pp = phone(e.x(), e.y());
         double px = pp[0], py = pp[1];
         if (pressOnBar) {

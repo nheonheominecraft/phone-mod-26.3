@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** In the front camera, the arm holding the phone reaches out towards it, like a real selfie. */
 @Mixin(HumanoidModel.class)
 public abstract class HumanoidModelMixin {
+    private static final float ARM_DOWN = 0.03f, ARM_OUT = 0.05f;
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V", at = @At("TAIL"), require = 0)
     private void phone$selfieArm(HumanoidRenderState state, CallbackInfo ci) {
         if (!(state instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState a) || a.id != SelfieView.STATE_ID) return;
@@ -19,10 +20,11 @@ public abstract class HumanoidModelMixin {
         boolean left = SelfieView.phoneLeft();
         ModelPart arm = left ? m.leftArm : m.rightArm;
         if (dev.phonemod.phone.render.SelfieCam.inPass()) {
-            // the arm reaches out to the phone, the hand just below and outside the lens so it
-            // doesn't cover the picture; you see the arm come in from the bottom corner
-            arm.xRot = -(float) Math.PI / 2 + 0.32f;
-            arm.yRot = m.head.yRot + (left ? -0.32f : 0.32f);
+            // the arm is stretched out level to the phone (the camera), passing just outside and
+            // below the lens, so it comes into the picture from the corner, big and close, like a
+            // real selfie
+            arm.xRot = -(float) Math.PI / 2 + ARM_DOWN;
+            arm.yRot = m.head.yRot + (left ? -ARM_OUT : ARM_OUT);
         } else {
             arm.xRot = SelfieView.ARM_X;
             arm.yRot = (left ? 1 : -1) * SelfieView.ARM_Y;

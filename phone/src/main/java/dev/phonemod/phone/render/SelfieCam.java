@@ -18,9 +18,10 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SelfieCam {
     /** vertical field of view of the lens */
-    public static float FOV = 70f;
+    public static float FOV = 80f;
     /** where the phone is, from your eyes: forward, to the side of the phone hand, down */
-    public static float FORWARD = 1.3f, SIDE = 0.24f, DOWN = 0.16f;
+    /** the phone is in your hand at arm's length: just in front of the shoulder of the phone arm */
+    public static float FORWARD = 0.80f, SIDE = 0.27f, DOWN = 0.18f;
     private static boolean pass;
     private static long last;
     private static boolean warned, failed;
@@ -53,14 +54,15 @@ public final class SelfieCam {
             float yaw = player.getViewYRot(pt);
             double r = Math.toRadians(yaw);
             Vec3 left = new Vec3(Math.cos(r), 0, Math.sin(r));
-            // the phone follows where you look, up and down too (within reason)
-            float pitch = Mth.clamp(player.getViewXRot(pt), -50f, 50f);
+            var pose = player.getPose();
+            boolean flat = player.isFallFlying() || pose == net.minecraft.world.entity.Pose.SWIMMING;
+            // standing: the phone is held level in your outstretched hand; lying flat: it follows your view
+            float pitch = flat ? Mth.clamp(player.getViewXRot(pt), -50f, 50f) : 0f;
             double pr = Math.toRadians(pitch);
             Vec3 fwd = new Vec3(-Math.sin(r) * Math.cos(pr), -Math.sin(pr), Math.cos(r) * Math.cos(pr));
             Vec3 up = left.cross(fwd).normalize().scale(-1);
             if (up.y < 0) up = up.scale(-1);
-            var pose = player.getPose();
-            if (player.isFallFlying() || pose == net.minecraft.world.entity.Pose.SWIMMING) {
+            if (flat) {
                 // lying flat (elytra, swimming): the model is tipped forward, so the head is out in
                 // front of where the game puts your eyes
                 Vec3 look = player.getViewVector(pt);
@@ -73,7 +75,7 @@ public final class SelfieCam {
             double shake = 0.006 * s;
             Vec3 pos = eye.add(fwd.scale(FORWARD * s)).add(left.scale(side * SIDE * s)).add(up.scale(-DOWN * s))
                 .add(Math.sin(t * 1.7) * shake, Math.sin(t * 2.3) * shake, Math.cos(t * 1.3) * shake);
-            Vec3 aim = eye.add(up.scale(-0.08 * s)).subtract(pos);
+            Vec3 aim = eye.add(up.scale(-0.04 * s)).subtract(pos);
             float camYaw = (float) Math.toDegrees(Math.atan2(-aim.x, aim.z));
             float camPitch = (float) -Math.toDegrees(Math.atan2(aim.y, Math.sqrt(aim.x * aim.x + aim.z * aim.z)));
 
