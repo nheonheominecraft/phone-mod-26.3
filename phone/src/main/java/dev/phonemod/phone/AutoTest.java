@@ -302,6 +302,8 @@ public final class AutoTest {
         step("128_ringtones", mc -> {}, null, 5, 0);
         step("129_contact_tone", mc -> { Settings.get().contactRingtones.put(BOB, "custom:My Tone MP3.mp3"); Phone.get().goHome(); Phone.get().open("contacts");
             ((dev.phonemod.phone.apps.ContactsApp) Phone.get().app("contacts")).testTone(BOB); }, null, 30, 0);
+        step("130a_wallpaper_scrolled", mc -> { Phone.get().goHome(); Phone.get().open("settings");
+            ((dev.phonemod.phone.apps.SettingsApp) Phone.get().app("settings")).testWallpaper(30); }, null, 30, 0);
         step("130_wallpaper_crop", mc -> { Phone.get().goHome(); Phone.get().open("settings"); var ph = dev.phonemod.phone.media.Photos.images();
             if (!ph.isEmpty()) ((dev.phonemod.phone.apps.SettingsApp) Phone.get().app("settings")).testCrop(ph.get(0)); }, null, 30, 0);
         step(null, mc -> { Settings.get().ringtone = "default"; Phone.get().goHome(); }, null, 10, 0);

@@ -314,7 +314,10 @@ public final class SettingsApp extends BaseApp {
         g.clip(0, viewTop, G.W, viewBottom - viewTop);
         int y = viewTop + 4 - (int) scroll;
         // your own pictures
-        button(g, FilePicker.busy() ? "Choosing..." : "Import a Picture...", 10, Math.max(y, viewTop), G.W - 20, 18, Theme.BLUE, 0xFFFFFFFF, this::importWallpaper);
+        // scrolls with the page (it used to stay stuck at the top and the wallpapers slid under it)
+        g.round(10, y, G.W - 20, 18, 8, Theme.BLUE);
+        g.center(FilePicker.busy() ? "Choosing..." : "Import a Picture...", G.W / 2f, y + 5.5f, 0xFFFFFFFF, 0.8f);
+        if (y + 18 > viewTop) hit(10, Math.max(y, viewTop), G.W - 20, Math.min(18, y + 18 - viewTop), this::importWallpaper);
         y += 24;
         List<Path> mine = Wallpapers.custom();
         if (!mine.isEmpty()) {
@@ -566,6 +569,8 @@ public final class SettingsApp extends BaseApp {
     }
 
     public void testCrop(Path p) { cropSrc = p; zoom = 1.3f; fx = 0.45f; fy = 0.5f; page = Page.CROP; }
+
+    public void testWallpaper(float sc) { page = Page.WALLPAPER; lockTarget = false; scroll = scrollTarget = sc; }
 
     public void testRingtones() { page = Page.RINGTONE; scroll = scrollTarget = 0; }
 
