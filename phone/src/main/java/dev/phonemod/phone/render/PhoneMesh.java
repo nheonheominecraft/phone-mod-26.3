@@ -47,9 +47,9 @@ public final class PhoneMesh {
         float zf = depth / 2, zb = -depth / 2;
         int caseC = caseColor | 0xFF000000;
         int side = shade(caseC, 0.78f), back = shade(caseC, 0.9f), button = shade(caseC, 0.62f);
-        float[][] outer = outline(w, h, 34 * s, 8);
+        float[][] outer = outline(w, h, PhoneRenderer.OUTER_R * s, 4);
         float bw = w - 2 * PhoneRenderer.CASE * s, bh = h - 2 * PhoneRenderer.CASE * s;
-        float[][] bezel = outline(bw, bh, (34 - PhoneRenderer.CASE) * s, 8);
+        float[][] bezel = outline(bw, bh, Math.max(0.5f, PhoneRenderer.OUTER_R - PhoneRenderer.CASE) * s, 4);
 
         collector.submitCustomGeometry(ps, RenderTypes.entityCutoutNoCull(WHITE), (pose, vc) -> {
             fan(pose, vc, outer, zf, caseC, light, 0, 0, 1, false);
@@ -76,7 +76,7 @@ public final class PhoneMesh {
         float sx = G.W * s / 2, sy = G.H * s / 2, z = zf + 0.0016f;
         int sl = bright ? 0xF000F0 : light;
         // the screen is a rounded shape (a fan), so its corners never poke past the bezel
-        float[][] round = outline(2 * sx, 2 * sy, 24 * s, 8);
+        float[][] round = outline(2 * sx, 2 * sy, PhoneRenderer.SCREEN_R * s, 4);
         // shader packs make "text" glow; draw the screen as a plain lit-up surface for them instead
         var screenType = Shaders.active() ? RenderTypes.entitySolid(screen) : RenderTypes.text(screen);
         collector.submitCustomGeometry(ps, screenType, (pose, vc) -> {

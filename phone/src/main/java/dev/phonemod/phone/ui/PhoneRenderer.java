@@ -14,7 +14,9 @@ import java.util.List;
 
 /** Draws what is on the phone screen. The 3D phone itself is render/PhoneMesh. */
 public final class PhoneRenderer {
-    public static final int BEZEL = 4, CASE = 8;
+    public static final int BEZEL = 4, CASE = 5;
+    /** corner rounding of the case and of the screen (the original phone is nearly square) */
+    public static final float OUTER_R = 4f, SCREEN_R = 1f;
     public static final int OUT_W = G.W + 2 * (BEZEL + CASE);
     public static final int OUT_H = G.H + 2 * (BEZEL + CASE);
 
@@ -76,7 +78,7 @@ public final class PhoneRenderer {
         g.round(G.W / 2 - 34, G.H - 7, 68, 3, 2, app.lightStatusBar() || app == phone.home || app == phone.lock ? 0xFFFFFFFF : 0xFF000000);
         g.unclip();
 
-        cornerMask(g, 0, 0, G.W, G.H, 26, 0xFF0B0B0C);
+        cornerMask(g, 0, 0, G.W, G.H, Math.round(SCREEN_R), 0xFF0B0B0C);
     }
 
     private static float ease(float t) {
@@ -106,7 +108,7 @@ public final class PhoneRenderer {
         float x = lerp(r[0], 0, e), y = lerp(r[1], 0, e), w = lerp(r[2], G.W, e), h = lerp(r[3], G.H, e);
         // a rounded card in the app's colour grows from the icon (like iOS); the app itself
         // appears once it fills the screen, so no square edges ever show
-        int rad = Math.round(Math.min(lerp(8, 26, e), Math.min(w, h) / 2));
+        int rad = Math.round(Math.min(lerp(8, SCREEN_R, e), Math.min(w, h) / 2));
         g.round(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), rad, app.splashColor());
         float ia = Math.max(0, Math.min(1, 1.15f - e * 1.6f));
         if (ia > 0) {
@@ -139,7 +141,7 @@ public final class PhoneRenderer {
             g.right(cm.inCall() ? cm.durationText() : "Calling", G.W / 2 + 34, 8, Theme.GREEN, 0.6f);
             return;
         }
-        g.round(G.W / 2 - 26, 5, 52, 13, 7, 0xFF000000);
+        // no notch or island on this phone (like the original); only the call pill above
     }
 
     public static String time() {
@@ -152,9 +154,9 @@ public final class PhoneRenderer {
         // lined up with the middle of the island, clear of the rounded corners
         var pose = g.g.pose();
         pose.pushMatrix();
-        pose.translate(0, 3.5f);
-        g.text(time(), 23, 7.5f, c, 0.75f);
-        int x = G.W - 21;
+        pose.translate(0, 1.5f);
+        g.text(time(), 15, 7.5f, c, 0.75f);
+        int x = G.W - 13;
         // battery
         g.round(x - 14, 8, 13, 7, 2, c);
         g.round(x - 13, 9, 11, 5, 1, light ? 0xFF000000 : 0xFFFFFFFF);
