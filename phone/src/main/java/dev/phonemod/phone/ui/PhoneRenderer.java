@@ -50,7 +50,9 @@ public final class PhoneRenderer {
         }
         try {
             float ap = phone.animProgress();
-            if (phone.anim == Phone.Anim.OPEN && app == phone.animApp) {
+            if (Switcher.isOpen()) {
+                Switcher.render(g, pt);
+            } else if (phone.anim == Phone.Anim.OPEN && app == phone.animApp) {
                 zoomApp(g, phone, app, ease(ap), mx, my, pt);
             } else if (phone.anim == Phone.Anim.CLOSE && app == phone.home && phone.animApp != null) {
                 zoomApp(g, phone, phone.animApp, 1 - ease(ap), mx, my, pt);

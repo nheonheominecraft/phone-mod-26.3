@@ -67,8 +67,14 @@ public final class AutoTest {
         step("34_held_railrunners", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_UP, 0), null, 40, 0);
         step("35_raising", mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 3, 0);
         step("36_focus_home", mc -> {}, null, 20, 0);
-        step("36d_focus_panel", mc -> { var h = Phone.get().current(); h.mouseClicked(90, 40, 0); h.mouseDragged(90, 120, 0, 80); h.mouseDragged(90, 190, 0, 70); h.mouseReleased(90, 190, 0); }, null, 15, 0);
-        step(null, mc -> { Phone.get().current().back(); }, null, 10, 0);
+        step("36d_focus_panel", mc -> { var h = Phone.get().current(); h.mouseClicked(90, 30, 0); h.mouseDragged(90, 120, 0, 80); h.mouseDragged(90, 190, 0, 70); h.mouseReleased(90, 190, 0); }, null, 15, 0);
+        step("36d2_dnd_tap", mc -> { var h = Phone.get().current(); h.mouseClicked(90, 128, 0); h.mouseReleased(90, 128, 0); }, null, 8, 0);
+        step(null, mc -> { Phone.get().current().back(); dev.phonemod.phone.data.Settings.get().dnd = 0; }, null, 10, 0);
+        step(null, mc -> { Phone.get().open("settings"); Phone.get().open("photos"); Phone.get().goHome(); }, null, 15, 0);
+        step("36c_switcher", mc -> dev.phonemod.phone.ui.Switcher.show(), null, 15, 0);
+        step(null, mc -> dev.phonemod.phone.ui.Switcher.close(null), null, 15, 0);
+        step("36e_home_drag", mc -> { var h = Phone.get().current(); h.mouseClicked(40, 120, 0); h.mouseDragged(110, 125, 70, 5); }, null, 2, 0);
+        step(null, mc -> Phone.get().current().mouseReleased(110, 125, 0), null, 10, 0);
         step("36a_open_anim", mc -> Phone.get().open("photos"), null, 3, 0);
         step("36a2_close_anim", mc -> Phone.get().goHome(), null, 3, 0);
         step(null, mc -> {}, null, 10, 0);

@@ -29,13 +29,14 @@ public final class HomeApp extends BaseApp {
     // ---------- dragging the home screen ----------
     /** how far the icons are pulled (springs back), and how far the Focus panel is pulled down */
     private float offX, offY, pull, panel;
-    private boolean panelOpen, dragging;
+    private boolean panelOpen, dragging, fromTop;
     private double startX, startY;
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         startX = x;
         startY = y;
+        fromTop = y < 46; // Do Not Disturb pulls down from the top
         dragging = true;
         return super.mouseClicked(x, y, button);
     }
@@ -48,14 +49,14 @@ public final class HomeApp extends BaseApp {
             pull = (float) Math.max(0, Math.min(1, 1 + ty / 140));
             return true;
         }
-        if (ty > 0 && Math.abs(ty) > Math.abs(tx)) {
+        offY = 0;
+        if (fromTop && ty > 0 && Math.abs(ty) > Math.abs(tx)) {
             pull = (float) Math.min(1, ty / 140);
             offX = 0;
-            offY = (float) (Math.sqrt(ty) * 2);
-        } else {
-            // a little give, then resistance
-            offX = (float) (Math.signum(tx) * Math.sqrt(Math.abs(tx)) * 2.4);
-            offY = (float) (Math.signum(ty) * Math.sqrt(Math.abs(ty)) * 1.6);
+        } else if (startY < G.H - 64) {
+            // the app grid (not the dock) follows a drag to the right, like trying to turn the
+            // page, with more resistance the further it goes; it springs back on release
+            offX = tx > 0 ? (float) (Math.sqrt(tx) * 4.2) : 0;
             pull = 0;
         }
         return true;
@@ -94,7 +95,6 @@ public final class HomeApp extends BaseApp {
         if (Math.abs(target - panel) < 0.003f) panel = target;
         var pose = g.g.pose();
         pose.pushMatrix();
-        pose.translate(offX, offY);
         float zoom = 1f - 0.04f * panel;
         pose.translate(G.W / 2f, G.H / 2f);
         pose.scale(zoom, zoom);
@@ -108,7 +108,7 @@ public final class HomeApp extends BaseApp {
     private void focusPanel(G g) {
         int dim = (int) (panel * 150);
         g.fill(0, 0, G.W, G.H, dim << 24);
-        if (panelOpen && !dragging) hit(0, 0, G.W, G.H, () -> { panelOpen = false; pull = 0; });
+        if (panelOpen) hit(0, 0, G.W, G.H, () -> { panelOpen = false; pull = 0; });
         int h = 128;
         int y = Math.round(-h + (h + 26) * panel);
         int x = 10, w = G.W - 20;
@@ -128,7 +128,7 @@ public final class HomeApp extends BaseApp {
             g.text(desc[i], x + 16, ry + 15, on ? 0xDDFFFFFF : 0xFF8E8E93, 0.5f);
             if (on) g.right("\u2713", x + w - 16, ry + 8, 0xFFFFFFFF, 0.8f);
             final int idx = i;
-            if (panelOpen && !dragging) hit(x + 8, ry, w - 16, 27, () -> {
+            if (panelOpen) hit(x + 8, ry, w - 16, 27, () -> {
                 Settings.get().dnd = idx;
                 Settings.get().save();
                 dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.TOGGLE);
@@ -148,6 +148,9 @@ public final class HomeApp extends BaseApp {
         dock.sort((a, b) -> DOCK.indexOf(a.id()) - DOCK.indexOf(b.id()));
 
         int cellW = (G.W - 16) / COLS;
+        var gp = g.g.pose();
+        gp.pushMatrix();
+        gp.translate(offX, 0);
         for (int i = 0; i < grid.size(); i++) {
             int col = i % COLS, row = i / COLS;
             int cx = 8 + col * cellW + cellW / 2;
@@ -157,6 +160,7 @@ public final class HomeApp extends BaseApp {
             g.center(label, cx + 0.5f, y + ICON + 4.5f, 0x88000000, 0.6f);
             g.center(label, cx, y + ICON + 4, 0xFFFFFFFF, 0.6f);
         }
+        gp.popMatrix();
 
         // search pill
         g.round(G.W / 2 - 26, G.H - 80, 52, 13, 7, 0x55000000);

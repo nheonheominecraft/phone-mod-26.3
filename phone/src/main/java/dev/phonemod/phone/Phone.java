@@ -52,6 +52,27 @@ public final class Phone {
     public float focus, focusPrev;
 
     private App lastVisible;
+    /** apps you've had open, most recent first (for the app switcher) */
+    private final java.util.List<App> recents = new java.util.ArrayList<>();
+
+    public java.util.List<App> recents() { return recents; }
+
+    /** straight into an app with no opening animation (the app switcher already did one) */
+    public void openDirect(App app) {
+        open(app);
+        anim = Anim.NONE;
+        openAnim = openAnimPrev = 1f;
+    }
+
+    public void goHomeDirect() {
+        goHome();
+        anim = Anim.NONE;
+    }
+
+    public void removeRecent(App app) {
+        recents.remove(app);
+        stack.remove(app);
+    }
 
     // ---------- screen transitions (drawn by PhoneRenderer) ----------
     public enum Anim { NONE, OPEN, CLOSE, UNLOCK }
@@ -118,6 +139,11 @@ public final class Phone {
         if (cur == app) return;
         stack.remove(app);
         stack.push(app);
+        if (app != home && app != lock) {
+            recents.remove(app);
+            recents.add(0, app);
+            while (recents.size() > 8) recents.remove(recents.size() - 1);
+        }
         if (fromHome && anim != Anim.UNLOCK) {
             startAnim(Anim.OPEN, app); // grows out of its icon
         } else {
@@ -138,6 +164,7 @@ public final class Phone {
 
     /** back gesture / Esc inside the phone. @return false if there was nothing to go back from */
     public boolean back() {
+        if (dev.phonemod.phone.ui.Switcher.isOpen()) { dev.phonemod.phone.ui.Switcher.close(current() == home ? null : current()); return true; }
         App cur = current();
         if (cur == lock || cur == home) return false;
         if (cur.back()) return true;
@@ -180,6 +207,7 @@ public final class Phone {
     }
 
     public void putAway() {
+        dev.phonemod.phone.ui.Switcher.cancel();
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof PhoneScreen) mc.setScreen(null);
         if (mode != Mode.AWAY) {
