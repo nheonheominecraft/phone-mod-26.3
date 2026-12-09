@@ -7,26 +7,35 @@ import dev.phonemod.phone.api.App;
 import dev.phonemod.phone.media.DynImage;
 import dev.phonemod.phone.media.Images;
 import dev.phonemod.phone.media.Photos;
+import dev.phonemod.phone.media.Video;
 import dev.phonemod.phone.net.GramClient;
 import dev.phonemod.phone.net.GramClient.Post;
+import dev.phonemod.phone.net.MediaClient;
 import dev.phonemod.phone.net.Net;
 import dev.phonemod.phone.ui.G;
 import dev.phonemod.phone.ui.TextField;
 import dev.phonemod.phone.ui.Theme;
+import net.minecraft.resources.Identifier;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Gram: share photos like Instagram. A feed of the people you follow (or everyone), stories along
- * the top that last a day, likes (tap the heart or double-tap the photo), comments, profiles with a
- * grid of posts, following, and posting from your camera roll.
+ * Instacraft: share photos and videos like Instagram. Home feed with stories along the top (videos
+ * play on their own, muted, as you scroll past them), Explore, Reels (full-screen videos you swipe
+ * through), posting from your camera roll, profiles with a grid, likes (or double-tap), comments,
+ * saving posts and following people.
  */
 public final class GramApp extends BaseApp {
-    private enum View { FEED, SEARCH, PICK, CAPTION, PROFILE, POST }
-    private static final int PINK = 0xFFE1306C, RED = 0xFFFF3040;
+    private enum View { FEED, SEARCH, REELS, PICK, CAPTION, PROFILE, POST }
+    private static final int RED = 0xFFFF3040, BLUE = 0xFF0095F6;
+    private static final Identifier LOGO = Ids.of("textures/ui/instacraft_logo.png");
+    private static final Identifier RING = Ids.of("textures/ui/story_ring.png");
     private View view = View.FEED;
     private boolean everyoneTab;
     private String profileOf;
@@ -36,30 +45,49 @@ public final class GramApp extends BaseApp {
     private final TextField caption = new TextField("Write a caption...");
     private final TextField comment = new TextField("Add a comment...");
     private final TextField searchField = new TextField("Search");
-    // story viewer
     private GramClient.StoryUser storyUser;
     private int storyIndex;
-    private long storyAt;
-    // double-tap heart
+    private long storyAt, storyOpenAt;
+    private final Set<String> seenStories = new HashSet<>();
     private long lastTap, heartAt;
     private String heartPost;
-    private final java.util.Set<String> seenStories = new java.util.HashSet<>();
+    private final Map<String, Long> likePop = new HashMap<>();
+    private final Set<String> saved = new HashSet<>();
+    private long tabAt;
+    private Video.Player player;
+    private String playerFor;
+    private String wantVideo;
+    private boolean wantSound;
+    private boolean feedSound;
+    private int reel;
+    private float reelShown, reelDrag;
+    private boolean reelDragging;
+    private double reelPressY;
+    private long refreshAt;
+    private float tabSlide, underline, storySw;
+    private boolean profileReels;
+    private Video.Player preview;
 
     public GramApp() {
-        super("gram", "Gram");
-        comment.onSubmit = t -> { if (opened != null) { GramClient.comment(opened, t); comment.text = ""; } };
+        super("gram", "Instacraft");
+        comment.onSubmit = t -> { if (opened != null && !t.isBlank()) { GramClient.comment(opened, t); comment.text = ""; } };
         searchField.onSubmit = GramClient::search;
     }
 
-    @Override public String description() { return "Share photos with friends"; }
+    @Override public String description() { return "Share photos and videos with friends"; }
 
     @Override public boolean typing() { return caption.focused || comment.focused || searchField.focused; }
 
+    @Override public boolean lightStatusBar() { return view == View.REELS || storyUser != null || Theme.dark(); }
+
     @Override protected int pageDepth() {
-        return switch (view) { case FEED, SEARCH -> 0; case PICK, PROFILE -> 1; case CAPTION, POST -> 2; };
+        return switch (view) { case FEED, SEARCH, REELS -> 0; case PICK, PROFILE -> 1; case CAPTION, POST -> 2; };
     }
 
-    @Override protected Object pageKey() { return view + ":" + profileOf + ":" + (opened == null ? "" : opened.id); }
+    @Override protected Object pageKey() {
+        View v = view == View.SEARCH || view == View.REELS ? View.FEED : view;
+        return v + ":" + profileOf + ":" + (opened == null ? "" : opened.id);
+    }
 
     @Override
     public void onOpen() {
@@ -67,11 +95,14 @@ public final class GramApp extends BaseApp {
     }
 
     @Override
+    public void onClose() { stopVideo(); if (preview != null) { preview.close(); preview = null; } }
+
+    @Override
     public boolean back() {
         if (storyUser != null) { storyUser = null; return true; }
         switch (view) {
             case CAPTION -> { view = View.PICK; return true; }
-            case PICK, SEARCH -> { view = View.FEED; return true; }
+            case PICK, SEARCH, REELS -> { tab(View.FEED); return true; }
             case POST -> { view = profileOf != null ? View.PROFILE : View.FEED; opened = null; return true; }
             case PROFILE -> { view = View.FEED; profileOf = null; return true; }
             default -> { return false; }
@@ -80,42 +111,70 @@ public final class GramApp extends BaseApp {
 
     private static String me() { return Net.me(); }
 
+    private void tab(View v) {
+        if (view != v) tabAt = System.currentTimeMillis();
+        view = v;
+        scroll = scrollTarget = 0;
+    }
+
     // ---------------------------------------------------------------- drawing
 
     @Override
     protected void draw(G g, int mx, int my, float pt) {
-        if (GramClient.justPosted) { GramClient.justPosted = false; view = View.FEED; scroll = scrollTarget = 0; }
+        if (GramClient.justPosted) { GramClient.justPosted = false; tab(View.FEED); }
+        wantVideo = null;
         background(g);
         switch (view) {
             case FEED -> drawFeed(g);
-            case SEARCH -> drawSearch(g);
+            case SEARCH -> drawExplore(g);
+            case REELS -> drawReels(g);
             case PICK -> drawPick(g);
             case CAPTION -> drawCaption(g);
             case PROFILE -> drawProfile(g);
             case POST -> drawPost(g);
         }
-        if (view == View.FEED || view == View.SEARCH || view == View.PROFILE) drawTabs(g);
+        if (view == View.FEED || view == View.SEARCH || view == View.PROFILE || view == View.REELS) drawTabs(g);
         if (storyUser != null) drawStory(g);
+        // switching tabs: a quick fade in
+        float t = (System.currentTimeMillis() - tabAt) / 180f;
+        if (t < 1f) g.fill(0, 0, G.W, G.H, ((int) ((1 - t) * 255) << 24) | (view == View.REELS ? 0 : Theme.bg() & 0xFFFFFF));
+        // only the video meant to be playing keeps playing
+        if (wantVideo == null) stopVideo();
+        if (view != View.CAPTION && preview != null) { preview.close(); preview = null; }
     }
 
     private void drawTabs(G g) {
         int y = G.H - 30;
-        g.fill(0, y, G.W, 30, Theme.bg());
-        g.hline(0, y, G.W, Theme.line());
-        String[] icons = {"home", "search", "plus_square", "person"};
-        int w = G.W / 4;
-        for (int i = 0; i < 4; i++) {
-            boolean on = (i == 0 && view == View.FEED) || (i == 1 && view == View.SEARCH) || (i == 3 && view == View.PROFILE && me().equals(profileOf));
+        boolean dark = view == View.REELS;
+        g.fill(0, y, G.W, 30, dark ? 0xFF000000 : Theme.bg());
+        g.hline(0, y, G.W, dark ? 0xFF262626 : Theme.line());
+        int w = G.W / 5;
+        String[] icons = {"home", "search", "plus_square", "reels", null};
+        int fg = dark ? 0xFFFFFFFF : Theme.text();
+        for (int i = 0; i < 5; i++) {
             int cx = i * w + w / 2;
-            g.image(Ids.of("textures/ui/" + icons[i] + ".png"), cx - 6, y + 8, 12, 12, 64, 64, on ? Theme.text() : Theme.sub());
+            boolean on = switch (i) {
+                case 0 -> view == View.FEED;
+                case 1 -> view == View.SEARCH;
+                case 3 -> view == View.REELS;
+                case 4 -> view == View.PROFILE && me().equals(profileOf);
+                default -> false;
+            };
+            if (icons[i] != null) {
+                int s = on ? 13 : 12;
+                g.image(Ids.of("textures/ui/" + icons[i] + ".png"), cx - s / 2f, y + 8, s, s, 64, 64, on ? fg : (fg & 0xFFFFFF) | 0xB0000000);
+            } else {
+                if (on) g.circle(cx, y + 14, 8, fg);
+                face(g, me(), "", cx - 7, y + 7, 14);
+            }
             final int idx = i;
             hit(i * w, y, w, 30, () -> {
-                scroll = scrollTarget = 0;
                 switch (idx) {
-                    case 0 -> { if (view == View.FEED) GramClient.refresh(); view = View.FEED; }
-                    case 1 -> view = View.SEARCH;
-                    case 2 -> { view = View.PICK; asStory = false; }
-                    default -> openProfile(me());
+                    case 0 -> { if (view == View.FEED) { scrollTarget = 0; GramClient.refresh(); } tab(View.FEED); }
+                    case 1 -> tab(View.SEARCH);
+                    case 2 -> { tab(View.PICK); asStory = false; }
+                    case 3 -> { tab(View.REELS); reel = 0; reelShown = 0; }
+                    default -> { tabAt = System.currentTimeMillis(); openProfile(me()); }
                 }
             });
         }
@@ -135,145 +194,214 @@ public final class GramApp extends BaseApp {
         GramClient.open(p);
     }
 
-    // ---- feed
-
-    private void drawFeed(G g) {
-        int top = App.STATUS + 22;
-        viewTop = top;
-        viewBottom = G.H - 30;
-        List<Post> list = everyoneTab ? GramClient.everyone : GramClient.following;
-        int y = top - (int) scroll;
-        g.clip(0, top, G.W, viewBottom - top);
-        // stories
-        y = drawStories(g, y);
-        // Following / Everyone
-        int sw = G.W - 24;
-        g.round(12, y + 2, sw, 14, 7, Theme.field());
-        g.round(everyoneTab ? 12 + sw / 2 : 13, y + 3, sw / 2 - 1, 12, 6, Theme.dark() ? 0xFF48484A : 0xFFFFFFFF);
-        g.center("Following", 12 + sw / 4f, y + 6, Theme.text(), 0.5f);
-        g.center("Everyone", 12 + sw * 3 / 4f, y + 6, Theme.text(), 0.5f);
-        hit(12, Math.max(y + 2, top), sw / 2, 14, () -> everyoneTab = false);
-        hit(12 + sw / 2, Math.max(y + 2, top), sw / 2, 14, () -> everyoneTab = true);
-        y += 20;
-        if (list.isEmpty()) {
-            g.center(everyoneTab ? "Nothing posted yet" : "Follow people to see their posts", G.W / 2f, y + 40, Theme.sub(), 0.6f);
-            if (!everyoneTab) button(g, "See everyone's posts", G.W / 2 - 50, y + 56, 100, 16, PINK, 0xFFFFFFFF, () -> everyoneTab = true);
-        }
-        for (Post p : list) y = drawPostCard(g, p, y, false);
-        contentHeight = y + (int) scroll - top + 10;
-        g.unclip();
-        // header
-        g.fill(0, 0, G.W, top, Theme.bg());
-        g.text("Gram", 10, App.STATUS + 4, Theme.text(), 1.5f);
-        g.image(Ids.of("textures/ui/heart_line.png"), G.W - 24, App.STATUS + 5, 12, 12, 64, 64, Theme.text());
-        g.hline(0, top - 1, G.W, Theme.line());
-    }
-
-    private int drawStories(G g, int y) {
-        int x = 8;
-        // yours first: tap to add one
-        storyBubble(g, x, y + 4, me(), "Your story", hasStory(me()), false);
-        hit(x, Math.max(y + 4, viewTop), 34, 40, () -> {
-            GramClient.StoryUser mine = storyOf(me());
-            if (mine != null) openStory(mine); else { view = View.PICK; asStory = true; }
-        });
-        x += 40;
-        for (GramClient.StoryUser s : GramClient.stories) {
-            if (s.uuid.equals(me())) continue;
-            storyBubble(g, x, y + 4, s.uuid, s.name, true, seenStories.contains(s.uuid));
-            final GramClient.StoryUser fs = s;
-            hit(x, Math.max(y + 4, viewTop), 34, 40, () -> openStory(fs));
-            x += 40;
-            if (x > G.W) break;
-        }
-        g.hline(0, y + 46, G.W, Theme.line());
-        return y + 48;
-    }
-
-    private boolean hasStory(String uuid) { return storyOf(uuid) != null; }
-
-    private GramClient.StoryUser storyOf(String uuid) {
-        for (GramClient.StoryUser s : GramClient.stories) if (s.uuid.equals(uuid)) return s;
-        return null;
-    }
-
-    private void storyBubble(G g, int x, int y, String uuid, String name, boolean ring, boolean seen) {
-        int cx = x + 16, cy = y + 15;
-        if (ring) {
-            // the gradient ring (grey once seen)
-            if (seen) g.circle(cx, cy, 15, Theme.line());
-            else { g.circle(cx, cy, 15, 0xFFFCAF45); g.circle(cx + 1, cy - 1, 14, PINK); }
-            g.circle(cx, cy, 13, Theme.bg());
-        }
-        face(g, uuid, name, cx - 12, cy - 12, 24);
-        if (!ring && uuid.equals(me())) {
-            g.circle(cx + 9, cy + 9, 5, Theme.bg());
-            g.circle(cx + 9, cy + 9, 4, 0xFF0095F6);
-            g.center("+", cx + 9, cy + 6, 0xFFFFFFFF, 0.5f);
-        }
-        g.center(g.ellipsize(name, 36, 0.4f), cx, y + 32, Theme.text(), 0.4f);
+    /** bold-looking text (the font has no bold at small sizes) */
+    private static void bold(G g, String s, float x, float y, int c, float size) {
+        g.text(s, x, y, c, size);
+        g.text(s, x + 0.35f, y, c, size);
     }
 
     private static void face(G g, String uuid, String name, int x, int y, int size) {
         try { g.face(UUID.fromString(uuid), name, x, y, size); } catch (Exception e) { g.circle(x + size / 2, y + size / 2, size / 2, 0xFF8E8E93); }
     }
 
-    /** one post: header, square photo, buttons, likes, caption, comments */
-    private int drawPostCard(G g, Post p, int y, boolean full) {
-        // header
-        if (visible(y, 24)) {
-            face(g, p.by, p.name, 8, y + 4, 16);
-            g.text(p.name, 30, y + 6, Theme.text(), 0.65f);
-            g.text(timeAgo(p.ts), 30, y + 14, Theme.sub(), 0.45f);
-            hit(0, Math.max(y, viewTop), G.W / 2, 24, () -> openProfile(p.by));
-            if (p.by.equals(me())) {
-                g.right("•••", G.W - 10, y + 8, Theme.text(), 0.6f);
-                hit(G.W - 30, Math.max(y, viewTop), 30, 24, () -> {
-                    GramClient.delete(p);
-                    Phone.get().notify("Gram", "Post deleted", null, "gram", null);
-                    if (view == View.POST) back();
-                });
+    private GramClient.StoryUser storyOf(String uuid) {
+        for (GramClient.StoryUser s : GramClient.stories) if (s.uuid.equals(uuid)) return s;
+        return null;
+    }
+
+    /** a face with the story ring around it when they have one */
+    private void ringedFace(G g, String uuid, String name, int x, int y, int size) {
+        if (storyOf(uuid) != null) {
+            int r = size + 6;
+            if (seenStories.contains(uuid)) g.circle(x + size / 2, y + size / 2, r / 2, Theme.line());
+            else g.image(RING, x - 3, y - 3, r, r, 128, 128);
+            g.circle(x + size / 2, y + size / 2, size / 2 + 1, Theme.bg());
+        }
+        face(g, uuid, name, x, y, size);
+    }
+
+    private static void spinner(G g, int cx, int cy) {
+        long t = System.currentTimeMillis();
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4;
+            long k = ((i - t / 90) % 8 + 8) % 8;
+            int al = (int) (40 + 215 * k / 7.0);
+            g.fill((int) Math.round(cx + Math.sin(a) * 5), (int) Math.round(cy - Math.cos(a) * 5), 2, 2, (al << 24) | (Theme.sub() & 0xFFFFFF));
+        }
+    }
+
+    // ---- home feed
+
+    private void drawFeed(G g) {
+        int top = App.STATUS + 24;
+        viewTop = top;
+        viewBottom = G.H - 30;
+        List<Post> list = everyoneTab ? GramClient.everyone : GramClient.following;
+        // pull down to refresh
+        if (scroll < -28 && System.currentTimeMillis() - refreshAt > 1500) { refreshAt = System.currentTimeMillis(); GramClient.refresh(); }
+        int y = top - (int) scroll;
+        g.clip(0, top, G.W, viewBottom - top);
+        if (scroll < -2 || System.currentTimeMillis() - refreshAt < 700) spinner(g, G.W / 2, top + 10);
+        y = drawStories(g, y);
+        if (GramClient.uploading >= 0) {
+            g.text("Posting...", 10, y + 2, Theme.sub(), 0.55f);
+            float sh = (System.currentTimeMillis() % 1200) / 1200f;
+            g.round(10, y + 11, G.W - 20, 2, 1, Theme.line());
+            g.round(10 + Math.round((G.W - 60) * sh), y + 11, 40, 2, 1, BLUE);
+            y += 18;
+        }
+        // Following / For You
+        int sw = G.W - 24;
+        g.round(12, y + 2, sw, 14, 7, Theme.field());
+        tabSlide += ((everyoneTab ? 1f : 0f) - tabSlide) * 0.3f;
+        g.round(Math.round(13 + tabSlide * (sw / 2f - 1)), y + 3, sw / 2 - 1, 12, 6, Theme.dark() ? 0xFF48484A : 0xFFFFFFFF);
+        g.center("Following", 12 + sw / 4f, y + 6, Theme.text(), 0.5f);
+        g.center("For You", 12 + sw * 3 / 4f, y + 6, Theme.text(), 0.5f);
+        hit(12, Math.max(y + 2, top), sw / 2, 14, () -> everyoneTab = false);
+        hit(12 + sw / 2, Math.max(y + 2, top), sw / 2, 14, () -> everyoneTab = true);
+        y += 20;
+        if (list.isEmpty()) {
+            g.center(everyoneTab ? "Nothing posted yet" : "Welcome to Instacraft", G.W / 2f, y + 30, Theme.text(), 0.75f);
+            if (!everyoneTab) {
+                g.center("Follow people to see their photos and videos.", G.W / 2f, y + 44, Theme.sub(), 0.5f);
+                button(g, "See posts from everyone", G.W / 2 - 55, y + 58, 110, 16, BLUE, 0xFFFFFFFF, () -> everyoneTab = true);
             }
         }
-        y += 24;
-        // the photo
+        // the video nearest the middle of the screen plays (muted until you tap it)
+        String best = null;
+        float bestD = Float.MAX_VALUE;
+        int yy = y;
+        for (Post p : list) {
+            int h = cardHeight(g, p);
+            if (p.video != null) {
+                float c = yy + 26 + G.W / 2f;
+                float d = Math.abs(c - (top + viewBottom) / 2f);
+                if (d < bestD && c > top && c < viewBottom) { bestD = d; best = p.id; }
+            }
+            yy += h;
+        }
+        for (Post p : list) y = drawPostCard(g, p, y, false, p.id.equals(best), feedSound);
+        contentHeight = y + (int) scroll - top + 10;
+        g.unclip();
+        // header: logo, notifications, messages
+        g.fill(0, 0, G.W, top, Theme.bg());
+        g.image(LOGO, 10, App.STATUS + 3, 72, 16, 512, 115, Theme.text());
+        g.image(Ids.of("textures/ui/heart_line.png"), G.W - 42, App.STATUS + 5, 13, 13, 64, 64, Theme.text());
+        g.image(Ids.of("textures/ui/send.png"), G.W - 21, App.STATUS + 5, 13, 13, 64, 64, Theme.text());
+        hit(G.W - 26, App.STATUS, 26, 22, () -> Phone.get().open("messages"));
+        g.hline(0, top - 1, G.W, Theme.line());
+    }
+
+    private int drawStories(G g, int y) {
+        int x = 8;
+        GramClient.StoryUser mine = storyOf(me());
+        storyBubble(g, x, y + 4, me(), "Your story", mine != null, false, true);
+        hit(x, Math.max(y + 4, viewTop), 36, 44, () -> {
+            if (storyOf(me()) != null) openStory(storyOf(me())); else { tab(View.PICK); asStory = true; }
+        });
+        x += 44;
+        for (GramClient.StoryUser s : GramClient.stories) {
+            if (s.uuid.equals(me())) continue;
+            storyBubble(g, x, y + 4, s.uuid, s.name, true, seenStories.contains(s.uuid), false);
+            final GramClient.StoryUser fs = s;
+            hit(x, Math.max(y + 4, viewTop), 36, 44, () -> openStory(fs));
+            x += 44;
+            if (x > G.W) break;
+        }
+        g.hline(0, y + 50, G.W, Theme.line());
+        return y + 52;
+    }
+
+    private void storyBubble(G g, int x, int y, String uuid, String name, boolean ring, boolean seen, boolean mine) {
+        int size = 30, cx = x + 18, cy = y + 17;
+        if (ring) {
+            if (seen) g.circle(cx, cy, size / 2 + 3, Theme.line());
+            else g.image(RING, cx - size / 2f - 3, cy - size / 2f - 3, size + 6, size + 6, 128, 128);
+            g.circle(cx, cy, size / 2 + 1, Theme.bg());
+        }
+        face(g, uuid, name, cx - size / 2, cy - size / 2, size);
+        if (mine && !ring) {
+            g.circle(cx + 11, cy + 11, 6, Theme.bg());
+            g.circle(cx + 11, cy + 11, 5, BLUE);
+            g.center("+", cx + 11, cy + 8, 0xFFFFFFFF, 0.55f);
+        }
+        g.center(g.ellipsize(name, 40, 0.42f), cx, y + 37, Theme.text(), 0.42f);
+    }
+
+    private int cardHeight(G g, Post p) {
+        int h = 26 + G.W + 22 + 10;
+        if (p.cap != null && !p.cap.isEmpty()) h += g.wrap(p.name + "  " + p.cap, G.W - 18, 0.6f).size() * 9;
+        if (p.comments > 2) h += 9;
+        h += p.last.size() * 9 + 9;
+        return h + 8;
+    }
+
+    /** one post like Instagram's: header, square photo / video, buttons, likes, caption, comments, time */
+    private int drawPostCard(G g, Post p, int y, boolean full, boolean playHere, boolean sound) {
+        if (visible(y, 26)) {
+            ringedFace(g, p.by, p.name, 9, y + 5, 17);
+            bold(g, p.name, 32, y + 7, Theme.text(), 0.62f);
+            if (p.video != null) g.text("Original audio", 32, y + 15, Theme.sub(), 0.42f);
+            hit(0, Math.max(y, viewTop), G.W / 2, 26, () -> openProfile(p.by));
+            g.right("•••", G.W - 10, y + 9, Theme.text(), 0.55f);
+            if (p.by.equals(me())) hit(G.W - 30, Math.max(y, viewTop), 30, 26, () -> {
+                GramClient.delete(p);
+                Phone.get().notify("Instacraft", "Post deleted", null, "gram", null);
+                if (view == View.POST) back();
+            });
+        }
+        y += 26;
         int ph = G.W;
         if (visible(y, ph)) {
             DynImage img = GramClient.image(p.id);
-            if (img != null) g.cover(img.id, 0, y, G.W, ph, img.width(), img.height());
-            else g.fill(0, y, G.W, ph, Theme.bg2());
-            if (p.id.equals(heartPost)) {
-                // the big heart after a double tap: pops in, then fades
-                float t = (System.currentTimeMillis() - heartAt) / 700f;
-                if (t < 1f) {
-                    float s = t < 0.25f ? t / 0.25f * 1.2f : t < 0.4f ? 1.2f - (t - 0.25f) / 0.15f * 0.2f : 1f;
-                    int a = t > 0.7f ? Math.round((1 - (t - 0.7f) / 0.3f) * 255) : 255;
-                    float sz = 50 * s;
-                    g.image(Ids.of("textures/ui/heart.png"), G.W / 2f - sz / 2, y + ph / 2f - sz / 2, sz, sz, 64, 64, (a << 24) | 0xFFFFFF);
-                }
+            boolean drewVideo = false;
+            if (p.video != null && playHere) {
+                Video.Player pl = videoFor(p, sound);
+                if (pl != null && pl.image() != null) { pl.draw(g, 0, y, G.W, ph, true); drewVideo = true; }
             }
-            final int iy = y;
+            if (!drewVideo) {
+                if (img != null) g.cover(img.id, 0, y, G.W, ph, img.width(), img.height());
+                else g.fill(0, y, G.W, ph, Theme.bg2());
+            }
+            if (p.video != null) {
+                g.image(Ids.of("textures/ui/reels.png"), G.W - 16, y + 6, 10, 10, 64, 64, 0xFFFFFFFF);
+                g.circle(G.W - 12, y + ph - 12, 7, 0x88000000);
+                g.image(Ids.of(sound ? "textures/ui/speaker.png" : "textures/ui/muted.png"), G.W - 16, y + ph - 16, 8, 8, 64, 64, 0xFFFFFFFF);
+                if (playHere && !drewVideo) spinner(g, G.W / 2, y + ph / 2);
+            }
+            heartBurst(g, p, y, ph);
             hit(0, Math.max(y, viewTop), G.W, ph, () -> {
                 long now = System.currentTimeMillis();
                 if (now - lastTap < 320) {
-                    if (!p.liked) GramClient.like(p, true);
+                    if (!p.liked) like(p, true);
                     heartPost = p.id;
                     heartAt = now;
-                    Sounds.play(Sounds.TAP, 1.5f, 0.4f);
                     lastTap = 0;
-                } else lastTap = now;
+                } else {
+                    lastTap = now;
+                    if (p.video != null) {
+                        if (view == View.FEED) { feedSound = !feedSound; if (player != null) player.setMuted(!feedSound); }
+                        else if (player != null) player.toggle();
+                    }
+                }
             });
         }
         y += ph;
-        // buttons
         if (visible(y, 22)) {
-            g.image(Ids.of(p.liked ? "textures/ui/heart.png" : "textures/ui/heart_line.png"), 9, y + 5, 13, 13, 64, 64, p.liked ? RED : Theme.text());
-            hit(4, Math.max(y, viewTop), 22, 22, () -> { GramClient.like(p, !p.liked); Sounds.play(Sounds.TAP, 1.3f, 0.3f); });
+            float hs = 13 * likeScale(p.id);
+            g.image(Ids.of(p.liked ? "textures/ui/heart.png" : "textures/ui/heart_line.png"), 15.5f - hs / 2, y + 11 - hs / 2, hs, hs, 64, 64, p.liked ? RED : Theme.text());
+            hit(4, Math.max(y, viewTop), 22, 22, () -> like(p, !p.liked));
             g.image(Ids.of("textures/ui/comment.png"), 31, y + 5, 13, 13, 64, 64, Theme.text());
             hit(26, Math.max(y, viewTop), 22, 22, () -> openPost(p));
+            g.image(Ids.of("textures/ui/send.png"), 53, y + 5, 13, 13, 64, 64, Theme.text());
+            hit(48, Math.max(y, viewTop), 22, 22, () -> Phone.get().open("messages"));
+            boolean sv = saved.contains(p.id);
+            g.image(Ids.of("textures/ui/bookmark.png"), G.W - 22, y + 5, 12, 12, 64, 64, Theme.text());
+            if (sv) g.fill(G.W - 19, y + 7, 6, 7, Theme.text());
+            hit(G.W - 28, Math.max(y, viewTop), 26, 22, () -> { if (!saved.remove(p.id)) saved.add(p.id); Sounds.play(Sounds.TAP, 1.3f, 0.3f); });
         }
         y += 22;
-        if (visible(y, 10)) g.text(p.likes + (p.likes == 1 ? " like" : " likes"), 9, y, Theme.text(), 0.6f);
+        if (visible(y, 10) && p.likes > 0) bold(g, p.likes + (p.likes == 1 ? " like" : " likes"), 9, y, Theme.text(), 0.6f);
         y += 10;
         if (p.cap != null && !p.cap.isEmpty()) {
             List<String> lines = g.wrap(p.name + "  " + p.cap, G.W - 18, 0.6f);
@@ -281,8 +409,8 @@ public final class GramApp extends BaseApp {
                 if (visible(y, 9)) {
                     String l = lines.get(i);
                     if (i == 0 && l.startsWith(p.name)) {
-                        g.text(p.name, 9, y, Theme.text(), 0.6f);
-                        g.text(l.substring(p.name.length()), 9 + Math.round(g.width(p.name, 0.6f, false)), y, Theme.text(), 0.6f);
+                        bold(g, p.name, 9, y, Theme.text(), 0.6f);
+                        g.text(l.substring(p.name.length()), 9.4f + g.width(p.name, 0.6f, false), y, Theme.text(), 0.6f);
                     } else g.text(l, 9, y, Theme.text(), 0.6f);
                 }
                 y += 9;
@@ -295,14 +423,55 @@ public final class GramApp extends BaseApp {
                 y += 9;
             }
             for (String[] c : p.last) {
-                if (visible(y, 9)) g.text(g.ellipsize(c[0] + "  " + c[1], G.W - 18, 0.55f), 9, y, Theme.text(), 0.55f);
+                if (visible(y, 9)) {
+                    float nw = g.width(c[0], 0.55f, false);
+                    bold(g, c[0], 9, y, Theme.text(), 0.55f);
+                    g.text(g.ellipsize(c[1], G.W - 30 - Math.round(nw), 0.55f), 13 + nw, y, Theme.text(), 0.55f);
+                }
                 y += 9;
             }
         }
+        if (visible(y, 9)) g.text(longAgo(p.ts), 9, y + 1, Theme.sub(), 0.42f);
+        y += 9;
         return y + 8;
     }
 
-    private static String timeAgo(long ts) {
+    private void like(Post p, boolean on) {
+        GramClient.like(p, on);
+        if (on) likePop.put(p.id, System.currentTimeMillis());
+        Sounds.play(Sounds.TAP, on ? 1.4f : 1.1f, 0.3f);
+    }
+
+    /** the heart button's bounce after liking */
+    private float likeScale(String id) {
+        Long t0 = likePop.get(id);
+        if (t0 == null) return 1f;
+        float t = (System.currentTimeMillis() - t0) / 350f;
+        if (t >= 1f) return 1f;
+        return 1f + 0.4f * (float) Math.sin(t * Math.PI) * (1 - t * 0.5f);
+    }
+
+    private void heartBurst(G g, Post p, int y, int ph) {
+        if (!p.id.equals(heartPost)) return;
+        float t = (System.currentTimeMillis() - heartAt) / 800f;
+        if (t >= 1f) return;
+        float s = t < 0.2f ? t / 0.2f * 1.25f : t < 0.35f ? 1.25f - (t - 0.2f) / 0.15f * 0.25f : 1f;
+        int a = t > 0.7f ? Math.round((1 - (t - 0.7f) / 0.3f) * 255) : 255;
+        float sz = 56 * s;
+        float lift = t > 0.7f ? (t - 0.7f) / 0.3f * 18 : 0;
+        g.image(Ids.of("textures/ui/heart.png"), G.W / 2f - sz / 2, y + ph / 2f - sz / 2 - lift, sz, sz, 64, 64, (a << 24) | 0xFFFFFF);
+    }
+
+    private static String longAgo(long ts) {
+        long s = Math.max(0, (System.currentTimeMillis() - ts) / 1000);
+        if (s < 60) return "JUST NOW";
+        if (s < 3600) { long m = s / 60; return m + (m == 1 ? " MINUTE AGO" : " MINUTES AGO"); }
+        if (s < 86400) { long h = s / 3600; return h + (h == 1 ? " HOUR AGO" : " HOURS AGO"); }
+        long d = s / 86400;
+        return d + (d == 1 ? " DAY AGO" : " DAYS AGO");
+    }
+
+    private static String shortAgo(long ts) {
         long s = Math.max(0, (System.currentTimeMillis() - ts) / 1000);
         if (s < 60) return "now";
         if (s < 3600) return s / 60 + "m";
@@ -310,38 +479,128 @@ public final class GramApp extends BaseApp {
         return s / 86400 + "d";
     }
 
+    // ---- videos
+
+    /** the player for a post's video (downloading it first); only one plays at a time */
+    private Video.Player videoFor(Post p, boolean sound) {
+        wantVideo = p.id;
+        Path file = MediaClient.get(p.video);
+        if (file == null) return null;
+        if (player == null || !p.id.equals(playerFor)) {
+            stopVideo();
+            player = new Video.Player(file, true);
+            player.loop = true;
+            player.setMuted(!sound);
+            playerFor = p.id;
+            wantSound = sound;
+        }
+        if (sound != wantSound) { wantSound = sound; player.setMuted(!sound); }
+        player.update();
+        return player;
+    }
+
+    private void stopVideo() {
+        if (player != null) { player.close(); player = null; playerFor = null; }
+    }
+
+    // ---- reels
+
+    private void drawReels(G g) {
+        List<Post> reels = GramClient.reels();
+        g.fill(0, 0, G.W, G.H, 0xFF000000);
+        viewTop = 0;
+        viewBottom = G.H - 30;
+        contentHeight = 0;
+        int h = G.H - 30;
+        if (reels.isEmpty()) {
+            g.center("No reels yet", G.W / 2f, G.H / 2f - 10, 0xFFFFFFFF, 0.8f);
+            g.center("Record a video with the Camera and post it.", G.W / 2f, G.H / 2f + 4, 0xAAFFFFFF, 0.5f);
+        }
+        reel = Math.max(0, Math.min(Math.max(0, reels.size() - 1), reel));
+        float goal = reel * h - (reelDragging ? reelDrag : 0);
+        reelShown += (goal - reelShown) * (reelDragging ? 0.7f : 0.25f);
+        if (Math.abs(goal - reelShown) < 0.3f) reelShown = goal;
+        for (int i = 0; i < reels.size(); i++) {
+            float y = i * h - reelShown;
+            if (y > h || y < -h) continue;
+            Post p = reels.get(i);
+            boolean cur = i == reel && Math.abs(y) < h * 0.5f;
+            boolean drew = false;
+            if (cur) {
+                Video.Player pl = videoFor(p, true);
+                if (pl != null && pl.image() != null) { pl.draw(g, 0, y, G.W, h, true); drew = true; }
+            }
+            if (!drew) {
+                DynImage img = GramClient.image(p.id);
+                if (img != null) g.cover(img.id, 0, y, G.W, h, img.width(), img.height());
+                if (cur) spinner(g, G.W / 2, Math.round(y + h / 2f));
+            }
+            // a dark fade at the bottom for the name and caption; buttons up the right side
+            for (int k = 0; k < 40; k += 4) g.fill(0, Math.round(y + h - 40 + k), G.W, 4, ((int) (k * 3.5f) << 24));
+            int by = Math.round(y + h - 34);
+            face(g, p.by, p.name, 10, by, 16);
+            bold(g, p.name, 31, by + 4, 0xFFFFFFFF, 0.62f);
+            if (p.cap != null) g.text(g.ellipsize(p.cap, G.W - 60, 0.55f), 10, by + 21, 0xFFFFFFFF, 0.55f);
+            int rx = G.W - 18, ry = Math.round(y + h - 120);
+            float hs = 15 * likeScale(p.id);
+            g.image(Ids.of(p.liked ? "textures/ui/heart.png" : "textures/ui/heart_line.png"), rx - hs / 2, ry - hs / 2, hs, hs, 64, 64, p.liked ? RED : 0xFFFFFFFF);
+            g.center(String.valueOf(p.likes), rx, ry + 10, 0xFFFFFFFF, 0.45f);
+            hit(rx - 12, ry - 12, 24, 30, () -> like(p, !p.liked));
+            g.image(Ids.of("textures/ui/comment.png"), rx - 7, ry + 24, 14, 14, 64, 64, 0xFFFFFFFF);
+            g.center(String.valueOf(p.comments), rx, ry + 41, 0xFFFFFFFF, 0.45f);
+            hit(rx - 12, ry + 20, 24, 30, () -> openPost(p));
+            g.image(Ids.of("textures/ui/send.png"), rx - 7, ry + 56, 14, 14, 64, 64, 0xFFFFFFFF);
+            heartBurst(g, p, Math.round(y), h);
+            if (cur && player != null && player.ready) {
+                if (!player.playing()) {
+                    g.circle(G.W / 2, Math.round(y + h / 2f), 16, 0x66000000);
+                    MusicApp.playIcon(g, G.W / 2 + 2, Math.round(y + h / 2f), 8, 0xFFFFFFFF, true);
+                }
+                float f = player.durationMs() == 0 ? 0 : player.position() / (float) player.durationMs();
+                g.fill(0, Math.round(y + h - 1), Math.round(G.W * f), 1, 0xCCFFFFFF);
+            }
+        }
+        bold(g, "Reels", 12, App.STATUS + 5, 0xFFFFFFFF, 1.0f);
+    }
+
     // ---- one post, with its comments
 
     private void drawPost(G g) {
         Post p = GramClient.posts.getOrDefault(opened.id, opened);
         opened = p;
-        bar(g, "Post", "Back", this::back);
-        int top = App.STATUS + 24;
+        int top = App.STATUS + 22;
         viewTop = top;
         viewBottom = G.H - 30;
         int y = top - (int) scroll;
         g.clip(0, top, G.W, viewBottom - top);
-        y = drawPostCard(g, p, y, true);
+        y = drawPostCard(g, p, y, true, true, true);
         g.hline(0, y, G.W, Theme.line());
         y += 6;
-        if (p.all == null) g.center("Loading comments...", G.W / 2f, y + 6, Theme.sub(), 0.55f);
-        else if (p.all.isEmpty()) g.center("No comments yet", G.W / 2f, y + 6, Theme.sub(), 0.55f);
-        else for (String[] c : p.all) {
+        if (p.all == null) spinner(g, G.W / 2, y + 8);
+        else if (p.all.isEmpty()) {
+            g.center("No comments yet", G.W / 2f, y + 4, Theme.text(), 0.65f);
+            g.center("Start the conversation.", G.W / 2f, y + 15, Theme.sub(), 0.5f);
+        } else for (String[] c : p.all) {
             List<String> lines = g.wrap(c[1], G.W - 44, 0.55f);
             if (visible(y, 12 + lines.size() * 9)) {
-                face(g, c[2], c[0], 8, y, 14);
-                g.text(c[0], 28, y, Theme.text(), 0.55f);
-                for (int i = 0; i < lines.size(); i++) g.text(lines.get(i), 28, y + 9 + i * 9, Theme.text(), 0.55f);
+                face(g, c[2], c[0], 9, y, 15);
+                bold(g, c[0], 30, y, Theme.text(), 0.55f);
+                for (int i = 0; i < lines.size(); i++) g.text(lines.get(i), 30, y + 9 + i * 9, Theme.text(), 0.55f);
             }
             y += 14 + lines.size() * 9;
         }
         contentHeight = y + (int) scroll - top + 10;
         g.unclip();
+        g.fill(0, 0, G.W, top, Theme.bg());
+        g.text("<", 8, App.STATUS + 4, Theme.text(), 1.1f);
+        hit(0, App.STATUS, 30, 20, this::back);
+        g.center(p.video != null ? "Reel" : "Post", G.W / 2f, App.STATUS + 6, Theme.text(), 0.75f);
         g.fill(0, G.H - 30, G.W, 30, Theme.bg());
         g.hline(0, G.H - 30, G.W, Theme.line());
-        comment.render(g, 8, G.H - 25, G.W - 50, 18, 0.65f);
-        g.right("Post", G.W - 10, G.H - 20, comment.text.isBlank() ? 0x880095F6 : 0xFF0095F6, 0.65f);
-        hit(G.W - 40, G.H - 30, 40, 30, () -> comment.onSubmit.accept(comment.text.trim()));
+        face(g, me(), "", 8, G.H - 23, 15);
+        comment.render(g, 28, G.H - 25, G.W - 66, 18, 0.62f);
+        g.right("Post", G.W - 10, G.H - 20, comment.text.isBlank() ? 0x880095F6 : BLUE, 0.65f);
+        hit(G.W - 36, G.H - 30, 36, 30, () -> comment.onSubmit.accept(comment.text.trim()));
     }
 
     // ---- profiles
@@ -352,122 +611,202 @@ public final class GramApp extends BaseApp {
         int top = App.STATUS + 22;
         viewTop = top;
         viewBottom = G.H - 30;
-        g.fill(0, 0, G.W, top, Theme.bg());
-        if (!mine) { g.text("<", 8, App.STATUS + 4, Theme.text(), 1.1f); hit(0, App.STATUS, 30, 20, this::back); }
-        g.center(pr == null ? "" : pr.name, G.W / 2f, App.STATUS + 6, Theme.text(), 0.8f);
-        if (pr == null) { g.center("Loading...", G.W / 2f, top + 40, Theme.sub(), 0.6f); return; }
+        if (pr == null) {
+            g.fill(0, 0, G.W, top, Theme.bg());
+            spinner(g, G.W / 2, top + 40);
+            return;
+        }
         int y = top + 6 - (int) scroll;
         g.clip(0, top, G.W, viewBottom - top);
-        face(g, pr.uuid, pr.name, 12, y, 44);
+        ringedFace(g, pr.uuid, pr.name, 14, y + 2, 44);
         int sx = 70, cw = (G.W - 76) / 3;
-        stat(g, sx, y + 10, cw, pr.posts.size(), "posts");
-        stat(g, sx + cw, y + 10, cw, pr.followers, "followers");
-        stat(g, sx + cw * 2, y + 10, cw, pr.following, "following");
-        y += 50;
-        g.text(pr.name, 12, y, Theme.text(), 0.65f);
-        if (pr.followsYou && !mine) g.text("Follows you", 12 + Math.round(g.width(pr.name, 0.65f, false)) + 6, y + 1, Theme.sub(), 0.5f);
-        y += 12;
-        if (!mine) {
+        stat(g, sx, y + 12, cw, pr.posts.size(), "posts");
+        stat(g, sx + cw, y + 12, cw, pr.followers, "followers");
+        stat(g, sx + cw * 2, y + 12, cw, pr.following, "following");
+        y += 54;
+        bold(g, pr.name, 12, y, Theme.text(), 0.62f);
+        y += 10;
+        if (pr.followsYou && !mine) { g.text("Follows you", 12, y, Theme.sub(), 0.5f); y += 9; }
+        y += 4;
+        int bw = (G.W - 30) / 2;
+        if (mine) {
+            button(g, "Edit profile", 12, y, bw, 16, Theme.field(), Theme.text(), () -> Phone.get().open("settings"));
+            button(g, "Share profile", 18 + bw, y, bw, 16, Theme.field(), Theme.text(), () -> {});
+        } else {
             boolean f = pr.isFollowing;
-            button(g, f ? "Following" : "Follow", 12, y, G.W - 24, 16, f ? Theme.field() : 0xFF0095F6, f ? Theme.text() : 0xFFFFFFFF, () -> {
+            button(g, f ? "Following" : "Follow", 12, y, bw, 16, f ? Theme.field() : BLUE, f ? Theme.text() : 0xFFFFFFFF, () -> {
                 GramClient.follow(pr.uuid, !pr.isFollowing);
                 Sounds.play(Sounds.TAP, 1.2f, 0.3f);
             });
-            y += 22;
-        } else y += 4;
-        g.hline(0, y, G.W, Theme.line());
-        g.image(Ids.of("textures/ui/grid.png"), G.W / 2f - 5, y + 4, 10, 10, 64, 64, Theme.text());
-        y += 18;
-        int cell = (G.W - 2) / 3;
-        for (int i = 0; i < pr.posts.size(); i++) {
-            Post p = pr.posts.get(i);
-            int x = (i % 3) * (cell + 1), cy = y + (i / 3) * (cell + 1);
-            if (visible(cy, cell)) {
+            button(g, "Message", 18 + bw, y, bw, 16, Theme.field(), Theme.text(), () -> {
+                Phone.get().open("messages");
+                MessagesApp.INSTANCE.openThread(pr.uuid);
+            });
+        }
+        y += 24;
+        int half = G.W / 2;
+        g.image(Ids.of("textures/ui/grid.png"), half / 2f - 5, y + 3, 10, 10, 64, 64, profileReels ? Theme.sub() : Theme.text());
+        g.image(Ids.of("textures/ui/reels.png"), half + half / 2f - 5, y + 3, 10, 10, 64, 64, profileReels ? Theme.text() : Theme.sub());
+        hit(0, Math.max(y, top), half, 16, () -> profileReels = false);
+        hit(half, Math.max(y, top), half, 16, () -> profileReels = true);
+        underline += ((profileReels ? 1f : 0f) - underline) * 0.3f;
+        g.fill(Math.round(underline * half), y + 15, half, 1, Theme.text());
+        y += 17;
+        List<Post> posts = profileReels ? pr.posts.stream().filter(p -> p.video != null).toList() : pr.posts;
+        int cols = 3, cell = (G.W - 2) / cols;
+        int ch = profileReels ? Math.round(cell * 16 / 9f) : cell;
+        for (int i = 0; i < posts.size(); i++) {
+            Post p = posts.get(i);
+            int x = (i % cols) * (cell + 1), cy = y + (i / cols) * (ch + 1);
+            if (visible(cy, ch)) {
                 DynImage img = GramClient.image(p.id);
-                if (img != null) g.cover(img.id, x, cy, cell, cell, img.width(), img.height());
-                else g.fill(x, cy, cell, cell, Theme.bg2());
-                hit(x, Math.max(cy, viewTop), cell, cell, () -> openPost(p));
+                if (img != null) g.cover(img.id, x, cy, cell, ch, img.width(), img.height());
+                else g.fill(x, cy, cell, ch, Theme.bg2());
+                if (p.video != null) g.image(Ids.of("textures/ui/reels.png"), x + cell - 11, cy + 3, 8, 8, 64, 64, 0xFFFFFFFF);
+                hit(x, Math.max(cy, viewTop), cell, ch, () -> openPost(p));
             }
         }
-        if (pr.posts.isEmpty()) g.center("No posts yet", G.W / 2f, y + 20, Theme.sub(), 0.6f);
-        y += ((pr.posts.size() + 2) / 3) * (cell + 1);
+        if (posts.isEmpty()) {
+            g.center(profileReels ? "No reels yet" : "No posts yet", G.W / 2f, y + 20, Theme.text(), 0.7f);
+            if (mine && !profileReels) button(g, "Share your first photo", G.W / 2 - 50, y + 36, 100, 16, BLUE, 0xFFFFFFFF, () -> tab(View.PICK));
+        }
+        y += ((posts.size() + cols - 1) / cols) * (ch + 1);
         contentHeight = y + (int) scroll - top + 10;
         g.unclip();
+        g.fill(0, 0, G.W, top, Theme.bg());
+        if (!mine) { g.text("<", 8, App.STATUS + 4, Theme.text(), 1.1f); hit(0, App.STATUS, 30, 20, this::back); }
+        bold(g, pr.name, mine ? 12 : 26, App.STATUS + 6, Theme.text(), 0.8f);
     }
 
     private static void stat(G g, int x, int y, int w, int n, String label) {
-        g.center(String.valueOf(n), x + w / 2f, y, Theme.text(), 0.8f);
+        float nw = g.width(String.valueOf(n), 0.8f, false);
+        bold(g, String.valueOf(n), x + w / 2f - nw / 2, y, Theme.text(), 0.8f);
         g.center(label, x + w / 2f, y + 10, Theme.text(), 0.45f);
     }
 
-    // ---- search
+    // ---- explore + search
 
-    private void drawSearch(G g) {
+    private void drawExplore(G g) {
         int top = App.STATUS + 28;
-        searchField.render(g, 10, App.STATUS + 4, G.W - 20, 18, 0.7f);
         viewTop = top;
         viewBottom = G.H - 30;
-        int y = top + 4;
-        if (GramClient.searchResults.isEmpty())
-            g.center(searchField.text.isBlank() ? "Find people by name" : "Press Enter to search", G.W / 2f, y + 30, Theme.sub(), 0.6f);
-        for (String[] u : GramClient.searchResults) {
-            face(g, u[0], u[1], 12, y, 22);
-            g.text(u[1], 42, y + 7, Theme.text(), 0.75f);
-            hit(0, y - 2, G.W, 26, () -> openProfile(u[0]));
-            y += 28;
+        if (searchField.focused || !GramClient.searchResults.isEmpty()) {
+            int y = top + 4;
+            if (GramClient.searchResults.isEmpty())
+                g.center(searchField.text.isBlank() ? "Find people by name" : "Press Enter to search", G.W / 2f, y + 30, Theme.sub(), 0.6f);
+            for (String[] u : GramClient.searchResults) {
+                ringedFace(g, u[0], u[1], 12, y, 24);
+                bold(g, u[1], 44, y + 8, Theme.text(), 0.7f);
+                hit(0, y - 2, G.W, 28, () -> openProfile(u[0]));
+                y += 30;
+            }
+        } else {
+            // the explore grid: everyone's posts, with a big tile every few rows like Instagram's
+            List<Post> all = GramClient.everyone;
+            int cell = (G.W - 2) / 3;
+            int y = top - (int) scroll;
+            g.clip(0, top, G.W, viewBottom - top);
+            int i = 0, row = 0;
+            while (i < all.size()) {
+                if (row % 3 == 1) {
+                    drawTile(g, all, i, 0, y, cell, cell);
+                    drawTile(g, all, i + 1, 0, y + cell + 1, cell, cell);
+                    drawTile(g, all, i + 2, cell + 1, y, cell * 2 + 1, cell * 2 + 1);
+                    y += cell * 2 + 2;
+                } else {
+                    for (int c = 0; c < 3; c++) drawTile(g, all, i + c, c * (cell + 1), y, cell, cell);
+                    y += cell + 1;
+                }
+                i += 3;
+                row++;
+            }
+            if (all.isEmpty()) g.center("Nothing to explore yet", G.W / 2f, top + 40, Theme.sub(), 0.6f);
+            contentHeight = y + (int) scroll - top + 10;
+            g.unclip();
         }
+        g.fill(0, 0, G.W, top, Theme.bg());
+        searchField.render(g, 10, App.STATUS + 4, G.W - 20, 18, 0.7f);
+    }
+
+    private void drawTile(G g, List<Post> all, int i, int x, int y, int w, int h) {
+        if (i >= all.size() || !visible(y, h)) return;
+        Post p = all.get(i);
+        DynImage img = GramClient.image(p.id);
+        if (img != null) g.cover(img.id, x, y, w, h, img.width(), img.height());
+        else g.fill(x, y, w, h, Theme.bg2());
+        if (p.video != null) g.image(Ids.of("textures/ui/reels.png"), x + w - 11, y + 3, 8, 8, 64, 64, 0xFFFFFFFF);
+        hit(x, Math.max(y, viewTop), w, h, () -> openPost(p));
     }
 
     // ---- posting
 
     private void drawPick(G g) {
-        bar(g, asStory ? "Add to Story" : "New Post", "Cancel", () -> view = View.FEED);
-        List<Path> photos = Photos.images();
-        int top = App.STATUS + 24;
+        List<Path> photos = Photos.list();
+        int top = App.STATUS + 22;
         viewTop = top;
         viewBottom = G.H;
         if (photos.isEmpty()) {
-            g.center("No photos yet", G.W / 2f, top + 40, Theme.sub(), 0.7f);
-            button(g, "Open Camera", G.W / 2 - 40, top + 56, 80, 18, 0xFF0095F6, 0xFFFFFFFF, () -> Phone.get().open("camera"));
-            return;
+            g.center("No photos or videos yet", G.W / 2f, top + 40, Theme.sub(), 0.7f);
+            button(g, "Open Camera", G.W / 2 - 40, top + 56, 80, 18, BLUE, 0xFFFFFFFF, () -> Phone.get().open("camera"));
+        } else {
+            int cell = (G.W - 3) / 4;
+            int y = top - (int) scroll;
+            g.clip(0, top, G.W, G.H - top);
+            for (int i = 0; i < photos.size(); i++) {
+                Path p = photos.get(i);
+                int x = (i % 4) * (cell + 1), cy = y + (i / 4) * (cell + 1);
+                if (!visible(cy, cell)) continue;
+                DynImage img = Images.file(p, 128);
+                if (img != null) g.cover(img.id, x, cy, cell, cell, img.width(), img.height());
+                else g.fill(x, cy, cell, cell, Theme.bg2());
+                if (Video.isVideo(p)) {
+                    long ms = Video.durationMs(p);
+                    g.right(ms / 60000 + ":" + String.format("%02d", (ms / 1000) % 60), x + cell - 3, cy + cell - 9, 0xFFFFFFFF, 0.45f);
+                }
+                hit(x, Math.max(cy, top), cell, cell, () -> { picked = p; caption.text = ""; view = View.CAPTION; });
+            }
+            contentHeight = ((photos.size() + 3) / 4) * (cell + 1) + 10;
+            g.unclip();
         }
-        int cell = (G.W - 2) / 3;
-        int y = top - (int) scroll;
-        g.clip(0, top, G.W, G.H - top);
-        for (int i = 0; i < photos.size(); i++) {
-            Path p = photos.get(i);
-            int x = (i % 3) * (cell + 1), cy = y + (i / 3) * (cell + 1);
-            if (!visible(cy, cell)) continue;
-            DynImage img = Images.file(p, 128);
-            if (img != null) g.cover(img.id, x, cy, cell, cell, img.width(), img.height());
-            else g.fill(x, cy, cell, cell, Theme.bg2());
-            hit(x, Math.max(cy, top), cell, cell, () -> { picked = p; caption.text = ""; view = View.CAPTION; });
-        }
-        contentHeight = ((photos.size() + 2) / 3) * (cell + 1) + 10;
-        g.unclip();
+        g.fill(0, 0, G.W, top, Theme.bg());
+        g.text("×", 10, App.STATUS + 3, Theme.text(), 1.2f);
+        hit(0, App.STATUS, 30, 22, () -> tab(View.FEED));
+        g.center(asStory ? "Add to story" : "New post", G.W / 2f, App.STATUS + 6, Theme.text(), 0.75f);
     }
 
     private void drawCaption(G g) {
-        bar(g, asStory ? "Your Story" : "New Post", "Back", () -> view = View.PICK);
-        int top = App.STATUS + 28;
-        DynImage img = picked == null ? null : Images.file(picked, 720);
-        int size = 70;
-        if (img != null) g.cover(img.id, 10, top, size, size, img.width(), img.height());
-        if (!asStory) caption.render(g, 88, top, G.W - 98, 18, 0.65f);
-        else g.text("Shows for 24 hours", 88, top + 4, Theme.sub(), 0.6f);
-        // post / story switch
-        int sy = top + size + 12;
-        g.text("Post to your story instead", 10, sy + 3, Theme.text(), 0.65f);
-        g.round(G.W - 36, sy, 26, 14, 7, asStory ? 0xFF34C759 : Theme.line());
-        g.circle(asStory ? G.W - 17 : G.W - 29, sy + 7, 6, 0xFFFFFFFF);
-        hit(0, sy - 4, G.W, 22, () -> asStory = !asStory);
-        button(g, "Share", 10, G.H - 40, G.W - 20, 22, 0xFF0095F6, 0xFFFFFFFF, () -> {
+        int top = App.STATUS + 26;
+        int size = G.W - 40;
+        if (picked != null && Video.isVideo(picked)) {
+            if (preview == null || !preview.path.equals(picked)) { if (preview != null) preview.close(); preview = new Video.Player(picked, false); preview.loop = true; }
+            preview.update();
+            g.fill(20, top, size, size, 0xFF000000);
+            preview.draw(g, 20, top, size, size, true);
+        } else {
+            DynImage img = picked == null ? null : Images.file(picked, 720);
+            if (img != null) g.cover(img.id, 20, top, size, size, img.width(), img.height());
+        }
+        int y = top + size + 8;
+        if (!asStory) caption.render(g, 12, y, G.W - 24, 18, 0.65f);
+        else g.text("Your story shows for 24 hours.", 12, y + 4, Theme.sub(), 0.6f);
+        y += 24;
+        g.hline(12, y, G.W - 24, Theme.line());
+        g.text("Share to your story instead", 12, y + 7, Theme.text(), 0.62f);
+        storySw += ((asStory ? 1f : 0f) - storySw) * 0.3f;
+        g.round(G.W - 38, y + 4, 26, 14, 7, storySw > 0.5f ? 0xFF34C759 : Theme.line());
+        g.circle(Math.round(G.W - 31 + 12 * storySw), y + 11, 6, 0xFFFFFFFF);
+        hit(0, y, G.W, 22, () -> asStory = !asStory);
+        button(g, "Share", 12, G.H - 34, G.W - 24, 20, BLUE, 0xFFFFFFFF, () -> {
             if (picked == null) return;
             GramClient.post(picked, caption.text.trim(), asStory);
             caption.focused = false;
-            view = View.FEED;
-            scroll = scrollTarget = 0;
+            tab(View.FEED);
+            Sounds.play(Sounds.SEND);
         });
+        g.fill(0, 0, G.W, App.STATUS + 22, Theme.bg());
+        g.text("<", 8, App.STATUS + 4, Theme.text(), 1.1f);
+        hit(0, App.STATUS, 30, 20, () -> view = View.PICK);
+        g.center(asStory ? "Your story" : "New post", G.W / 2f, App.STATUS + 6, Theme.text(), 0.75f);
     }
 
     // ---- stories
@@ -476,7 +815,7 @@ public final class GramApp extends BaseApp {
         if (s.items.isEmpty()) return;
         storyUser = s;
         storyIndex = 0;
-        storyAt = System.currentTimeMillis();
+        storyAt = storyOpenAt = System.currentTimeMillis();
         seenStories.add(s.uuid);
     }
 
@@ -484,24 +823,38 @@ public final class GramApp extends BaseApp {
         hits.clear();
         GramClient.StoryUser s = storyUser;
         long now = System.currentTimeMillis();
-        float t = (now - storyAt) / 5000f;
+        Post p = s.items.get(Math.min(storyIndex, s.items.size() - 1));
+        long len = p.video != null && p.vms > 0 ? p.vms : 5000;
+        float t = (now - storyAt) / (float) len;
         if (t >= 1f) {
             storyIndex++;
             storyAt = now;
             t = 0;
             if (storyIndex >= s.items.size()) { storyUser = null; return; }
+            p = s.items.get(storyIndex);
         }
-        Post p = s.items.get(storyIndex);
-        g.fill(0, 0, G.W, G.H, 0xFF000000);
+        // opens growing out of the middle
+        float open = Math.min(1f, (now - storyOpenAt) / 260f);
+        float e = 1 - (1 - open) * (1 - open) * (1 - open);
+        var pose = g.g.pose();
+        pose.pushMatrix();
+        float sc = 0.6f + 0.4f * e;
+        pose.translate(G.W / 2f, G.H / 2f);
+        pose.scale(sc, sc);
+        pose.translate(-G.W / 2f, -G.H / 2f);
+        g.fill(0, 0, G.W, G.H, ((int) (e * 255) << 24));
+        boolean drew = false;
+        if (p.video != null) {
+            Video.Player pl = videoFor(p, true);
+            if (pl != null && pl.image() != null) { pl.draw(g, 0, 0, G.W, G.H, false); drew = true; }
+        }
         DynImage img = GramClient.image(p.id);
-        if (img != null) {
+        if (!drew && img != null) {
             float k = Math.min((float) G.W / img.width(), (float) G.H / img.height());
             float w = img.width() * k, h = img.height() * k;
-            // a slow zoom while it shows
             float z = 1f + 0.04f * t;
             g.image(img.id, (G.W - w * z) / 2, (G.H - h * z) / 2, w * z, h * z, img.width(), img.height());
         }
-        // progress bars
         int n = s.items.size(), gap = 2, bw = (G.W - 16 - gap * (n - 1)) / n;
         for (int i = 0; i < n; i++) {
             int x = 8 + i * (bw + gap);
@@ -510,10 +863,11 @@ public final class GramApp extends BaseApp {
             if (f > 0) g.round(x, App.STATUS + 2, Math.max(1, Math.round(bw * f)), 2, 1, 0xFFFFFFFF);
         }
         face(g, s.uuid, s.name, 8, App.STATUS + 8, 16);
-        g.text(s.name + "  " + timeAgo(p.ts), 28, App.STATUS + 13, 0xFFFFFFFF, 0.6f);
-        g.right("×", G.W - 10, App.STATUS + 9, 0xFFFFFFFF, 1.1f);
+        bold(g, s.name, 28, App.STATUS + 9, 0xFFFFFFFF, 0.6f);
+        g.text(shortAgo(p.ts), 32 + g.width(s.name, 0.6f, false), App.STATUS + 9, 0xBBFFFFFF, 0.55f);
+        g.right("×", G.W - 10, App.STATUS + 8, 0xFFFFFFFF, 1.1f);
+        pose.popMatrix();
         hit(G.W - 26, App.STATUS + 4, 26, 22, () -> storyUser = null);
-        // tap the left third to go back, anywhere else to go on
         hit(0, App.STATUS + 26, G.W / 3, G.H, () -> { storyIndex = Math.max(0, storyIndex - 1); storyAt = System.currentTimeMillis(); });
         hit(G.W / 3, App.STATUS + 26, G.W - G.W / 3, G.H, () -> {
             storyIndex++;
@@ -529,13 +883,63 @@ public final class GramApp extends BaseApp {
         if (view == View.POST) comment.click(x, y);
         if (view == View.CAPTION && !asStory) caption.click(x, y);
         if (view == View.SEARCH) searchField.click(x, y);
+        if (view == View.REELS && storyUser == null && y < G.H - 30) { reelDragging = true; reelPressY = y; reelDrag = 0; }
         return super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, double dx, double dy) {
+        if (reelDragging) {
+            reelDrag = (float) (y - reelPressY);
+            super.mouseDragged(x, y, 0, 0);
+            return true;
+        }
+        return super.mouseDragged(x, y, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (reelDragging) {
+            reelDragging = false;
+            float d = reelDrag;
+            reelDrag = 0;
+            if (Math.abs(d) > 40) {
+                int n = GramClient.reels().size();
+                reel = Math.max(0, Math.min(n - 1, reel + (d < 0 ? 1 : -1)));
+                cancelPress();
+                return true;
+            }
+            if (Math.abs(d) < 5 && player != null) {
+                // a tap that isn't on a button: pause / play (double tap: like)
+                boolean onButton = false;
+                for (Hit h : hits) if (h.w() < G.W && G.in(x, y, h.x(), h.y(), h.w(), h.h())) onButton = true;
+                if (!onButton) {
+                    long now = System.currentTimeMillis();
+                    List<Post> reels = GramClient.reels();
+                    if (now - lastTap < 320 && reel < reels.size()) {
+                        Post p = reels.get(reel);
+                        if (!p.liked) like(p, true);
+                        heartPost = p.id;
+                        heartAt = now;
+                        lastTap = 0;
+                    } else { lastTap = now; player.toggle(); }
+                    cancelPress();
+                    return true;
+                }
+            }
+        }
+        return super.mouseReleased(x, y, button);
     }
 
     @Override
     public boolean keyPressed(int key, int mods) {
         if (comment.key(key, mods) || caption.key(key, mods)) return true;
         if (searchField.key(key, mods)) return true;
+        if (view == View.REELS) {
+            int n = GramClient.reels().size();
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN) { reel = Math.min(Math.max(0, n - 1), reel + 1); return true; }
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_UP) { reel = Math.max(0, reel - 1); return true; }
+        }
         return false;
     }
 
@@ -545,11 +949,15 @@ public final class GramApp extends BaseApp {
     }
 
     // test hooks
-    public void testFeed() { view = View.FEED; storyUser = null; }
+    public void testFeed() { view = View.FEED; storyUser = null; tabAt = 0; }
 
-    public void testProfile(String uuid) { openProfile(uuid); }
+    public void testProfile(String uuid) { openProfile(uuid); tabAt = 0; }
 
     public void testStory() { if (!GramClient.stories.isEmpty()) openStory(GramClient.stories.get(0)); }
 
     public void testPost(Post p) { opened = p; view = View.POST; }
+
+    public void testReels() { view = View.REELS; tabAt = 0; reel = 0; }
+
+    public void testExplore() { view = View.SEARCH; tabAt = 0; }
 }

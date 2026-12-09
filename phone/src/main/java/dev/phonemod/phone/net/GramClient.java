@@ -19,6 +19,9 @@ public final class GramClient {
         public long ts;
         public boolean story, liked;
         public int likes, comments;
+        /** a video post: its media id and length */
+        public String video;
+        public long vms;
         public List<String[]> last = new ArrayList<>();     // name, text
         public List<String[]> all;                          // name, text, by (when opened)
     }
@@ -91,8 +94,12 @@ public final class GramClient {
         JsonObject o = RelayClient.msg("g_search"); o.addProperty("q", q); send(o, null);
     }
 
-    /** posts a photo from the camera roll (or a story) */
+    /** uploading a video post: 0..1, or -1 when not */
+    public static float uploading = -1;
+
+    /** posts a photo or video from the camera roll (or a story) */
     public static void post(Path photo, String caption, boolean story) {
+        if (dev.phonemod.phone.media.Video.isVideo(photo)) { postVideo(photo, caption, story); return; }
         Images.WORKER.submit(() -> {
             try {
                 byte[] jpg = Images.jpeg(Images.fit(Images.decode(Files.readAllBytes(photo)), 720), 0.85f);
@@ -100,12 +107,42 @@ public final class GramClient {
                     JsonObject o = RelayClient.msg("g_post");
                     o.addProperty("cap", caption == null ? "" : caption);
                     o.addProperty("story", story);
-                    if (!send(o, jpg)) Phone.get().notify("Gram", "Not posted: no connection", null, "gram", null);
+                    if (!send(o, jpg)) Phone.get().notify("Instacraft", "Not posted: no connection", null, "gram", null);
                 });
             } catch (Exception e) {
                 System.err.println("[phone] gram post failed: " + e);
             }
         });
+    }
+
+    private static void postVideo(Path video, String caption, boolean story) {
+        uploading = 0.05f;
+        Images.WORKER.submit(() -> {
+            try {
+                byte[] jpg = Images.jpeg(Images.fit(Images.decode(dev.phonemod.phone.media.Video.poster(video)), 720), 0.85f);
+                long ms = dev.phonemod.phone.media.Video.readDuration(video);
+                Minecraft.getInstance().execute(() -> MediaClient.upload(video, (id, err) -> {
+                    uploading = -1;
+                    if (id == null) { Phone.get().notify("Instacraft", "Not posted: " + (err == null ? "no connection" : err), null, "gram", null); return; }
+                    JsonObject o = RelayClient.msg("g_post");
+                    o.addProperty("cap", caption == null ? "" : caption);
+                    o.addProperty("story", story);
+                    o.addProperty("video", id);
+                    o.addProperty("vms", ms);
+                    send(o, jpg);
+                }));
+            } catch (Exception e) {
+                uploading = -1;
+                System.err.println("[phone] video post failed: " + e);
+            }
+        });
+    }
+
+    /** every video post anyone made (newest first), for Reels */
+    public static List<Post> reels() {
+        List<Post> out = new ArrayList<>();
+        for (Post p : everyone) if (p.video != null) out.add(p);
+        return out;
     }
 
     /** a post's picture (asks the relay for it the first time) */
@@ -166,7 +203,7 @@ public final class GramClient {
             case "g_posted" -> {
                 Post p = post(j.getAsJsonObject("post"));
                 justPosted = true;
-                Phone.get().notify("Gram", p.story ? "Added to your story" : "Your post is up", null, "gram", null);
+                Phone.get().notify("Instacraft", p.story ? "Added to your story" : "Your post is up", null, "gram", null);
                 refresh();
             }
             case "g_img" -> {
@@ -198,7 +235,7 @@ public final class GramClient {
                 };
                 UUID u = null;
                 try { u = UUID.fromString(str(j, "from")); } catch (Exception ignored) {}
-                Phone.get().notify("Gram", body, u, "gram", () -> Phone.get().open("gram"));
+                Phone.get().notify("Instacraft", body, u, "gram", () -> Phone.get().open("gram"));
             }
             default -> {}
         }
@@ -215,6 +252,8 @@ public final class GramClient {
         p.likes = o.get("likes").getAsInt();
         p.liked = o.get("liked").getAsBoolean();
         p.comments = o.get("comments").getAsInt();
+        p.video = str(o, "video");
+        p.vms = o.has("vms") ? o.get("vms").getAsLong() : 0;
         if (o.has("last")) for (JsonElement e : o.getAsJsonArray("last")) {
             JsonObject c = e.getAsJsonObject();
             p.last.add(new String[]{str(c, "name"), str(c, "text")});

@@ -44,6 +44,8 @@ final class Conn {
     private final java.util.concurrent.Semaphore pending = new java.util.concurrent.Semaphore(0);
 
     /** queues a frame; voice and control first, and only the newest video frame is kept */
+    final java.util.Map<String, Media.Upload> uploads = new java.util.HashMap<>();
+
     void send(JsonObject json, byte[] data) {
         if (json.has("t") && json.get("t").getAsString().equals("v")) {
             video.offer(new Out(json, data));
@@ -207,6 +209,8 @@ final class Conn {
                 case "read" -> onRead(f);
                 case "set_avatar" -> onSetAvatar(f);
                 case "get_avatar" -> onGetAvatar(f);
+                case "up" -> relay.media.onUp(this, f);
+                case "media_get" -> relay.media.onGet(this, f);
                 case "g_post", "g_feed", "g_img", "g_like", "g_comment", "g_post_get", "g_delete", "g_follow", "g_profile",
                      "g_stories", "g_search" -> relay.gram.handle(this, f);
                 default -> {}
@@ -338,6 +342,10 @@ final class Conn {
         m.addProperty("img", f.data().length > 0);
         if (f.json().has("voice")) m.addProperty("voice", f.json().get("voice").getAsInt());
         // group chats, replies and tapbacks ride along
+        if (f.str("video") != null && relay.media.exists(f.str("video"))) {
+            m.addProperty("video", f.str("video"));
+            if (f.json().has("vms")) m.addProperty("vms", f.json().get("vms").getAsLong());
+        }
         for (String k : new String[]{"group", "gname", "reply", "react", "emoji"}) {
             String v = f.str(k);
             if (v != null && v.length() <= 200) m.addProperty(k, v);

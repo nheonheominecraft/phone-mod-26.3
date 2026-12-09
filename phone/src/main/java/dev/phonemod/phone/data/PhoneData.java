@@ -34,6 +34,9 @@ public final class PhoneData {
         public String error;
         /** in a group chat: who sent it (null for 1:1 chats and mine) */
         public String from, fromName;
+        /** a video: its relay media id (the image is its first frame), and its length */
+        public String video;
+        public long videoMs;
         /** the message this one answers (its id), or null */
         public String replyTo;
         /** tapbacks: who (uuid, or "me") -> emoji */

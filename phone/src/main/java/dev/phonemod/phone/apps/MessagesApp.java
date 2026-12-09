@@ -112,7 +112,11 @@ public final class MessagesApp extends BaseApp {
     protected Object pageKey() { return view + ":" + thread; }
 
     @Override
+    public void onClose() { if (videoPlayer != null) { videoPlayer.close(); videoPlayer = null; } }
+
+    @Override
     public boolean back() {
+        if (viewingVideo != null) { closeVideo(); return true; }
         if (menuMsg != null) { menuMsg = null; return true; }
         if (replyTo != null && view == View.THREAD) { replyTo = null; return true; }
         if (groupMode && view == View.NEW) { groupMode = false; picked.clear(); return true; }
@@ -549,6 +553,16 @@ public final class MessagesApp extends BaseApp {
                     g.round(ix - 1, cy - 1, l.imgW + 2, l.imgH + 2, 6, Theme.line());
                     g.image(l.img.id, ix, cy, l.imgW, l.imgH, l.img.width(), l.img.height());
                     Path file = Photos.mediaDir().resolve(l.m.image);
+                    if (l.m.video != null || l.m.videoMs > 0) {
+                        // a video: play button and its length over the first frame
+                        g.circle(ix + l.imgW / 2, cy + l.imgH / 2, 11, 0x88000000);
+                        MusicApp.playIcon(g, ix + l.imgW / 2 + 1, cy + l.imgH / 2, 5, 0xFFFFFFFF, true);
+                        String len = l.m.videoMs / 60000 + ":" + String.format("%02d", (l.m.videoMs / 1000) % 60);
+                        g.right(len, ix + l.imgW - 4, cy + l.imgH - 9, 0xFFFFFFFF, 0.5f);
+                        if (l.m.video == null) g.text("Sending...", ix + 4, cy + l.imgH - 9, 0xFFFFFFFF, 0.5f);
+                        final PhoneData.Message vm = l.m;
+                        hit(ix, Math.max(cy, top), l.imgW, l.imgH, () -> { if (vm.video != null) { viewingVideo = vm.video; viewing = null; view = View.IMAGE; } });
+                    } else
                     hit(ix, Math.max(cy, top), l.imgW, l.imgH, () -> { viewing = file; view = View.IMAGE; });
                 } else {
                     g.round(ix, cy, l.imgW, l.imgH, 6, Theme.bg2());
@@ -870,9 +884,9 @@ public final class MessagesApp extends BaseApp {
         hits.clear();
         hit(0, 0, G.W, top, () -> view = View.THREAD);
         g.round(0, top, G.W, G.H - top + 20, 14, Theme.bg2());
-        g.text("Send a photo", 12, top + 10, Theme.text(), 0.85f);
-        g.text("Take pictures with the Camera app", 12, top + 21, Theme.sub(), 0.55f);
-        List<Path> photos = Photos.images();
+        g.text("Send a photo or video", 12, top + 10, Theme.text(), 0.85f);
+        g.text("Take them with the Camera app", 12, top + 21, Theme.sub(), 0.55f);
+        List<Path> photos = Photos.list();
         int cell = (G.W - 8) / 4;
         int gy = top + 34;
         int maxScroll = Math.max(0, ((photos.size() + 3) / 4) * cell - (G.H - gy - 10));
@@ -886,8 +900,14 @@ public final class MessagesApp extends BaseApp {
             if (img != null) g.cover(img.id, x + 1, y + 1, cell - 2, cell - 2, img.width(), img.height());
             else g.fill(x + 1, y + 1, cell - 2, cell - 2, Theme.line());
             Path p = photos.get(i);
+            boolean vid = dev.phonemod.phone.media.Video.isVideo(p);
+            if (vid) {
+                long vms = dev.phonemod.phone.media.Video.durationMs(p);
+                g.fill(x + 1, y + cell - 11, cell - 2, 10, 0x55000000);
+                g.right(vms / 60000 + ":" + String.format("%02d", (vms / 1000) % 60), x + cell - 3, y + cell - 9, 0xFFFFFFFF, 0.45f);
+            }
             hit(x, Math.max(y, gy), cell, cell, () -> {
-                Net.sendPhoto(thread, p);
+                if (vid) Net.sendVideo(thread, p); else Net.sendPhoto(thread, p);
                 dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.SEND);
                 view = View.THREAD;
                 scrollToEndNext = true;
@@ -914,7 +934,60 @@ public final class MessagesApp extends BaseApp {
         return super.mouseScrolled(x, y, amount);
     }
 
+    /** a video message being watched (its media id), and its player */
+    private String viewingVideo;
+    private dev.phonemod.phone.media.Video.Player videoPlayer;
+
+    private void drawVideo(G g) {
+        g.fill(0, 0, G.W, G.H, 0xFF000000);
+        Path file = dev.phonemod.phone.net.MediaClient.get(viewingVideo);
+        if (file == null) {
+            if (dev.phonemod.phone.net.MediaClient.gone(viewingVideo)) g.center("This video is no longer available", G.W / 2f, G.H / 2f, 0xFFAAAAAA, 0.6f);
+            else {
+                // downloading: a ring filling up
+                float f = dev.phonemod.phone.net.MediaClient.progress(viewingVideo);
+                g.center("Loading video... " + Math.round(f * 100) + "%", G.W / 2f, G.H / 2f, 0xFFFFFFFF, 0.65f);
+                g.round(G.W / 2 - 40, G.H / 2 + 12, 80, 3, 2, 0x44FFFFFF);
+                g.round(G.W / 2 - 40, G.H / 2 + 12, Math.max(3, Math.round(80 * f)), 3, 2, 0xFFFFFFFF);
+            }
+        } else {
+            if (videoPlayer == null || !videoPlayer.path.equals(file)) {
+                if (videoPlayer != null) videoPlayer.close();
+                videoPlayer = new dev.phonemod.phone.media.Video.Player(file);
+            }
+            videoPlayer.update();
+            videoPlayer.draw(g, 0, App.STATUS + 20, G.W, G.H - App.STATUS - 70, false);
+            if (videoPlayer.ready) {
+                float f = videoPlayer.durationMs() == 0 ? 0 : videoPlayer.position() / (float) videoPlayer.durationMs();
+                g.round(14, G.H - 40, G.W - 28, 3, 2, 0x55FFFFFF);
+                g.round(14, G.H - 40, Math.max(3, Math.round((G.W - 28) * f)), 3, 2, 0xFFFFFFFF);
+                if (!videoPlayer.playing()) {
+                    g.circle(G.W / 2, G.H / 2, 18, 0x88000000);
+                    MusicApp.playIcon(g, G.W / 2 + 2, G.H / 2, 9, 0xFFFFFFFF, true);
+                }
+            }
+        }
+        g.text("< Done", 10, App.STATUS + 4, 0xFFFFFFFF, 0.8f);
+        hit(0, 0, G.W, G.H, () -> { if (videoPlayer != null) videoPlayer.toggle(); });
+        hit(0, App.STATUS, 70, 18, this::closeVideo);
+        if (file != null) button(g, "Save to Photos", G.W / 2 - 45, G.H - 30, 90, 16, 0x44FFFFFF, 0xFFFFFFFF, () -> {
+            try {
+                String base = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
+                java.nio.file.Files.copy(file, Photos.dir().resolve(base + ".pvid"));
+                Photos.refresh();
+                Phone.get().notify("Photos", "Video saved", null, "photos", null);
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void closeVideo() {
+        if (videoPlayer != null) { videoPlayer.close(); videoPlayer = null; }
+        viewingVideo = null;
+        view = View.THREAD;
+    }
+
     private void drawImage(G g) {
+        if (viewingVideo != null) { drawVideo(g); return; }
         g.fill(0, 0, G.W, G.H, 0xFF000000);
         DynImage img = viewing == null ? null : Images.file(viewing, 720);
         if (img != null) {

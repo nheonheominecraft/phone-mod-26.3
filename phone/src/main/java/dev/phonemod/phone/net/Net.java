@@ -112,6 +112,7 @@ public final class Net {
             }
             case "avatar" -> dev.phonemod.phone.media.Avatars.received(f.str("uuid"), f.json().get("av").getAsLong(), f.data());
             case "avatar_ok" -> dev.phonemod.phone.media.Avatars.mineSaved(f.json().get("av").getAsLong());
+            case "up_ok", "media" -> MediaClient.handle(f.json(), f.data(), f.type());
             case "g_feed", "g_stories", "g_profile", "g_post", "g_posted", "g_img", "g_search", "g_note" -> GramClient.handle(f.json(), f.data(), f.type());
             default -> {}
         }
@@ -187,6 +188,10 @@ public final class Net {
                 try { Files.write(Photos.mediaDir().resolve(file), bytes); } catch (Exception ignored) {}
             });
         } else if (f.data().length > 0) {
+            if (f.str("video") != null) {
+                m.video = f.str("video");
+                m.videoMs = f.json().has("vms") ? f.json().get("vms").getAsLong() : 0;
+            }
             String file = m.id.replaceAll("[^a-zA-Z0-9-]", "") + ".jpg";
             m.image = file;
             byte[] bytes = f.data();
@@ -315,6 +320,39 @@ public final class Net {
         });
     }
 
+    /** send a video from the camera roll: uploaded in pieces first, then the message (with its first frame) */
+    public static void sendVideo(String to, Path video) {
+        Images.WORKER.submit(() -> {
+            try {
+                byte[] jpg = Images.jpeg(Images.fit(Images.decode(dev.phonemod.phone.media.Video.poster(video)), 480), 0.82f);
+                long ms = dev.phonemod.phone.media.Video.readDuration(video);
+                net.minecraft.client.Minecraft.getInstance().execute(() -> {
+                    PhoneData.Message m = newMine(to);
+                    String file = m.id + ".jpg";
+                    m.image = file;
+                    m.videoMs = ms;
+                    m.state = 0;
+                    Images.WORKER.submit(() -> {
+                        try { Files.write(Photos.mediaDir().resolve(file), jpg); } catch (Exception ignored) {}
+                    });
+                    PhoneData.get().save();
+                    MediaClient.upload(video, (id, err) -> {
+                        if (id == null) {
+                            m.state = 2;
+                            m.error = err == null ? "Not delivered" : err;
+                            PhoneData.get().save();
+                            return;
+                        }
+                        m.video = id;
+                        transmit(to, m, jpg);
+                    });
+                });
+            } catch (Exception e) {
+                System.err.println("[phone] could not send video: " + e);
+            }
+        });
+    }
+
     private static PhoneData.Message newMine(String to) {
         PhoneData.Message m = new PhoneData.Message();
         m.id = UUID.randomUUID().toString();
@@ -341,6 +379,7 @@ public final class Net {
         o.addProperty("text", m.text == null ? "" : m.text);
         if (m.voice != null) o.addProperty("voice", m.voiceMs);
         if (m.replyTo != null) o.addProperty("reply", m.replyTo);
+        if (m.video != null) { o.addProperty("video", m.video); o.addProperty("vms", m.videoMs); }
         if (!sendTo(to, o, image)) {
             m.state = 2;
             m.error = "Not delivered: no connection";

@@ -27,6 +27,7 @@ public final class RelayServer {
     public final Store store;
     final Map<String, Conn> online = new ConcurrentHashMap<>();
     public Gram gram;
+    public Media media;
     /** callId -> call */
     final Map<String, Call> calls = new ConcurrentHashMap<>();
     final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
@@ -76,6 +77,9 @@ public final class RelayServer {
                 gram-max-posts=100
                 gram-max-mb=500
                 gram-cooldown-seconds=15
+                # Videos (Messages and Instacraft): biggest single video, and space for all of them (MB)
+                max-video-mb=16
+                media-max-mb=2000
                 """.formatted(defaultPort));
             System.out.println("[relay] wrote default relay.properties");
         }
@@ -84,6 +88,7 @@ public final class RelayServer {
         maxImageBytes = Integer.parseInt(config.getProperty("max-image-kb", "1024").trim()) * 1024;
         Files.createDirectories(base.resolve("relay-data"));
         store = new Store(base.resolve("relay-data").resolve("data.json"));
+        media = new Media(this, base.resolve("relay-data"));
         gram = new Gram(this, base.resolve("relay-data"));
     }
 

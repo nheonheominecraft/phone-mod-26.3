@@ -242,6 +242,16 @@ public final class AutoTest {
         step("110_photos_video", mc -> { Phone.get().goHome(); Phone.get().open("photos"); }, null, 30, 0);
         step("111_video_playing", mc -> ((dev.phonemod.phone.apps.PhotosApp) Phone.get().app("photos")).openFirst(), null, 30, 0);
         step(null, mc -> { Phone.get().back(); Phone.get().goHome(); }, null, 20, 0);
+        // ---- videos in Messages and on Instacraft (through the real relay) ----
+        step(null, mc -> { var v = firstVideo(); log("video file: " + v); if (v != null) Net.sendVideo(BOB, v); }, null, 80, 0);
+        step("112_msg_video", mc -> { Phone.get().open("messages"); MessagesApp.INSTANCE.openThread(BOB); }, null, 30, 0);
+        step(null, mc -> { var v = firstVideo(); if (v != null) dev.phonemod.phone.net.GramClient.post(v, "first reel", false); }, null, 100, 0);
+        step(null, mc -> { Phone.get().goHome(); Phone.get().open("gram"); dev.phonemod.phone.net.GramClient.refresh(); }, null, 60, 0);
+        step(null, mc -> log("reels: " + dev.phonemod.phone.net.GramClient.reels().size()), null, 1, 0);
+        step("113_instacraft_feed", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testFeed(), null, 60, 0);
+        step("114_reels", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testReels(), null, 80, 0);
+        step("115_explore", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testExplore(), null, 30, 0);
+        step(null, mc -> { Phone.get().goHome(); }, null, 20, 0);
         // ---- landscape ----
         step("80_landscape_photos", mc -> { Phone.get().goHome(); Phone.get().open("photos"); Phone.get().toggleLandscape(); }, null, 30, 0);
         step("81_landscape_photo", mc -> ((dev.phonemod.phone.apps.PhotosApp) Phone.get().app("photos")).openFirst(), null, 25, 0);
@@ -301,6 +311,11 @@ public final class AutoTest {
         o.addProperty("fromName", "Notch");
         o.addProperty("video", true);
         dev.phonemod.phone.call.CallManager.get().handle(new dev.phonemod.phone.net.Frames.Frame(o, new byte[0]));
+    }
+
+    private static Path firstVideo() {
+        for (Path p : dev.phonemod.phone.media.Photos.list()) if (dev.phonemod.phone.media.Video.isVideo(p)) return p;
+        return null;
     }
 
     private static void log(String s) { System.out.println("[phone-autotest] " + s); }

@@ -223,7 +223,7 @@ public final class PhotosApp extends BaseApp {
             if (k == 0 && dev.phonemod.phone.media.Video.isVideo(ip) && e >= 0.98f && !closing) {
                 if (player == null || !player.path.equals(ip)) { if (player != null) player.close(); player = new dev.phonemod.phone.media.Video.Player(ip); }
                 player.update();
-                if (player.ready && player.image.ready()) use = player.image;
+                if (player.ready && player.image() != null) { use = player.image(); videoNow = true; }
             }
             if (use == null) continue;
             float s = Math.min((float) G.W / use.width(), (float) (G.H - 40) / use.height());
@@ -243,7 +243,9 @@ public final class PhotosApp extends BaseApp {
                     x = lerp(r[0], x, e); y = lerp(r[1], y, e); w = lerp(r[2], w, e); h = lerp(r[3], h, e);
                 }
             }
-            g.image(use.id, x, y, w, h, use.width(), use.height());
+            if (k == 0 && videoNow) player.draw(g, x, y, w, h, false);
+            else g.image(use.id, x, y, w, h, use.width(), use.height());
+            if (k == 0) videoNow = false;
         }
 
         if (e < 0.98f || closing) { if (player != null) { player.close(); player = null; } return; }
@@ -323,6 +325,7 @@ public final class PhotosApp extends BaseApp {
     private long heartPop;
     private dev.phonemod.phone.media.Video.Player player;
     private int scrubY = -100;
+    private boolean videoNow;
     private boolean scrubbing, scrubResume;
 
     @Override

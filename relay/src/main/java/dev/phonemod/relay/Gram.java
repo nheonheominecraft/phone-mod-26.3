@@ -21,6 +21,9 @@ public final class Gram {
         public long ts;
         public boolean story;
         public int bytes;
+        /** a video post: its media id (the picture is its first frame) */
+        public String video;
+        public long vms;
         public Set<String> likes = new HashSet<>();
         public List<Comment> comments = new ArrayList<>();
     }
@@ -209,6 +212,11 @@ public final class Gram {
         p.cap = cap == null ? "" : cap.length() > 500 ? cap.substring(0, 500) : cap;
         p.ts = now;
         p.story = f.json().has("story") && f.json().get("story").getAsBoolean();
+        String vid = f.str("video");
+        if (vid != null && relay.media.exists(vid)) {
+            p.video = vid;
+            p.vms = f.json().has("vms") ? f.json().get("vms").getAsLong() : 0;
+        }
         p.bytes = b.length;
         try {
             Files.createDirectories(dir);
@@ -240,6 +248,7 @@ public final class Gram {
     synchronized boolean remove(String id) {
         Post p = data.posts.remove(id);
         if (p == null) return false;
+        if (p.video != null) relay.media.delete(p.video);
         try { Files.deleteIfExists(img(id)); } catch (Exception ignored) {}
         dirty = true;
         return true;
@@ -308,6 +317,7 @@ public final class Gram {
         o.addProperty("cap", p.cap);
         o.addProperty("ts", p.ts);
         o.addProperty("story", p.story);
+        if (p.video != null) { o.addProperty("video", p.video); o.addProperty("vms", p.vms); }
         o.addProperty("likes", p.likes.size());
         o.addProperty("liked", p.likes.contains(me));
         o.addProperty("comments", p.comments.size());
