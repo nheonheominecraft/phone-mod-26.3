@@ -48,7 +48,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
         if (texture != null && w == width && h == height) return;
         if (texture != null) { textureView.close(); texture.close(); }
         var device = RenderSystem.getDevice();
-        texture = device.createTexture(() -> "Phone screen", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+        texture = device.createTexture(() -> "Phone screen", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING,
             TextureFormat.RGBA8, width, height, 1, 1);
         textureView = device.createTextureView(texture);
         sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
@@ -91,6 +91,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
             CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
             int srcY = flipV ? main.height - th : 0;
             enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, srcY, tw, th);
+            dev.phonemod.phone.net.Nearby.afterScreen(tex.texture, tw, th);
             enc.clearColorAndDepthTextures(main.getColorTexture(), 0, main.getDepthTexture(), 1.0);
         } catch (Throwable t) {
             if (!warned) { warned = true; System.err.println("[phone] screen texture failed: " + t); t.printStackTrace(); }

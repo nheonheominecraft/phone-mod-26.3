@@ -65,6 +65,7 @@ public final class CameraApp extends BaseApp {
     public CameraApp() { super("camera", "Camera"); }
 
     @Override public boolean fullscreen() { return true; }
+    @Override public int splashColor() { return 0xFF000000; }
     @Override public boolean lightStatusBar() { return true; }
 
     private boolean selfie() { return mode == SELFIE || (front && (mode == PORTRAIT || mode == MOMENTS)); }

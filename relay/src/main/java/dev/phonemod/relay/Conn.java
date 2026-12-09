@@ -49,6 +49,8 @@ final class Conn {
             video.offer(new Out(json, data));
             while (video.size() > 1) video.pollFirst();
         } else {
+            String t = json.has("t") ? json.get("t").getAsString() : "";
+            if (t.equals("pscreen") && urgent.size() > 40) return; // falling behind: skip phone-screen pictures
             if (urgent.size() > 2000) { close(); return; } // a client that stopped reading
             urgent.offer(new Out(json, data));
         }
@@ -186,6 +188,7 @@ final class Conn {
                 case "ping" -> send(msg("pong"), null);
                 case "status" -> { status = f.str("status"); relay.broadcastPresence(uuid); }
                 case "pstate" -> onPhoneState(f);
+                case "pscreen", "psound", "psound_stop" -> onNearby(f);
                 case "add" -> onAdd(f);
                 case "accept" -> onAccept(f);
                 case "decline" -> { String from = f.str("uuid"); if (from != null) relay.store.clearRequest(from, uuid); }
@@ -328,6 +331,21 @@ final class Conn {
         else relay.store.enqueue(to, m.toString(), f.data());
         ack.addProperty("ok", true);
         send(ack, null);
+    }
+
+    private long lastScreen;
+
+    /** what's on your phone and the sounds it makes: passed to players on the same server (never stored) */
+    private void onNearby(Frames.Frame f) {
+        if (srv == null) return;
+        if (f.type().equals("pscreen")) {
+            long now = System.nanoTime();
+            if (now - lastScreen < 150_000_000L || f.data().length > 24 * 1024) return; // a few small frames a second at most
+            lastScreen = now;
+        }
+        JsonObject o = f.json().deepCopy();
+        o.addProperty("uuid", uuid);
+        relay.broadcastNearby(this, srv, o, f.type().equals("pscreen") ? f.data() : null);
     }
 
     /** "is typing…" bubbles: passed straight on, never stored */

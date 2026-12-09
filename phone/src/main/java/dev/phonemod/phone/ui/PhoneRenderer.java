@@ -101,21 +101,18 @@ public final class PhoneRenderer {
     private static void zoomApp(G g, Phone phone, App app, float e, int mx, int my, float pt) {
         scaled(g, 1f + 0.1f * e, () -> phone.home.render(g, -1, -1, pt));
         g.fill(0, 0, G.W, G.H, (int) (e * 70) << 24);
+        if (e >= 0.985f) { app.render(g, -1, -1, pt); return; }
         float[] r = phone.animRect != null ? phone.animRect : new float[]{G.W / 2f - 17, G.H / 2f - 17, 34, 34};
         float x = lerp(r[0], 0, e), y = lerp(r[1], 0, e), w = lerp(r[2], G.W, e), h = lerp(r[3], G.H, e);
-        float s = w / G.W;
-        var pose = g.g.pose();
-        g.clip(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
-        pose.pushMatrix();
-        pose.translate(x + w / 2f, y + h / 2f);
-        pose.scale(s, s);
-        pose.translate(-G.W / 2f, -G.H / 2f);
-        app.render(g, -1, -1, pt);
-        pose.popMatrix();
-        g.unclip();
-        // the icon fades away as the app grows (and back in as it shrinks)
-        float ia = Math.max(0, Math.min(1, 1.3f - e * 2.4f));
-        if (ia > 0) g.image(app.icon(), Math.round(x), Math.round(y), Math.round(w), Math.round(h), 128, 128, ((int) (ia * 255) << 24) | 0xFFFFFF);
+        // a rounded card in the app's colour grows from the icon (like iOS); the app itself
+        // appears once it fills the screen, so no square edges ever show
+        int rad = Math.round(Math.min(lerp(8, 26, e), Math.min(w, h) / 2));
+        g.round(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), rad, app.splashColor());
+        float ia = Math.max(0, Math.min(1, 1.15f - e * 1.6f));
+        if (ia > 0) {
+            float is = Math.min(Math.min(w, h), 34f * (1f + e));
+            g.image(app.icon(), x + w / 2 - is / 2, y + h / 2 - is / 2, is, is, 128, 128, ((int) (ia * 255) << 24) | 0xFFFFFF);
+        }
     }
 
     private static float lerp(float a, float b, float t) { return a + (b - a) * t; }

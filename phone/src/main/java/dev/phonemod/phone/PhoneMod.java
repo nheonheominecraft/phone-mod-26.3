@@ -56,7 +56,7 @@ public final class PhoneMod implements ClientModInitializer {
         p.register(new PhotosApp(), false);
         p.register(new AppStoreApp(), false);
 
-        RelayClient.get().setListener(f -> { PhoneSeen.handle(f); Net.handle(f); });
+        RelayClient.get().setListener(f -> { PhoneSeen.handle(f); dev.phonemod.phone.net.Nearby.handle(f); Net.handle(f); });
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> RelayClient.get().start());
         ClientTickEvents.END_CLIENT_TICK.register(PhoneMod::tick);
 
@@ -118,6 +118,11 @@ public final class PhoneMod implements ClientModInitializer {
 
     private static void renderHud(GuiGraphics g, DeltaTracker delta) {
         Phone phone = Phone.get();
+        // the front camera: the view darkens around the edges while you're filming yourself
+        if (dev.phonemod.phone.render.SelfieView.active() && phone.mode() != Phone.Mode.AWAY) {
+            g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, Ids.of("textures/ui/vignette.png"), 0, 0, 0, 0,
+                g.guiWidth(), g.guiHeight(), 256, 256, 256, 256);
+        }
         if (PhoneHand.overlay()) PhoneHand.renderFlat(g, delta.getGameTimeDeltaPartialTick(false));
         if (phone.mode() == Phone.Mode.AWAY) PhoneRenderer.renderHudBanners(g);
         incomingCallHud(g, g.guiWidth());

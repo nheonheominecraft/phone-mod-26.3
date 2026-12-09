@@ -56,6 +56,9 @@ public abstract class App {
     /** true if the status bar text should be white (dark app background) */
     public boolean lightStatusBar() { return dev.phonemod.phone.ui.Theme.dark(); }
 
+    /** the plain colour the app's card shows while it zooms open or closed */
+    public int splashColor() { return dev.phonemod.phone.ui.Theme.bg(); }
+
     /** true to draw over the status bar area too */
     public boolean fullscreen() { return false; }
 

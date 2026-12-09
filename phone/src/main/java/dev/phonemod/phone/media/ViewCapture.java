@@ -138,7 +138,7 @@ public final class ViewCapture {
     }
 
     /** portrait (9:16) centre crop of the screen, box-filtered down to w x h */
-    static Images.Pixels sample(NativeImage img, int w, int h) { return sample(img, w, h, 1f); }
+    public static Images.Pixels sample(NativeImage img, int w, int h) { return sample(img, w, h, 1f); }
 
     static Images.Pixels sample(NativeImage img, int w, int h, float crop) {
         int iw = img.getWidth(), ih = img.getHeight();

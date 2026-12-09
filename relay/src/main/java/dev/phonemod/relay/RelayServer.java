@@ -197,6 +197,10 @@ public final class RelayServer {
         for (Conn c : online.values()) if (c != from && srv.equals(c.srv)) c.send(o, null);
     }
 
+    void broadcastNearby(Conn from, String srv, JsonObject o, byte[] data) {
+        for (Conn c : online.values()) if (c != from && srv.equals(c.srv)) c.send(o, data);
+    }
+
     Call activeCallOf(String uuid) {
         for (Call c : calls.values()) if (c.caller.equals(uuid) || c.callee.equals(uuid)) return c;
         return null;

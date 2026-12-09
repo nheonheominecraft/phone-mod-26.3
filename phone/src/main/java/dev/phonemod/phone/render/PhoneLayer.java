@@ -20,6 +20,8 @@ public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidMod
     private static final Identifier TEX = Ids.of("textures/entity/phone.png");
     /** how far the phone is turned up in the hand while in use (degrees) */
     public static float UPRIGHT = -90f;
+    /** which way the live screen picture runs on the phone (set from in-game tests) */
+    public static boolean FLIP_HELD = false, FLIP_USE = false, MIRROR_HELD = false, MIRROR_USE = false;
 
     public PhoneLayer(RenderLayerParent<AvatarRenderState, HumanoidModel<AvatarRenderState>> parent) {
         super(parent);
@@ -57,6 +59,29 @@ public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidMod
         collector.submitCustomGeometry(ps, RenderTypes.entityCutout(TEX), (pose, vc) -> {
             box(pose, vc, fx0, fy0, fz0, fx1, fy1, fz1, caseColor, lit, light);
         });
+        // what's on their screen, live (yours from your own phone, others' sent by their phones)
+        Identifier scr = null;
+        boolean flip = false;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player != null && mc.player.getUUID().equals(h.uuid())) {
+            if (PhoneScreenTexture.get().ready()) { scr = PhoneScreenTexture.ID; flip = PhoneScreenTexture.flipV; }
+        } else {
+            scr = dev.phonemod.phone.net.Nearby.screen(h.uuid());
+        }
+        if (scr != null) {
+            float in = 0.32f * p, z = fz0 - 0.02f * p;
+            float sx0 = fx0 + in, sx1 = fx1 - in, sy0 = fy0 + in, sy1 = fy1 - in;
+            boolean fl = flip ^ (lit ? FLIP_USE : FLIP_HELD);
+            boolean mirror = lit ? MIRROR_USE : MIRROR_HELD;
+            float tv0 = fl ? 1 : 0, tv1 = fl ? 0 : 1, tu0 = mirror ? 1 : 0, tu1 = mirror ? 0 : 1;
+            collector.submitCustomGeometry(ps, RenderTypes.entitySolid(scr), (pose, vc) -> {
+                // same winding as the box's screen face
+                v(pose, vc, sx0, sy1, z, 0xFFFFFFFF, tu0, tv1, 0xF000F0, 0, 0, -1);
+                v(pose, vc, sx1, sy1, z, 0xFFFFFFFF, tu1, tv1, 0xF000F0, 0, 0, -1);
+                v(pose, vc, sx1, sy0, z, 0xFFFFFFFF, tu1, tv0, 0xF000F0, 0, 0, -1);
+                v(pose, vc, sx0, sy0, z, 0xFFFFFFFF, tu0, tv0, 0xF000F0, 0, 0, -1);
+            });
+        }
         ps.popPose();
     }
 

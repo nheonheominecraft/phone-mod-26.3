@@ -42,6 +42,9 @@ public final class Sounds {
         try {
             var inst = SimpleSoundInstance.forUI(s, pitch, volume);
             Minecraft.getInstance().getSoundManager().play(inst);
+            // people nearby hear your phone too (but never your calls)
+            if (s == NOTIFY || s == SEND || s == SHUTTER || s == LOCK || s == UNLOCK || s == BEEP || s == SPARKLE)
+                dev.phonemod.phone.net.Nearby.share(s, pitch, volume, null);
             return inst;
         } catch (Throwable ignored) {
             return null;
@@ -49,6 +52,7 @@ public final class Sounds {
     }
 
     public static void stop(net.minecraft.client.resources.sounds.SoundInstance inst) {
+        if (inst != null && inst == ringInst) { ringInst = null; dev.phonemod.phone.net.Nearby.shareStop("ring"); }
         if (inst != null) try { Minecraft.getInstance().getSoundManager().stop(inst); } catch (Throwable ignored) {}
     }
 
@@ -84,8 +88,14 @@ public final class Sounds {
     public static net.minecraft.client.resources.sounds.SoundInstance startRingtone() {
         int dnd = Settings.get().dnd;
         if (dnd == 2) return null;
-        return start(ringtone(Settings.get().ringtone), 1f, dnd == 1 ? 0.25f : 0.9f);
+        SoundEvent ev = ringtone(Settings.get().ringtone);
+        float vol = dnd == 1 ? 0.25f : 0.9f;
+        ringInst = start(ev, 1f, vol);
+        if (ringInst != null) dev.phonemod.phone.net.Nearby.share(ev, 1f, vol, "ring");
+        return ringInst;
     }
+
+    private static net.minecraft.client.resources.sounds.SoundInstance ringInst;
 
     public static boolean playing(net.minecraft.client.resources.sounds.SoundInstance inst) {
         try { return inst != null && Minecraft.getInstance().getSoundManager().isActive(inst); } catch (Throwable t) { return false; }

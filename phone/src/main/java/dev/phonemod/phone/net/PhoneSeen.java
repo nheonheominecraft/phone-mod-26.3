@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class PhoneSeen {
     /** state: 1 = in the hand, 2 = in use (held up). caseColor: their phone case */
-    public record Holding(int state, int caseColor) {}
+    public record Holding(int state, int caseColor, UUID uuid) {}
 
     private static final Map<UUID, Holding> OTHERS = new ConcurrentHashMap<>();
     /** entity id -> what to draw, filled while render states are extracted */
@@ -46,7 +46,7 @@ public final class PhoneSeen {
         UUID u = UUID.fromString(o.get("uuid").getAsString());
         int s = o.has("s") ? o.get("s").getAsInt() : 0;
         int c = o.has("case") ? o.get("case").getAsInt() : 0xFFD8202A;
-        if (s == 0) OTHERS.remove(u); else OTHERS.put(u, new Holding(s, c));
+        if (s == 0) OTHERS.remove(u); else OTHERS.put(u, new Holding(s, c, u));
     }
 
     /** our own state, for the relay and for our model in third person */
@@ -62,7 +62,7 @@ public final class PhoneSeen {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && mc.player.getUUID().equals(uuid)) {
             int s = myState();
-            return s == 0 ? null : new Holding(s, Settings.get().caseColor);
+            return s == 0 ? null : new Holding(s, Settings.get().caseColor, uuid);
         }
         return OTHERS.get(uuid);
     }
