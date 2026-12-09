@@ -118,6 +118,14 @@ public final class PhoneScreenTexture extends AbstractTexture {
             PhoneRenderer.renderScreen(gg, k, PhoneHand.mouseX, PhoneHand.mouseY, pt, sideways);
             acc.phone$guiRenderer().render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
             state.reset();
+            if (dumpNext != null) {
+                java.nio.file.Path out = dumpNext;
+                dumpNext = null;
+                System.out.println("[phone] dump tw=" + tw + " th=" + th + " k=" + k + " G=" + G.W + "x" + G.H + " sideways=" + sideways + " app=" + Phone.get().current().id());
+                net.minecraft.client.Screenshot.takeScreenshot(main, img -> {
+                    try { img.writeToFile(out); } catch (Exception e) { e.printStackTrace(); } finally { img.close(); }
+                });
+            }
 
             int srcY = flipV ? main.height - th : 0;
             enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, srcY, tw, th);
@@ -129,5 +137,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
     }
 
     private static boolean warned;
+    /** test only: save the frame right after the phone was drawn into it */
+    public static volatile java.nio.file.Path dumpNext;
     private static int frame;
 }

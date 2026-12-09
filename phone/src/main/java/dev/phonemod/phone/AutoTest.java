@@ -211,6 +211,7 @@ public final class AutoTest {
         step("80_landscape_photos", mc -> { Phone.get().goHome(); Phone.get().open("photos"); Phone.get().toggleLandscape(); }, null, 30, 0);
         step("81_landscape_photo", mc -> ((dev.phonemod.phone.apps.PhotosApp) Phone.get().app("photos")).openFirst(), null, 25, 0);
         step("82_landscape_notes", mc -> { Phone.get().goHome(); Phone.get().open("notes"); }, null, 30, 0);
+        step(null, mc -> dev.phonemod.phone.render.PhoneScreenTexture.dumpNext = mc.gameDirectory.toPath().resolve("phone-autotest").resolve("86_debug_main.png"), null, 5, 0);
         step("83_landscape_held", mc -> mc.setScreen(null), null, 25, 0);
         step("84_landscape_tap", mc -> { Phone.get().focus(); }, null, 25, 0);
         step(null, mc -> { click(mc, 60, 50); }, null, 15, 0);
