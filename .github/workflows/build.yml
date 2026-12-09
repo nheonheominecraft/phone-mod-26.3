@@ -106,7 +106,7 @@ jobs:
         if: always()
         run: |
           mkdir -p /tmp/out/screenshots /tmp/out/logs
-          cp phone/build/libs/phone-*.jar railrunners/build/libs/railrunners-*.jar relay/build/libs/phone-relay-*.jar /tmp/out/ 2>/dev/null || true
+          cp phone/build/libs/noxphone-*.jar railrunners/build/libs/railrunners-*.jar relay/build/libs/phone-relay-*.jar /tmp/out/ 2>/dev/null || true
           rm -f /tmp/out/*-sources.jar
           cp /tmp/keep-shots/*.png /tmp/out/screenshots/ 2>/dev/null || true
           find . -path '*phone-autotest*' -name '*.png' -exec cp {} /tmp/out/screenshots/ \; 2>/dev/null || true

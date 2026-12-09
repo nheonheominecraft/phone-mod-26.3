@@ -2,7 +2,7 @@ plugins {
     id 'fabric-loom'
 }
 
-base { archivesName = 'phone' }
+base { archivesName = 'noxphone' }
 
 repositories {
     maven { name = 'henkelmax'; url = 'https://maven.maxhenkel.de/repository/public' }

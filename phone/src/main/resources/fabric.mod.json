@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "phone",
   "version": "${version}",
-  "name": "Phone Mod",
-  "description": "A working phone you hold in your off-hand. Press K to take it out. Text, call and FaceTime players on any server. Font: Inter (OFL). Emoji: Noto Color Emoji (OFL).",
+  "name": "NoxPhone",
+  "description": "A real phone in your hand. Text, call and FaceTime friends on any server, post photos and videos on Instacraft, listen to music, and make it yours with widgets, wallpapers, ringtones and lock screen styles. By noxcoded. Fonts: Inter, Anton, Gelasio (OFL). Emoji: Noto Color Emoji (OFL).",
   "authors": [
-    "you"
+    "noxcoded"
   ],
   "license": "MIT",
   "icon": "assets/phone/icon.png",

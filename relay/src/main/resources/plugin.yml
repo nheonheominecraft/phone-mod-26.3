@@ -1,5 +1,6 @@
 name: PhoneRelay
 version: '1.10.1'
+author: noxcoded
 main: dev.phonemod.relay.plugin.RelayPlugin
 api-version: '1.21'
 description: Relay for the Phone mod, so players can text and call across servers.
