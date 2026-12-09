@@ -105,7 +105,10 @@ public final class PhoneScreenTexture extends AbstractTexture {
             th = (int) Math.floor(G.H * k * ppy);
             if (th < 20 || tw > main.width || th > main.height) return;
             int pw = (int) Math.floor(G.PW * k * ppx), ph = (int) Math.floor(G.PH * k * ppy);
-            tex.ensure(Math.max(tw, Math.max(pw, ph)), Math.max(th, Math.max(pw, ph)));
+            // one square texture big enough for both ways round, made once (and again only if the window grows)
+            int cap = Math.max(Math.max(tw, th), Math.max(pw, ph));
+            cap = (cap + 255) / 256 * 256;
+            tex.ensure(cap, cap);
             uMax = tw / (float) tex.w;
             vMax = th / (float) tex.h;
             sideways = G.W > G.H;
@@ -145,6 +148,6 @@ public final class PhoneScreenTexture extends AbstractTexture {
     private static boolean warned;
     /** test only: save the frame right after the phone was drawn into it */
     public static volatile java.nio.file.Path dumpNext;
-    public static volatile boolean debugPortrait, debugSkipCopy;
+    public static volatile boolean debugPortrait, debugSkipCopy, debugMesh;
     private static int frame;
 }
