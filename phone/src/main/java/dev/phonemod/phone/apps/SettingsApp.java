@@ -269,7 +269,7 @@ public final class SettingsApp extends BaseApp {
             hit(x, Math.max(yy, viewTop), cw, ch, () -> set(s, ref));
         }
         y += ((ids.size() + 2) / 3) * (ch + 14) + 4;
-        List<Path> photos = Photos.list();
+        List<Path> photos = Photos.images();
         g.text("YOUR PHOTOS", 12, y, Theme.sub(), 0.55f);
         y += 10;
         if (photos.isEmpty()) { g.text("Take photos with the Camera app", 12, y, Theme.sub(), 0.55f); y += 12; }

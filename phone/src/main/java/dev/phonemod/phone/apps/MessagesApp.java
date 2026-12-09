@@ -872,7 +872,7 @@ public final class MessagesApp extends BaseApp {
         g.round(0, top, G.W, G.H - top + 20, 14, Theme.bg2());
         g.text("Send a photo", 12, top + 10, Theme.text(), 0.85f);
         g.text("Take pictures with the Camera app", 12, top + 21, Theme.sub(), 0.55f);
-        List<Path> photos = Photos.list();
+        List<Path> photos = Photos.images();
         int cell = (G.W - 8) / 4;
         int gy = top + 34;
         int maxScroll = Math.max(0, ((photos.size() + 3) / 4) * cell - (G.H - gy - 10));

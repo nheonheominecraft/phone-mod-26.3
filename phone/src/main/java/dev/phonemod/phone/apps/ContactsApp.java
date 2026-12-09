@@ -89,7 +89,7 @@ public final class ContactsApp extends BaseApp {
             savedAt = System.currentTimeMillis();
         });
         g.text("CHOOSE FROM PHOTOS", 14, by + 26, Theme.sub(), 0.55f);
-        List<java.nio.file.Path> photos = dev.phonemod.phone.media.Photos.list();
+        List<java.nio.file.Path> photos = dev.phonemod.phone.media.Photos.images();
         int top = by + 36;
         viewTop = top;
         viewBottom = G.H - 8;

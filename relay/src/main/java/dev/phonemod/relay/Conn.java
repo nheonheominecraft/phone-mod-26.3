@@ -74,13 +74,13 @@ final class Conn {
         }
     }
 
-    private static JsonObject msg(String type) {
+    static JsonObject msg(String type) {
         JsonObject o = new JsonObject();
         o.addProperty("t", type);
         return o;
     }
 
-    private void error(String text) {
+    void error(String text) {
         JsonObject o = msg("error");
         o.addProperty("text", text);
         send(o, null);
@@ -207,6 +207,8 @@ final class Conn {
                 case "read" -> onRead(f);
                 case "set_avatar" -> onSetAvatar(f);
                 case "get_avatar" -> onGetAvatar(f);
+                case "g_post", "g_feed", "g_img", "g_like", "g_comment", "g_post_get", "g_delete", "g_follow", "g_profile",
+                     "g_stories", "g_search" -> relay.gram.handle(this, f);
                 default -> {}
             }
         }

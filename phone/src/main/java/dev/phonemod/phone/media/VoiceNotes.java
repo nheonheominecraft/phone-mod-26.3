@@ -114,17 +114,26 @@ public final class VoiceNotes {
 
     public static void toggle(String id, Path file) {
         if (playing(id)) { stopPlay = true; return; }
+        playFrom(id, file, 0);
+    }
+
+    /** plays a recording from a point in it (videos); stop it with {@link #stopPlaying} */
+    public static void playFrom(String id, Path file, long fromMs) {
         stopPlay = true;
         new Thread(() -> {
             try { Thread.sleep(30); } catch (InterruptedException ignored) {}
-            play(id, file);
+            play(id, file, fromMs);
         }, "phone-voice-play").start();
     }
 
-    private static void play(String id, Path file) {
+    public static void stopPlaying() { stopPlay = true; }
+
+    private static void play(String id, Path file, long fromMs) {
         SourceDataLine line = null;
         try {
             byte[] data = Files.readAllBytes(file);
+            int skip = (int) Math.min(data.length, Math.max(0, fromMs) * RATE / 1000);
+            if (skip > 0) data = java.util.Arrays.copyOfRange(data, skip, data.length);
             stopPlay = false;
             playingId = id;
             playMs = durationMs(data);

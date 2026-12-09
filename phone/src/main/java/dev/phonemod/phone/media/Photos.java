@@ -28,7 +28,7 @@ public final class Photos {
             try (Stream<Path> s = Files.list(dir())) {
                 s.filter(p -> {
                     String n = p.getFileName().toString().toLowerCase();
-                    return n.endsWith(".png") || n.endsWith(".jpg");
+                    return n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".pvid");
                 }).forEach(l::add);
             } catch (IOException ignored) {}
             l.sort((a, b) -> b.getFileName().toString().compareTo(a.getFileName().toString()));
@@ -38,6 +38,13 @@ public final class Photos {
     }
 
     public static synchronized void refresh() { cache = null; }
+
+    /** just the photos (no videos), for pickers */
+    public static List<Path> images() {
+        List<Path> out = new ArrayList<>();
+        for (Path p : list()) if (!Video.isVideo(p)) out.add(p);
+        return out;
+    }
 
     /** saves a photo; call off the game thread */
     public static Path save(Images.Pixels p) throws IOException {

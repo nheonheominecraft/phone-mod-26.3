@@ -24,8 +24,8 @@ import java.util.List;
  * SELFIE, PORTRAIT), shutter, last photo and the flip button. Taking a photo rates it with stars.
  */
 public final class CameraApp extends BaseApp {
-    private static final String[] MODES = {"PANORAMA", "MOMENTS", "PHOTO", "SELFIE", "PORTRAIT"};
-    private static final int PANORAMA = 0, MOMENTS = 1, PHOTO = 2, SELFIE = 3, PORTRAIT = 4;
+    private static final String[] MODES = {"PANORAMA", "MOMENTS", "VIDEO", "PHOTO", "SELFIE", "PORTRAIT"};
+    private static final int PANORAMA = 0, MOMENTS = 1, VIDEO = 2, PHOTO = 3, SELFIE = 4, PORTRAIT = 5;
     private static final float[] BACK_ZOOM = {0.5f, 1f, 2f, 3f};
     private static final float[] FRONT_ZOOM = {0.7f, 1f};
     private static final String[] FILTERS = {"ORIGINAL", "VIVID", "WARM", "COOL", "MONO", "NOIR"};
@@ -50,7 +50,7 @@ public final class CameraApp extends BaseApp {
     private long shotAt, thumbAt, countdownEnd, liveAt, filterAt, retinaUntil;
     private int burstLeft, burstDone;
     private long nextBurst;
-    private float pressAnim;
+    private float pressAnim, recAnim;
     private boolean shutterDown;
 
     // the photo rating ("Good light · Nice and close", with stars)
@@ -68,21 +68,27 @@ public final class CameraApp extends BaseApp {
     @Override public int splashColor() { return 0xFF000000; }
     @Override public boolean lightStatusBar() { return true; }
 
-    private boolean selfie() { return mode == SELFIE || (front && (mode == PORTRAIT || mode == MOMENTS)); }
+    private void onFrame(Images.Pixels px) {
+        pending = px;
+        if (dev.phonemod.phone.media.Video.recording()) dev.phonemod.phone.media.Video.frame(filter == 0 ? px : filtered(px, filter));
+    }
+
+    private boolean selfie() { return mode == SELFIE || (front && (mode == PORTRAIT || mode == MOMENTS || mode == VIDEO)); }
 
     @Override
     public void onOpen() {
         int q = dev.phonemod.phone.data.Settings.get().camQ();
         if (feed == null) feed = switch (q) {
-            case 0 -> ViewCapture.open(252, 448, 12, px -> pending = px);
-            case 1 -> ViewCapture.open(324, 576, 18, px -> pending = px);
-            default -> ViewCapture.open(396, 704, 24, px -> pending = px);
+            case 0 -> ViewCapture.open(252, 448, 12, this::onFrame);
+            case 1 -> ViewCapture.open(324, 576, 18, this::onFrame);
+            default -> ViewCapture.open(396, 704, 24, this::onFrame);
         };
         applyView();
     }
 
     @Override
     public void onClose() {
+        stopRecording();
         ViewCapture.close(feed);
         feed = null;
         SelfieView.camera = false;
@@ -111,6 +117,11 @@ public final class CameraApp extends BaseApp {
         if (selfie()) dev.phonemod.phone.render.BackView.wanted = false;
     }
 
+    /** test hooks */
+    public void testVideoMode() { setMode(VIDEO); }
+
+    public void testRecord() { toggleRecording(); }
+
     /** pick a zoom button (0 = the widest) */
     public void setZoom(int idx) { if (selfie()) frontZoom = idx; else backZoom = idx; applyView(); }
 
@@ -120,7 +131,7 @@ public final class CameraApp extends BaseApp {
     private float crop() { return Math.min(1f, 0.5f / zoom()); }
 
     private void setMode(int m) {
-        if (m == mode || m < 0 || m >= MODES.length) return;
+        if (m == mode || m < 0 || m >= MODES.length || dev.phonemod.phone.media.Video.recording()) return;
         mode = m;
         if (m == SELFIE) front = true;
         if (m == PHOTO || m == PANORAMA) front = false;
@@ -131,7 +142,7 @@ public final class CameraApp extends BaseApp {
     }
 
     private void flip() {
-        if (mode == PANORAMA) return;
+        if (mode == PANORAMA || dev.phonemod.phone.media.Video.recording()) return;
         if (mode == PHOTO) { setMode(SELFIE); return; }
         if (mode == SELFIE) { setMode(PHOTO); return; }
         front = !front;
@@ -146,6 +157,7 @@ public final class CameraApp extends BaseApp {
     /** the viewfinder rect: x, y, w, h */
     private int[] finder() {
         if (mode == PANORAMA) return new int[]{0, TOP + 75, G.W, 90};
+        if (mode == VIDEO) return new int[]{0, TOP, G.W, 320};
         return switch (aspect) {
             case 1 -> new int[]{0, TOP, G.W, 320};
             case 2 -> new int[]{0, TOP + 30, G.W, G.W};
@@ -163,6 +175,7 @@ public final class CameraApp extends BaseApp {
         if (Math.abs(mode - modeAnim) < 0.01f) modeAnim = mode;
         zoomShown += (zoom() - zoomShown) * 0.3f;
         tickBurstAndTimer(now);
+        if (dev.phonemod.phone.media.Video.recording() && dev.phonemod.phone.media.Video.recordedMs() >= dev.phonemod.phone.media.Video.MAX_MS) stopRecording();
 
         // ----- viewfinder -----
         int[] f = finder();
@@ -388,9 +401,18 @@ public final class CameraApp extends BaseApp {
         int cx = G.W / 2;
         g.circle(cx, cy, 22, 0xFFFFFFFF);
         g.circle(cx, cy, 19, 0xFF000000);
-        int inner = Math.round(17 - 2.5f * pressAnim);
-        int ic = saving || countdownEnd > now ? 0xFFBBBBBB : 0xFFFFFFFF;
-        g.circle(cx, cy, inner, ic);
+        if (mode == VIDEO) {
+            // red: a circle, morphing into a rounded square while recording
+            boolean rec = dev.phonemod.phone.media.Video.recording();
+            recAnim += ((rec ? 1f : 0f) - recAnim) * 0.3f;
+            int half = Math.round(17 - 9 * recAnim);
+            int rad = Math.round(17 - 14 * recAnim);
+            g.round(cx - half, cy - half, half * 2, half * 2, Math.max(2, rad), saving ? 0xFF8A2A24 : 0xFFFF3B30);
+        } else {
+            int inner = Math.round(17 - 2.5f * pressAnim);
+            int ic = saving || countdownEnd > now ? 0xFFBBBBBB : 0xFFFFFFFF;
+            g.circle(cx, cy, inner, ic);
+        }
         if (burstLeft > 0) g.center(String.valueOf(burstDone + 1), cx, cy - 3, 0xFF000000, 0.6f);
         hit(cx - 22, cy - 22, 44, 44, this::shutter);
 
@@ -398,11 +420,21 @@ public final class CameraApp extends BaseApp {
         g.circle(G.W - 35, cy, 15, mode == PANORAMA ? 0x18FFFFFF : 0x33FFFFFF);
         g.image(Ids.of("textures/ui/flip.png"), G.W - 43, cy - 8, 16, 16, 64, 64, mode == PANORAMA ? 0x66FFFFFF : 0xFFFFFFFF);
         hit(G.W - 51, cy - 16, 32, 32, this::flip);
+
+        // recording: the time in a red pill at the top
+        if (dev.phonemod.phone.media.Video.recording()) {
+            long ms = dev.phonemod.phone.media.Video.recordedMs();
+            String t = String.format("%02d:%02d:%02d", ms / 3600000, (ms / 60000) % 60, (ms / 1000) % 60);
+            int pw = Math.round(g.width(t, 0.75f, false)) + 14;
+            g.round(G.W / 2 - pw / 2, 10, pw, 14, 4, 0xFFFF3B30);
+            g.center(t, G.W / 2f, 14, 0xFFFFFFFF, 0.75f);
+        }
     }
 
     // ---------- taking photos ----------
 
     private void shutter() {
+        if (mode == VIDEO) { toggleRecording(); return; }
         if (saving || countdownEnd > System.currentTimeMillis() || burstLeft > 0) return;
         if (timer > 0) {
             countdownEnd = System.currentTimeMillis() + timer * 1000L;
@@ -413,6 +445,27 @@ public final class CameraApp extends BaseApp {
     }
 
     private int lastBeep = -1;
+
+    // ---------- video ----------
+
+    private void toggleRecording() {
+        if (dev.phonemod.phone.media.Video.recording()) stopRecording();
+        else {
+            dev.phonemod.phone.media.Video.start();
+            Sounds.play(Sounds.BEEP, 1.6f, 0.5f);
+        }
+    }
+
+    private void stopRecording() {
+        if (!dev.phonemod.phone.media.Video.recording()) return;
+        Sounds.play(Sounds.BEEP, 1.2f, 0.5f);
+        saving = true;
+        dev.phonemod.phone.media.Video.stop(path -> {
+            saving = false;
+            if (path != null) thumbAt = System.currentTimeMillis();
+            else Phone.get().notify("Camera", "Couldn't save the video", null, "camera", null);
+        });
+    }
 
     private void tickBurstAndTimer(long now) {
         if (countdownEnd > 0) {

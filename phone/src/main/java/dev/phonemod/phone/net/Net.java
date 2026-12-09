@@ -112,6 +112,7 @@ public final class Net {
             }
             case "avatar" -> dev.phonemod.phone.media.Avatars.received(f.str("uuid"), f.json().get("av").getAsLong(), f.data());
             case "avatar_ok" -> dev.phonemod.phone.media.Avatars.mineSaved(f.json().get("av").getAsLong());
+            case "g_feed", "g_stories", "g_profile", "g_post", "g_posted", "g_img", "g_search", "g_note" -> GramClient.handle(f.json(), f.data(), f.type());
             default -> {}
         }
     }

@@ -121,6 +121,19 @@ public final class ControlCenter {
         if (G.in(x, y, col(1), row(2), TILE, TILE)) { close(); p.unlock(); p.open("clock"); return; }
         if (G.in(x, y, col(0), row(3), TILE, TILE)) { close(); p.unlock(); p.open("camera"); return; }
         if (G.in(x, y, col(1), row(3), TILE, TILE)) { close(); p.unlock(); p.open("notes"); return; }
+        {
+            int mx0 = col(2), my0 = row(3) + 10, mw = TILE * 2 + GAP, mh = TILE - 10;
+            if (G.in(x, y, mx0, my0, mw, mh)) {
+                var mp = dev.phonemod.phone.media.MusicPlayer.class;
+                double rx = x - (mx0 + mw / 2.0);
+                if (y > my0 + mh - 18) {
+                    if (rx < -11) dev.phonemod.phone.media.MusicPlayer.previous();
+                    else if (rx > 11) dev.phonemod.phone.media.MusicPlayer.next();
+                    else dev.phonemod.phone.media.MusicPlayer.toggle();
+                } else { close(); p.unlock(); p.open("music"); }
+                return;
+            }
+        }
         if (y > row(3) + TILE + 10 || y < TOP - 10) close();
     }
 
@@ -171,6 +184,22 @@ public final class ControlCenter {
         tile(g, col(0), row(3), TILE, TILE, false, 0, "camera", a);
         tile(g, col(1), row(3), TILE, TILE, false, 0, "notes", a);
 
+        // music: a wide tile under the sliders
+        {
+            int mx0 = col(2), my0 = row(3) + 10, mw = TILE * 2 + GAP, mh = TILE - 10;
+            g.round(mx0, my0, mw, mh, 12, alpha(0xE6343438, a));
+            var song = dev.phonemod.phone.media.MusicPlayer.current();
+            if (song == null) {
+                g.text("Not Playing", mx0 + 8, my0 + 7, alpha(0xAAFFFFFF, a), 0.5f);
+            } else {
+                g.text(g.ellipsize(song.title(), mw - 16, 0.55f), mx0 + 8, my0 + 5, alpha(0xFFFFFFFF, a), 0.55f);
+                g.text(song.artist(), mx0 + 8, my0 + 13, alpha(0x99FFFFFF, a), 0.42f);
+            }
+            int cy = my0 + mh - 9;
+            dev.phonemod.phone.apps.MusicApp.prevIcon(g, mx0 + mw / 2 - 22, cy, 3, alpha(0xFFFFFFFF, a));
+            dev.phonemod.phone.apps.MusicApp.playIcon(g, mx0 + mw / 2, cy, 4, alpha(0xFFFFFFFF, a), !dev.phonemod.phone.media.MusicPlayer.playing());
+            dev.phonemod.phone.apps.MusicApp.nextIcon(g, mx0 + mw / 2 + 22, cy, 3, alpha(0xFFFFFFFF, a));
+        }
         // labels under the sliders
         g.center("Brightness", col(2) + TILE / 2f, row(1) + SLIDER_H + 4, alpha(0xAAFFFFFF, a), 0.42f);
         g.center("Volume", col(3) + TILE / 2f, row(1) + SLIDER_H + 4, alpha(0xAAFFFFFF, a), 0.42f);

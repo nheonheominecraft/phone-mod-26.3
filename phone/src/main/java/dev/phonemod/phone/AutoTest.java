@@ -207,6 +207,41 @@ public final class AutoTest {
         step("78_switcher", mc -> { Phone.get().goHome(); dev.phonemod.phone.ui.Switcher.show(); }, null, 30, 0);
         step("78b_switcher_closing", mc -> dev.phonemod.phone.ui.Switcher.close(Phone.get().recents().size() > 1 ? Phone.get().recents().get(1) : null), null, 4, 0);
         step(null, mc -> {}, null, 20, 0);
+        // ---- music ----
+        step("100_music_playing", mc -> { Phone.get().focus(); Phone.get().goHome(); Phone.get().open("music");
+            ((dev.phonemod.phone.apps.MusicApp) Phone.get().app("music")).testNowPlaying(); }, null, 40, 0);
+        step("101_music_library", mc -> Phone.get().back(), null, 25, 0);
+        step("102_cc_music", mc -> { dev.phonemod.phone.ui.ControlCenter.mouseClicked(150, 5);
+            dev.phonemod.phone.ui.ControlCenter.mouseDragged(150, 220); dev.phonemod.phone.ui.ControlCenter.mouseReleased(150, 220); }, null, 25, 0);
+        step(null, mc -> dev.phonemod.phone.ui.ControlCenter.close(), null, 15, 0);
+        step("103_lock_music", mc -> { Phone.get().goHome(); Phone.get().lock(); }, null, 25, 0);
+        step(null, mc -> { Phone.get().unlock(); dev.phonemod.phone.media.MusicPlayer.stop(); }, null, 15, 0);
+        // ---- gram ----
+        step(null, mc -> { Phone.get().goHome(); Phone.get().open("gram"); }, null, 20, 0);
+        step(null, mc -> { var ph = dev.phonemod.phone.media.Photos.images(); if (!ph.isEmpty()) dev.phonemod.phone.net.GramClient.post(ph.get(0), "golden hour at spawn", false); }, null, 60, 0);
+        step(null, mc -> dev.phonemod.phone.net.GramClient.refresh(), null, 60, 0);
+        step("104_gram_live", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testFeed(), null, 20, 0);
+        step(null, mc -> log("gram feed: following=" + dev.phonemod.phone.net.GramClient.following.size() + " everyone=" + dev.phonemod.phone.net.GramClient.everyone.size()), null, 1, 0);
+        step("105_gram_demo", mc -> {
+            String me = mc.getUser().getProfileId() == null ? BOB : mc.getUser().getProfileId().toString();
+            dev.phonemod.phone.net.GramClient.demo(me, mc.getUser().getName(), BOB, "Notch");
+            var ph = dev.phonemod.phone.media.Photos.images();
+            if (!ph.isEmpty()) { dev.phonemod.phone.net.GramClient.demoImage("demo0-0000-0000", ph.get(0)); dev.phonemod.phone.net.GramClient.demoImage("demo1-0000-0000", ph.get(ph.size() - 1)); }
+            ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testFeed();
+        }, null, 20, 0);
+        step("106_gram_story", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testStory(), null, 30, 0);
+        step("107_gram_profile", mc -> { Phone.get().back(); String me = mc.getUser().getProfileId() == null ? BOB : mc.getUser().getProfileId().toString();
+            ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testProfile(me); }, null, 25, 0);
+        step("108_gram_post", mc -> ((dev.phonemod.phone.apps.GramApp) Phone.get().app("gram")).testPost(dev.phonemod.phone.net.GramClient.following.get(0)), null, 25, 0);
+        // ---- video ----
+        step(null, mc -> { Phone.get().goHome(); Phone.get().open("camera"); }, null, 30, 0);
+        step(null, mc -> ((dev.phonemod.phone.apps.CameraApp) Phone.get().current()).testVideoMode(), null, 15, 0);
+        step(null, mc -> ((dev.phonemod.phone.apps.CameraApp) Phone.get().current()).testRecord(), null, 30, 0);
+        step("109_recording", mc -> mc.player.setYRot(mc.player.getYRot() + 40), null, 30, 0);
+        step(null, mc -> ((dev.phonemod.phone.apps.CameraApp) Phone.get().current()).testRecord(), null, 40, 0);
+        step("110_photos_video", mc -> { Phone.get().goHome(); Phone.get().open("photos"); }, null, 30, 0);
+        step("111_video_playing", mc -> ((dev.phonemod.phone.apps.PhotosApp) Phone.get().app("photos")).openFirst(), null, 30, 0);
+        step(null, mc -> { Phone.get().back(); Phone.get().goHome(); }, null, 20, 0);
         // ---- landscape ----
         step("80_landscape_photos", mc -> { Phone.get().goHome(); Phone.get().open("photos"); Phone.get().toggleLandscape(); }, null, 30, 0);
         step("81_landscape_photo", mc -> ((dev.phonemod.phone.apps.PhotosApp) Phone.get().app("photos")).openFirst(), null, 25, 0);

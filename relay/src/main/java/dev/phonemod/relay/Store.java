@@ -103,6 +103,10 @@ public final class Store {
 
     public synchronized String name(String uuid) { return data.names.getOrDefault(uuid, "?"); }
 
+    public synchronized String nameOf(String uuid) { return name(uuid); }
+
+    public synchronized Map<String, String> allNames() { return new HashMap<>(data.names); }
+
     public synchronized String uuidByName(String name) {
         for (var e : data.names.entrySet()) if (e.getValue().equalsIgnoreCase(name)) return e.getKey();
         return null;

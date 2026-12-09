@@ -109,7 +109,8 @@ public final class Images {
             CACHE.put(key, ne);
             WORKER.submit(() -> {
                 try {
-                    Pixels p = pixels(fit(decode(Files.readAllBytes(path)), maxSize));
+                    byte[] bytes = Video.isVideo(path) ? Video.poster(path) : Files.readAllBytes(path);
+                    Pixels p = pixels(fit(decode(bytes), maxSize));
                     Minecraft.getInstance().execute(() -> { ne.tex.set(p.argb(), p.w(), p.h()); ne.loading = false; });
                 } catch (Exception ex) {
                     ne.failed = true;

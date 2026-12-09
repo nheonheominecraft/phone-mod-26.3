@@ -87,6 +87,7 @@ public final class PhotosApp extends BaseApp {
 
     private void closePhoto() {
         if (closing) return;
+        if (player != null) { player.close(); player = null; }
         closing = true;
         heroStart = System.nanoTime();
         zoom = 1f;
@@ -146,6 +147,11 @@ public final class PhotosApp extends BaseApp {
                 DynImage img = Images.file(p, 128);
                 if (img != null) g.cover(img.id, x, y, cell, cell, img.width(), img.height());
                 else g.fill(x, y, cell, cell, Theme.bg2());
+                if (dev.phonemod.phone.media.Video.isVideo(p)) {
+                    long ms = dev.phonemod.phone.media.Video.durationMs(p);
+                    g.fill(x, y + cell - 12, cell, 12, 0x55000000);
+                    g.right(ms / 60000 + ":" + String.format("%02d", (ms / 1000) % 60), x + cell - 3, y + cell - 9, 0xFFFFFFFF, 0.5f);
+                }
                 if (Settings.get().favorites.contains(p.getFileName().toString()))
                     g.image(Ids.of("textures/ui/heart.png"), x + 3, y + cell - 11, 8, 8, 64, 64, 0xFFFFFFFF);
                 final int idx = i;
@@ -210,9 +216,15 @@ public final class PhotosApp extends BaseApp {
             if (idx < 0 || idx >= shownList.size()) continue;
             float off = k * (G.W + 12) + swipeShown;
             if (k != 0 && Math.abs(off) > G.W + 10) continue;
-            DynImage img = Images.file(shownList.get(idx), 720);
-            DynImage thumb = Images.file(shownList.get(idx), 128);
+            Path ip = shownList.get(idx);
+            DynImage img = Images.file(ip, 720);
+            DynImage thumb = Images.file(ip, 128);
             DynImage use = img != null ? img : thumb;
+            if (k == 0 && dev.phonemod.phone.media.Video.isVideo(ip) && e >= 0.98f && !closing) {
+                if (player == null || !player.path.equals(ip)) { if (player != null) player.close(); player = new dev.phonemod.phone.media.Video.Player(ip); }
+                player.update();
+                if (player.ready && player.image.ready()) use = player.image;
+            }
             if (use == null) continue;
             float s = Math.min((float) G.W / use.width(), (float) (G.H - 40) / use.height());
             float w = use.width() * s, h = use.height() * s;
@@ -234,10 +246,27 @@ public final class PhotosApp extends BaseApp {
             g.image(use.id, x, y, w, h, use.width(), use.height());
         }
 
-        if (e < 0.98f || closing) return;
-        if (!chrome) return;
-
+        if (e < 0.98f || closing) { if (player != null) { player.close(); player = null; } return; }
         Path cur = shownList.get(openIndex);
+        boolean isVideo = dev.phonemod.phone.media.Video.isVideo(cur);
+        if (!isVideo && player != null) { player.close(); player = null; }
+        if (!chrome) return;
+        if (isVideo && player != null && player.ready) {
+            // play / pause in the middle, and the scrubber above the bottom bar
+            if (!player.playing()) {
+                g.circle(G.W / 2, G.H / 2, 18, 0x88000000);
+                dev.phonemod.phone.apps.MusicApp.playIcon(g, G.W / 2 + 2, G.H / 2, 9, 0xFFFFFFFF, true);
+            }
+            hit(G.W / 2 - 22, G.H / 2 - 22, 44, 44, player::toggle);
+            int sy = G.H - 56;
+            float f = player.durationMs() == 0 ? 0 : player.position() / (float) player.durationMs();
+            g.round(12, sy, G.W - 24, 3, 2, 0x55FFFFFF);
+            g.round(12, sy, Math.max(3, Math.round((G.W - 24) * f)), 3, 2, 0xFFFFFFFF);
+            g.text(fmt(player.position()), 12, sy - 9, 0xCCFFFFFF, 0.45f);
+            g.right(fmt(player.durationMs()), G.W - 12, sy - 9, 0xCCFFFFFF, 0.45f);
+            scrubY = sy;
+            hit(12, sy - 6, G.W - 24, 14, () -> {});
+        } else scrubY = -100;
         // top bar: back, date
         g.fill(0, 0, G.W, App.STATUS + 22, 0xCC000000);
         g.text("<", 8, App.STATUS + 6, Theme.BLUE, 1.1f);
@@ -254,14 +283,14 @@ public final class PhotosApp extends BaseApp {
         int y = G.H - 36;
         g.fill(0, y - 6, G.W, 42, 0xCC000000);
         boolean fav = Settings.get().favorites.contains(name);
-        icon(g, "share", G.W * 1 / 8, y + 6, 0xFF0A84FF, () -> sharing = true);
+        if (!isVideo) icon(g, "share", G.W * 1 / 8, y + 6, 0xFF0A84FF, () -> sharing = true);
         icon(g, fav ? "heart" : "heart_line", G.W * 3 / 8, y + 6, fav ? 0xFFFF375F : 0xFF0A84FF, () -> {
             if (!Settings.get().favorites.remove(name)) Settings.get().favorites.add(name);
             Settings.get().save();
             heartPop = System.currentTimeMillis();
             Sounds.play(Sounds.TAP, 1.3f, 0.4f);
         });
-        icon(g, "wallpaper", G.W * 5 / 8, y + 6, 0xFF0A84FF, () -> {
+        if (!isVideo) icon(g, "wallpaper", G.W * 5 / 8, y + 6, 0xFF0A84FF, () -> {
             Settings s = Settings.get();
             s.wallpaper = "p:" + cur.getFileName();
             s.save();
@@ -292,6 +321,14 @@ public final class PhotosApp extends BaseApp {
     }
 
     private long heartPop;
+    private dev.phonemod.phone.media.Video.Player player;
+    private int scrubY = -100;
+    private boolean scrubbing, scrubResume;
+
+    @Override
+    public void onClose() { if (player != null) { player.close(); player = null; } }
+
+    private static String fmt(long ms) { return ms / 60000 + ":" + String.format("%02d", (ms / 1000) % 60); }
 
     private void icon(G g, String name, int cx, int cy, int color, Runnable r) {
         float s = 13;
@@ -312,12 +349,20 @@ public final class PhotosApp extends BaseApp {
         if (openIndex < 0 || sharing || confirmDelete || closing) return super.mouseClicked(x, y, button);
         pressX = lastX = x; pressY = lastY = y; pressAt = System.currentTimeMillis();
         swiping = false; panning = false;
+        if (player != null && chrome && Math.abs(y - scrubY) < 8) {
+            scrubbing = true;
+            scrubResume = player.playing();
+            player.pause();
+            player.seek((float) ((x - 12) / (G.W - 24)));
+            return true;
+        }
         return super.mouseClicked(x, y, button);
     }
 
     @Override
     public boolean mouseDragged(double x, double y, double dx, double dy) {
         if (openIndex < 0 || sharing || confirmDelete || closing) return super.mouseDragged(x, y, dx, dy);
+        if (scrubbing) { player.seek((float) ((x - 12) / (G.W - 24))); return true; }
         double mx = x - lastX, my = y - lastY;
         lastX = x; lastY = y;
         if (zoom > 1.01f) {
@@ -343,6 +388,7 @@ public final class PhotosApp extends BaseApp {
     public boolean mouseReleased(double x, double y, int button) {
         if (openIndex < 0 || sharing || confirmDelete || closing) return super.mouseReleased(x, y, button);
         cancelPress();
+        if (scrubbing) { scrubbing = false; if (scrubResume && player != null) player.play(); return true; }
         if (swiping) {
             swiping = false;
             float d = (float) (x - pressX);

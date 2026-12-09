@@ -24,8 +24,9 @@ public final class RelayServer {
     public static final int PROTOCOL = 1;
 
     final Properties config = new Properties();
-    final Store store;
+    public final Store store;
     final Map<String, Conn> online = new ConcurrentHashMap<>();
+    public Gram gram;
     /** callId -> call */
     final Map<String, Call> calls = new ConcurrentHashMap<>();
     final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
@@ -71,6 +72,10 @@ public final class RelayServer {
                 online-mode=true
                 # Biggest photo a player can send, in kilobytes
                 max-image-kb=1024
+                # Gram (photo posts): posts kept per player, space for all pictures (MB), seconds between posts
+                gram-max-posts=100
+                gram-max-mb=500
+                gram-cooldown-seconds=15
                 """.formatted(defaultPort));
             System.out.println("[relay] wrote default relay.properties");
         }
@@ -79,6 +84,7 @@ public final class RelayServer {
         maxImageBytes = Integer.parseInt(config.getProperty("max-image-kb", "1024").trim()) * 1024;
         Files.createDirectories(base.resolve("relay-data"));
         store = new Store(base.resolve("relay-data").resolve("data.json"));
+        gram = new Gram(this, base.resolve("relay-data"));
     }
 
     public int port() { return Integer.parseInt(config.getProperty("port", "25590").trim()); }
@@ -90,6 +96,7 @@ public final class RelayServer {
         if (ss != null) try { ss.close(); } catch (IOException ignored) {}
         for (Conn c : online.values()) c.close();
         store.close();
+        if (gram != null) gram.save();
     }
 
     public void run() throws IOException {

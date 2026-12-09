@@ -100,6 +100,25 @@ public final class LockApp extends BaseApp {
         g.center(PhoneRenderer.time(), G.W / 2f, 50, 0xFFFFFFFF, 4.2f);
 
         int y = 100;
+        // music playing: a Now Playing card under the clock, like iOS
+        var song = dev.phonemod.phone.media.MusicPlayer.current();
+        if (song != null) {
+            g.round(8, y, G.W - 16, 52, 14, 0x99202024);
+            MusicApp.art(g, song, 16, y + 8, 22);
+            g.text(g.ellipsize(song.title(), G.W - 70, 0.7f), 44, y + 10, 0xFFFFFFFF, 0.7f);
+            g.text(song.artist(), 44, y + 20, 0xAAFFFFFF, 0.5f);
+            float f = Math.min(1f, dev.phonemod.phone.media.MusicPlayer.elapsedMs() / (song.seconds() * 1000f));
+            g.round(16, y + 34, G.W - 32, 2, 1, 0x44FFFFFF);
+            g.round(16, y + 34, Math.max(2, Math.round((G.W - 32) * f)), 2, 1, 0xDDFFFFFF);
+            int cy = y + 44;
+            MusicApp.prevIcon(g, G.W / 2 - 30, cy, 4, 0xFFFFFFFF);
+            hit(G.W / 2 - 42, cy - 8, 24, 16, dev.phonemod.phone.media.MusicPlayer::previous);
+            MusicApp.playIcon(g, G.W / 2, cy, 5, 0xFFFFFFFF, !dev.phonemod.phone.media.MusicPlayer.playing());
+            hit(G.W / 2 - 10, cy - 8, 20, 16, dev.phonemod.phone.media.MusicPlayer::toggle);
+            MusicApp.nextIcon(g, G.W / 2 + 30, cy, 4, 0xFFFFFFFF);
+            hit(G.W / 2 + 18, cy - 8, 24, 16, dev.phonemod.phone.media.MusicPlayer::next);
+            y += 58;
+        }
         for (Phone.Banner b : notes) {
             PhoneRenderer.drawBanner(g, b, 8, y, G.W - 16);
             final Phone.Banner fb = b;

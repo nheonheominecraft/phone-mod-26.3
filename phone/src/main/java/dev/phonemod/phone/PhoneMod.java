@@ -60,6 +60,8 @@ public final class PhoneMod implements ClientModInitializer {
         p.register(new dev.phonemod.phone.apps.ClockApp(), false);
         p.register(new dev.phonemod.phone.apps.WeatherApp(), false);
         p.register(new dev.phonemod.phone.apps.NotesApp(), false);
+        p.register(new dev.phonemod.phone.apps.MusicApp(), false);
+        p.register(new dev.phonemod.phone.apps.GramApp(), false);
 
         RelayClient.get().setListener(f -> { PhoneSeen.handle(f); dev.phonemod.phone.net.Nearby.handle(f); Net.handle(f); });
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> RelayClient.get().start());
@@ -89,6 +91,7 @@ public final class PhoneMod implements ClientModInitializer {
         Phone phone = Phone.get();
         dev.phonemod.phone.apps.ClockApp.globalTick();
         dev.phonemod.phone.render.Flashlight.tick();
+        dev.phonemod.phone.media.MusicPlayer.tick();
         // getting hit makes you drop the phone back in your pocket (can be turned off in Settings)
         if (mc.player != null) {
             int hurt = mc.player.hurtTime;
