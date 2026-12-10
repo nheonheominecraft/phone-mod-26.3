@@ -792,7 +792,7 @@ public final class GramApp extends BaseApp {
                 Path p = photos.get(i);
                 int x = (i % 4) * (cell + 1), cy = y + (i / 4) * (cell + 1);
                 if (!visible(cy, cell)) continue;
-                DynImage img = Images.file(p, 128);
+                DynImage img = Images.file(p, 256);
                 if (img != null) g.cover(img.id, x, cy, cell, cell, img.width(), img.height());
                 else g.fill(x, cy, cell, cell, Theme.bg2());
                 if (Video.isVideo(p)) {
@@ -819,7 +819,7 @@ public final class GramApp extends BaseApp {
             g.fill(20, top, size, size, 0xFF000000);
             preview.draw(g, 20, top, size, size, true);
         } else {
-            DynImage img = picked == null ? null : Images.file(picked, 720);
+            DynImage img = picked == null ? null : Images.file(picked, 1080);
             if (img != null) g.cover(img.id, 20, top, size, size, img.width(), img.height());
         }
         int y = top + size + 8;
@@ -952,7 +952,7 @@ public final class GramApp extends BaseApp {
     private void drawEdit(G g) {
         int top = App.STATUS + 22;
         String meName = net.minecraft.client.Minecraft.getInstance().getUser().getName();
-        DynImage img = editPick == null ? null : Images.file(editPick, 720);
+        DynImage img = editPick == null ? null : Images.file(editPick, 1080);
         clampCrop(img);
         zoomShown += (zoom - zoomShown) * 0.35f;
         fxShown += (fx - fxShown) * 0.45f;
@@ -1011,7 +1011,7 @@ public final class GramApp extends BaseApp {
             Path p = photos.get(i);
             int x = (i % 4) * (cell + 1), cy = y + (i / 4) * (cell + 1);
             if (!visible(cy, cell)) continue;
-            DynImage t = Images.file(p, 128);
+            DynImage t = Images.file(p, 256);
             if (t != null) g.cover(t.id, x, cy, cell, cell, t.width(), t.height());
             else g.fill(x, cy, cell, cell, Theme.bg2());
             if (Video.isVideo(p)) g.image(Ids.of("textures/ui/reels.png"), x + cell - 10, cy + 3, 7, 7, 64, 64, 0xFFFFFFFF);
@@ -1060,7 +1060,7 @@ public final class GramApp extends BaseApp {
     @Override
     public boolean mouseDragged(double x, double y, double dx, double dy) {
         if (cropDrag) {
-            DynImage img = editPick == null ? null : Images.file(editPick, 720);
+            DynImage img = editPick == null ? null : Images.file(editPick, 1080);
             if (img != null) {
                 float s = Math.min(img.width(), img.height()) / zoom;
                 float k = s / cropS;

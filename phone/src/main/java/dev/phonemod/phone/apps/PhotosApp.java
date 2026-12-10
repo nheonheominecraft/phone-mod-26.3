@@ -144,7 +144,7 @@ public final class PhotosApp extends BaseApp {
             int x = col * (cell + gap);
             cellRects.add(new float[]{x, y, cell, cell});
             if (visible(y, cell)) {
-                DynImage img = Images.file(p, 128);
+                DynImage img = Images.file(p, 256);
                 if (img != null) g.cover(img.id, x, y, cell, cell, img.width(), img.height());
                 else g.fill(x, y, cell, cell, Theme.bg2());
                 if (dev.phonemod.phone.media.Video.isVideo(p)) {
@@ -217,8 +217,8 @@ public final class PhotosApp extends BaseApp {
             float off = k * (G.W + 12) + swipeShown;
             if (k != 0 && Math.abs(off) > G.W + 10) continue;
             Path ip = shownList.get(idx);
-            DynImage img = Images.file(ip, 720);
-            DynImage thumb = Images.file(ip, 128);
+            DynImage img = Images.file(ip, 1080);
+            DynImage thumb = Images.file(ip, 256);
             DynImage use = img != null ? img : thumb;
             if (k == 0 && dev.phonemod.phone.media.Video.isVideo(ip) && e >= 0.98f && !closing) {
                 if (player == null || !player.path.equals(ip)) { if (player != null) player.close(); player = new dev.phonemod.phone.media.Video.Player(ip); }

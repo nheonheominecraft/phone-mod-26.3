@@ -89,60 +89,74 @@ public final class PhoneScreenTexture extends AbstractTexture {
             // performance mode: a smaller screen image, redrawn every other frame
             frameNo++;
             if (perf && tex.ready() && (frame++ & 1) == 1) return;
-            RenderTarget main = mc.getMainRenderTarget();
+            // the phone draws into its own render target at twice the GUI's sharpness (supersampled),
+            // not into the game window, so it's crisp however big the window is
             int guiScale0 = mc.getWindow().getGuiScale();
-            // a whole number of GUI units on both sides (the phone is 9:19), so nothing gets clipped
-            int maxH = Math.min(perf ? 640 : 1140, main.height);
-            int n = maxH / (guiScale0 * 19);
-            if (n < 1) return;
-            // the GUI's real pixels per unit (the window isn't always a multiple of the GUI scale).
-            // Pick the size in real pixels, then copy exactly what got drawn, so the edge never
-            // shows a strip of the old picture
-            double ppx = main.width / (double) mc.getWindow().getGuiScaledWidth();
-            double ppy = main.height / (double) mc.getWindow().getGuiScaledHeight();
-            int th = n * 19 * guiScale0;
-            float k = (float) (th / (G.PH * ppy));
-            // landscape: the same scale, the picture wide instead of tall (laid along the phone by the mesh)
-            int tw = (int) Math.floor(G.W * k * ppx);
-            th = (int) Math.floor(G.H * k * ppy);
-            if (th < 20 || tw > main.width || th > main.height) return;
-            int pw = (int) Math.floor(G.PW * k * ppx), ph = (int) Math.floor(G.PH * k * ppy);
-            // one square texture big enough for both ways round, made once (and again only if the window grows)
+            int p = guiScale0 * SS;
+            RenderTarget main = mc.getMainRenderTarget();
+            int th0 = Math.min(MAX_H, Math.max(380, main.height) * SS);
+            float k = th0 / (float) (G.PH * p);
+            int tw = (int) Math.floor(G.W * k * p), th = (int) Math.floor(G.H * k * p);
+            if (th < 20 || tw < 20) return;
+            int pw = (int) Math.floor(G.PW * k * p), ph = (int) Math.floor(G.PH * k * p);
             int cap = Math.max(Math.max(tw, th), Math.max(pw, ph));
             cap = (cap + 255) / 256 * 256;
             tex.ensure(cap, cap);
             uMax = tw / (float) tex.w;
             vMax = th / (float) tex.h;
             sideways = G.W > G.H;
+            RenderTarget target = target(sideways, tw, th);
 
             CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
-            // start from black, so anything not drawn is black (not last frame's world)
-            enc.clearColorAndDepthTextures(main.getColorTexture(), 0xFF000000, main.getDepthTexture(), 1.0);
+            enc.clearColorAndDepthTextures(target.getColorTexture(), 0xFF000000, target.getDepthTexture(), 1.0);
             GameRendererAccessor acc = (GameRendererAccessor) gameRenderer;
             GuiRenderState state = acc.phone$guiRenderState();
             state.reset();
             GuiGraphics gg = new GuiGraphics(mc, state, -1, -1);
             float pt = delta.getGameTimeDeltaPartialTick(false);
             PhoneRenderer.renderScreen(gg, k, PhoneHand.mouseX, PhoneHand.mouseY, pt, false);
-            acc.phone$guiRenderer().render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
+            passTarget = target;
+            passScale = p;
+            try {
+                acc.phone$guiRenderer().render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
+            } finally {
+                passTarget = null;
+            }
             state.reset();
 
-            // copy a full portrait-tall strip even for a short landscape picture (short copies came out
-            // empty on some drivers); the picture then sits at one end of it
-            int ch = Math.max(th, ph);
-            if (ch > main.height) ch = th;
-            int cy = flipV ? main.height - ch : 0;
-            enc.copyTextureToTexture(main.getColorTexture(), tex.texture, 0, 0, 0, 0, cy, tw, ch);
-            vTop = flipV ? ch / (float) tex.h : 0;
-            vBottom = flipV ? (ch - th) / (float) tex.h : th / (float) tex.h;
+            enc.copyTextureToTexture(target.getColorTexture(), tex.texture, 0, 0, 0, 0, 0, tw, th);
+            vTop = flipV ? th / (float) tex.h : 0;
+            vBottom = flipV ? 0 : th / (float) tex.h;
             if (!sideways) dev.phonemod.phone.net.Nearby.afterScreen(tex.texture, tw, th);
-            enc.clearColorAndDepthTextures(main.getColorTexture(), 0, main.getDepthTexture(), 1.0);
         } catch (Throwable t) {
             if (!warned) { warned = true; System.err.println("[phone] screen texture failed: " + t); t.printStackTrace(); }
         }
     }
 
     private static boolean warned;
+
+    /** how much sharper than the GUI the phone screen is drawn */
+    private static final int SS = 2;
+    private static final int MAX_H = 2280;
+    private static RenderTarget portraitTarget, landscapeTarget;
+    private static volatile RenderTarget passTarget;
+    private static volatile int passScale = 1;
+
+    /** the render target the GUI renderer should draw into right now (null: the game window as usual) */
+    public static RenderTarget passTarget() { return passTarget; }
+
+    public static int passScale() { return passScale; }
+
+    private static RenderTarget target(boolean landscape, int w, int h) {
+        RenderTarget t = landscape ? landscapeTarget : portraitTarget;
+        if (t == null) {
+            t = new com.mojang.blaze3d.pipeline.TextureTarget("Phone screen (" + (landscape ? "landscape" : "portrait") + ")", w, h, true);
+            if (landscape) landscapeTarget = t; else portraitTarget = t;
+        } else if (t.width != w || t.height != h) {
+            t.resize(w, h);
+        }
+        return t;
+    }
 
     private static int frame;
 }

@@ -492,7 +492,7 @@ public final class SettingsApp extends BaseApp {
         Images.WORKER.submit(() -> {
             try {
                 java.awt.image.BufferedImage full = Images.decode(java.nio.file.Files.readAllBytes(src));
-                int W = Wallpapers.TEX_W, H = Wallpapers.TEX_H;
+                int W = Wallpapers.TEX_W * 2, H = Wallpapers.TEX_H * 2;
                 java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(W, H, java.awt.image.BufferedImage.TYPE_INT_RGB);
                 var g2 = out.createGraphics();
                 g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);

@@ -34,7 +34,7 @@ public final class Wallpapers {
     public static void draw(G g, String ref, int x, int y, int w, int h) {
         if (ref != null && (ref.startsWith("p:") || ref.startsWith("f:"))) {
             java.nio.file.Path file = ref.startsWith("f:") ? dir().resolve(ref.substring(2)) : Photos.photo(ref.substring(2));
-            DynImage img = Images.file(file, ref.startsWith("f:") ? 1140 : 768);
+            DynImage img = Images.file(file, ref.startsWith("f:") ? 2280 : 1140);
             if (img != null) {
                 g.cover(img.id, x, y, w, h, img.width(), img.height());
                 return;

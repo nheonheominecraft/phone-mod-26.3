@@ -460,7 +460,7 @@ public final class MessagesApp extends BaseApp {
             if (m.reactions != null && !m.reactions.isEmpty()) pre += 7;
             h += pre;
             if (m.image != null) {
-                img = Images.file(Photos.mediaDir().resolve(m.image), 320);
+                img = Images.file(Photos.mediaDir().resolve(m.image), 480);
                 if (img != null) {
                     iw = 90;
                     ih = Math.min(140, Math.round(90f * img.height() / img.width()));
@@ -896,7 +896,7 @@ public final class MessagesApp extends BaseApp {
         for (int i = 0; i < photos.size(); i++) {
             int x = 4 + (i % 4) * cell, y = gy + (i / 4) * cell - (int) pickerScroll;
             if (y + cell < gy || y > G.H) continue;
-            DynImage img = Images.file(photos.get(i), 128);
+            DynImage img = Images.file(photos.get(i), 256);
             if (img != null) g.cover(img.id, x + 1, y + 1, cell - 2, cell - 2, img.width(), img.height());
             else g.fill(x + 1, y + 1, cell - 2, cell - 2, Theme.line());
             Path p = photos.get(i);
@@ -989,7 +989,7 @@ public final class MessagesApp extends BaseApp {
     private void drawImage(G g) {
         if (viewingVideo != null) { drawVideo(g); return; }
         g.fill(0, 0, G.W, G.H, 0xFF000000);
-        DynImage img = viewing == null ? null : Images.file(viewing, 720);
+        DynImage img = viewing == null ? null : Images.file(viewing, 1080);
         if (img != null) {
             float s = Math.min((float) G.W / img.width(), (float) (G.H - 60) / img.height());
             int w = Math.round(img.width() * s), h = Math.round(img.height() * s);

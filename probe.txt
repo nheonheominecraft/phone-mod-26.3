@@ -1,2 +1,0 @@
-code:net.minecraft.client.gui.render.GuiRenderer
-net.minecraft.client.Minecraft

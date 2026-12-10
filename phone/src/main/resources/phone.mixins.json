@@ -8,6 +8,7 @@
     "CameraAccessor",
     "GameRendererAccessor",
     "GameRendererMixin",
+    "GuiRendererMixin",
     "HumanoidModelMixin",
     "ItemInHandRendererMixin",
     "LevelRendererLightMixin"

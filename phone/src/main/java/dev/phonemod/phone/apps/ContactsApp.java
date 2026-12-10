@@ -109,7 +109,7 @@ public final class ContactsApp extends BaseApp {
             int cx = 14 + (i % 3) * (cell + 3), cy = yy + (i / 3) * (cell + 3);
             if (cy + cell < top || cy > viewBottom) continue;
             java.nio.file.Path ph = photos.get(i);
-            dev.phonemod.phone.media.DynImage img = dev.phonemod.phone.media.Images.file(ph, 160);
+            dev.phonemod.phone.media.DynImage img = dev.phonemod.phone.media.Images.file(ph, 320);
             if (img != null) g.cover(img.id, cx, cy, cell, cell, img.width(), img.height());
             else g.fill(cx, cy, cell, cell, Theme.field());
             hit(cx, Math.max(cy, top), cell, cell, () -> {

@@ -388,7 +388,7 @@ public final class CameraApp extends BaseApp {
         int tsz = Math.round(30 * ts);
         int tx = 35 - tsz / 2, ty = cy - tsz / 2;
         if (!photos.isEmpty()) {
-            DynImage thumb = Images.file(photos.get(0), 96);
+            DynImage thumb = Images.file(photos.get(0), 192);
             g.round(tx - 1, ty - 1, tsz + 2, tsz + 2, 5, 0xFF2A2A2A);
             if (thumb != null) g.cover(thumb.id, tx, ty, tsz, tsz, thumb.width(), thumb.height());
             hit(18, cy - 17, 34, 34, () -> Phone.get().open("photos"));
