@@ -154,8 +154,8 @@ public final class PhoneHand {
 
     /** vanilla's first-person arm (ItemInHandRenderer#renderPlayerArm with no swing) */
     /**
-     * Your empty other hand: while you use the phone it comes up and holds the phone's other side
-     * (both hands on it), instead of hanging in the corner by itself.
+     * Your empty other hand while the phone is out: it stays down, out of the way (only the phone
+     * hand is raised).
      */
     private static boolean renderOther(AbstractClientPlayer player, InteractionHand hand, float pt, PoseStack ps,
                                        SubmitNodeCollector collector, int light, HumanoidArm phoneArm) {
@@ -168,24 +168,10 @@ public final class PhoneHand {
         HumanoidArm arm = phoneArm.getOpposite();
         float f = arm == HumanoidArm.RIGHT ? 1 : -1;
         float o = Math.min(1.04f, out);
-        if (e < 0.01f) {
-            // just holding it: this hand stays down, out of the way
-            ps.pushPose();
-            ps.translate(0, -(o) * 0.7f, 0);
-            drawArm(player, ps, collector, light, arm, 1f);
-            ps.popPose();
-            return true;
-        }
-        Settings set = Settings.get();
-        float w = WIDTH * set.heldSize;
-        float h = PhoneMesh.height(w);
-        float tan = (float) Math.tan(Math.toRadians(HAND_FOV / 2));
-        float focusZ = -h / (0.9f * 2 * tan);
+        // only the hand holding the phone comes up; this one stays down (and drops out of view while you use the phone)
         ps.pushPose();
-        // mirrors the holding arm: moved by as much as the phone moved from the (mirrored) held spot,
-        // rising up into place as the phone comes up
-        ps.translate(f * HELD_X - f * OTHER_X, -0.005f - HELD_Y + OTHER_Y - (1 - e) * 0.7f, focusZ - HELD_Z + OTHER_Z);
-        drawArm(player, ps, collector, light, arm, STRETCH);
+        ps.translate(0, -(o) * 0.7f - e * 0.6f, 0);
+        drawArm(player, ps, collector, light, arm, 1f);
         ps.popPose();
         return true;
     }
