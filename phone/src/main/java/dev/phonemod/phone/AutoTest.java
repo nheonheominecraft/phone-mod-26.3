@@ -307,6 +307,8 @@ public final class AutoTest {
         step("130_wallpaper_crop", mc -> { Phone.get().goHome(); Phone.get().open("settings"); var ph = dev.phonemod.phone.media.Photos.images();
             if (!ph.isEmpty()) ((dev.phonemod.phone.apps.SettingsApp) Phone.get().app("settings")).testCrop(ph.get(0)); }, null, 30, 0);
         step(null, mc -> { Settings.get().ringtone = "default"; Phone.get().goHome(); }, null, 10, 0);
+        step("131_music_spotify", mc -> { dev.phonemod.phone.media.NowPlaying.testFake(); Phone.get().goHome(); Phone.get().open("music"); }, null, 40, 0);
+        step(null, mc -> Phone.get().goHome(), null, 5, 0);
         step("126_phone_back", mc -> { mc.setScreen(null); dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 180; }, null, 20, 0);
         step("127_phone_back_angle", mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 145, null, 10, 0);
         step(null, mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 0, null, 5, 0);

@@ -5,6 +5,7 @@ import dev.phonemod.phone.Sounds;
 import dev.phonemod.phone.api.App;
 import dev.phonemod.phone.data.Settings;
 import dev.phonemod.phone.media.MusicPlayer;
+import dev.phonemod.phone.media.NowPlaying;
 import dev.phonemod.phone.media.MusicPlayer.Song;
 import dev.phonemod.phone.ui.G;
 import dev.phonemod.phone.ui.Theme;
@@ -23,7 +24,7 @@ public final class MusicApp extends BaseApp {
 
     public MusicApp() { super("music", "Music"); }
 
-    @Override public String description() { return "Play your music discs"; }
+    @Override public String description() { return "Your music discs, and what's playing on your computer"; }
 
     @Override public boolean lightStatusBar() { return nowShown() > 0.5f || Theme.dark(); }
 
@@ -50,10 +51,14 @@ public final class MusicApp extends BaseApp {
         List<Song> lib = library();
         int y = viewTop + 2 - (int) scroll;
         g.clip(0, viewTop, G.W, viewBottom - viewTop);
+        // what's playing on your computer (Spotify and so on), on top of the discs
+        NowPlaying.wake();
+        y = drawComputer(g, y);
+        int listTop = y + (int) scroll;
         if (lib.isEmpty()) {
-            g.center("No music discs", G.W / 2f, viewTop + 40, Theme.text(), 0.9f);
-            g.center("Discs in your inventory show up here.", G.W / 2f, viewTop + 54, Theme.sub(), 0.55f);
-            button(g, "Show All Songs", G.W / 2 - 45, viewTop + 70, 90, 18, PINK, 0xFFFFFFFF, () -> showAll = true);
+            g.center("No music discs", G.W / 2f, y + 18, Theme.text(), 0.8f);
+            g.center("Discs in your inventory show up here.", G.W / 2f, y + 30, Theme.sub(), 0.5f);
+            button(g, "Show All Songs", G.W / 2 - 45, y + 42, 90, 16, PINK, 0xFFFFFFFF, () -> showAll = true);
         }
         Song cur = MusicPlayer.current();
         for (Song s : lib) {
@@ -70,7 +75,7 @@ public final class MusicApp extends BaseApp {
             }
             y += 34;
         }
-        contentHeight = lib.size() * 34 + 8;
+        contentHeight = listTop - viewTop + (lib.isEmpty() ? 70 : lib.size() * 34) + 8;
         g.unclip();
 
         g.fill(0, 0, G.W, viewTop, Theme.bg());
@@ -95,6 +100,74 @@ public final class MusicApp extends BaseApp {
         if (mini) drawMini(g);
         float n = nowShown();
         if (n > 0.001f) drawNowPlaying(g, n);
+    }
+
+    // ---------- music playing on your computer ----------
+
+    private static final int SPOTIFY = 0xFF1DB954;
+    private boolean pcSeeking;
+    private float pcSeekFrac;
+    private int pcBarX, pcBarY, pcBarW;
+
+    /** the card for what's playing on your computer: art, title, progress you can drag, controls */
+    private int drawComputer(G g, int y) {
+        NowPlaying.Track t = NowPlaying.track();
+        int x = 10, w = G.W - 20;
+        if (t == null) {
+            String err = NowPlaying.error();
+            int h = 34;
+            if (visible(y + 4, h)) {
+                g.round(x, y + 4, w, h, 10, Theme.field());
+                g.round(x + 7, y + 11, 20, 20, 5, Theme.dark() ? 0xFF3A3A3C : 0xFFD1D1D6);
+                MusicApp.playIcon(g, x + 18, y + 21, 4, Theme.sub(), true);
+                g.text(err != null ? err : "Nothing playing on your computer", x + 34, y + 11, Theme.text(), 0.6f);
+                g.text(err != null ? "" : "Play something in Spotify and it shows up here", x + 34, y + 21, Theme.sub(), 0.45f);
+            }
+            return y + h + 10;
+        }
+        int h = 98;
+        if (visible(y + 4, h)) {
+            int cy = y + 4;
+            int bg = Theme.dark() ? 0xFF1E1E20 : 0xFFF2F2F7;
+            g.round(x, cy, w, h, 12, bg);
+            // the art (or a plain square with a note)
+            dev.phonemod.phone.media.DynImage art = NowPlaying.art();
+            int as = 44;
+            if (art != null) g.roundCover(art.id, x + 8, cy + 8, as, as, art.width(), art.height(), 6, 0xFFFFFFFF);
+            else {
+                g.round(x + 8, cy + 8, as, as, 6, Theme.dark() ? 0xFF3A3A3C : 0xFFD1D1D6);
+                g.center("\u266B", x + 8 + as / 2f, cy + 8 + as / 2f - 5, Theme.sub(), 1.2f);
+            }
+            boolean spotify = t.appName().equals("Spotify");
+            int tx = x + as + 16, tw = w - as - 24;
+            g.text(t.appName().toUpperCase(), tx, cy + 10, spotify ? SPOTIFY : Theme.sub(), 0.45f);
+            if (t.playing()) bars(g, x + w - 14, cy + 15, spotify ? SPOTIFY : PINK);
+            g.text(g.ellipsize(t.title(), tw, 0.7f), tx, cy + 19, Theme.text(), 0.7f);
+            g.text(g.ellipsize(t.artist(), tw, 0.55f), tx, cy + 30, Theme.sub(), 0.55f);
+            // progress: drag it to go to another part of the song
+            pcBarX = x + 10;
+            pcBarW = w - 20;
+            pcBarY = cy + 63;
+            long dur = t.durMs();
+            float f = pcSeeking ? pcSeekFrac : dur > 0 ? t.position() / (float) dur : 0;
+            int track = Theme.dark() ? 0xFF48484A : 0xFFD1D1D6, fill = Theme.text();
+            int bh = pcSeeking ? 4 : 3;
+            g.round(pcBarX, pcBarY - bh / 2, pcBarW, bh, 2, track);
+            g.round(pcBarX, pcBarY - bh / 2, Math.max(bh, Math.round(pcBarW * f)), bh, 2, fill);
+            if (t.canSeek() && dur > 0) g.circle(Math.round(pcBarX + pcBarW * f), pcBarY, pcSeeking ? 4 : 3, fill);
+            long shown = pcSeeking ? (long) (pcSeekFrac * dur) : t.position();
+            g.text(MusicPlayer.fmt(shown), pcBarX, pcBarY + 5, Theme.sub(), 0.42f);
+            if (dur > 0) g.right("-" + MusicPlayer.fmt(Math.max(0, dur - shown)), pcBarX + pcBarW, pcBarY + 5, Theme.sub(), 0.42f);
+            // controls
+            int by = cy + 85, mid = x + w / 2;
+            prevIcon(g, mid - 32, by, 4, Theme.text());
+            playIcon(g, mid, by, 6, Theme.text(), !t.playing());
+            nextIcon(g, mid + 32, by, 4, Theme.text());
+            hit(mid - 44, Math.max(by - 9, viewTop), 24, 18, NowPlaying::previous);
+            hit(mid - 12, Math.max(by - 9, viewTop), 24, 18, NowPlaying::toggle);
+            hit(mid + 20, Math.max(by - 9, viewTop), 24, 18, NowPlaying::next);
+        }
+        return y + h + 12;
     }
 
     /** a small coloured square with the disc on it */
@@ -190,6 +263,12 @@ public final class MusicApp extends BaseApp {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
+        NowPlaying.Track t = NowPlaying.track();
+        if (!nowOpen && t != null && t.canSeek() && t.durMs() > 0 && pcBarW > 0 && y > viewTop && Math.abs(y - pcBarY) < 7 && x >= pcBarX - 4 && x <= pcBarX + pcBarW + 4) {
+            pcSeeking = true;
+            pcSeekFrac = (float) Math.max(0, Math.min(1, (x - pcBarX) / pcBarW));
+            return true;
+        }
         if (nowOpen && volW > 0 && Math.abs(y - volY) < 8 && x >= volX - 4 && x <= volX + volW + 4) {
             volDrag = true;
             setVol(x);
@@ -200,6 +279,7 @@ public final class MusicApp extends BaseApp {
 
     @Override
     public boolean mouseDragged(double x, double y, double dx, double dy) {
+        if (pcSeeking) { pcSeekFrac = (float) Math.max(0, Math.min(1, (x - pcBarX) / pcBarW)); return true; }
         if (volDrag) { setVol(x); return true; }
         if (nowOpen && dy > 0 && y > App.STATUS + 40 && y < App.STATUS + 160) {
             // pull the Now Playing screen down to close it
@@ -211,6 +291,13 @@ public final class MusicApp extends BaseApp {
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
+        if (pcSeeking) {
+            pcSeeking = false;
+            NowPlaying.Track t = NowPlaying.track();
+            if (t != null) NowPlaying.seek((long) (pcSeekFrac * t.durMs()));
+            cancelPress();
+            return true;
+        }
         if (volDrag) { volDrag = false; Settings.get().save(); cancelPress(); return true; }
         return super.mouseReleased(x, y, button);
     }
