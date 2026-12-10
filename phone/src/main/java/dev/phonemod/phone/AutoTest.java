@@ -313,6 +313,29 @@ public final class AutoTest {
             dev.phonemod.phone.ui.ControlCenter.mouseReleased(150, 220); }, null, 25, 0);
         step("133_lock_spotify", mc -> { dev.phonemod.phone.ui.ControlCenter.close(); Phone.get().lock(); }, null, 25, 0);
         step(null, mc -> { Phone.get().unlock(); Phone.get().goHome(); }, null, 5, 0);
+        step(null, mc -> {
+            // the call voice codec: encode and decode a second of a tone, and check it comes back
+            try {
+                var enc = new io.github.jaredmdobson.concentus.OpusEncoder(48000, 1, io.github.jaredmdobson.concentus.OpusApplication.OPUS_APPLICATION_VOIP);
+                enc.setBitrate(40000);
+                enc.setUseInbandFEC(true);
+                var dec = new io.github.jaredmdobson.concentus.OpusDecoder(48000, 1);
+                int bytes = 0;
+                double err = 0, sig = 0;
+                short[] in = new short[960], out = new short[960 * 6];
+                byte[] pkt = new byte[1275];
+                for (int f = 0; f < 50; f++) {
+                    for (int i = 0; i < 960; i++) in[i] = (short) (8000 * Math.sin(2 * Math.PI * 440 * (f * 960 + i) / 48000.0));
+                    int n = enc.encode(in, 0, 960, pkt, 0, pkt.length);
+                    bytes += n;
+                    int m = dec.decode(pkt, 0, n, out, 0, 960 * 6, false);
+                    if (f > 10) for (int i = 0; i < m; i++) { sig += in[i] * (double) in[i]; }
+                    if (f > 10) { double e = 0; for (int i = 0; i < m; i++) e += out[i] * (double) out[i]; err += e; }
+                }
+                int plc = dec.decode(null, 0, 0, out, 0, 960, false);
+                log("opus: " + bytes * 8 / 1000 + " kbit/s, energy in/out " + Math.round(Math.sqrt(sig)) + "/" + Math.round(Math.sqrt(err)) + ", concealment " + plc + " samples");
+            } catch (Throwable e) { log("opus FAILED: " + e); }
+        }, null, 1, 0);
         step("126_phone_back", mc -> { mc.setScreen(null); dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 180; }, null, 20, 0);
         step("127_phone_back_angle", mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 145, null, 10, 0);
         step(null, mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 0, null, 5, 0);
