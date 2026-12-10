@@ -136,14 +136,12 @@ public final class UnlockAnims {
     private static void door(G g, int W, int H, float spin, float bolts) {
         // the plate: brushed steel, darker toward the edges
         g.fill(0, 0, W, H, STEEL);
-        // fine brushed lines (the same pattern every time) and a soft sheen across the top
-        long seed = 1234567L;
-        for (int y = 0; y < H; y += 2) {
-            seed = seed * 6364136223846793005L + 1442695040888963407L;
-            int a = 4 + (int) ((seed >>> 59) & 7);
-            g.fill(0, y, W, 1, (a << 24) | ((seed >>> 40 & 1) == 0 ? 0xFFFFFF : 0x000000));
+        for (int i = 0; i < 24; i++) {
+            float t = i / 23f;
+            int a = (int) (18 + 30 * Math.abs(Math.sin(t * 9.0)));
+            g.fill(0, Math.round(H * t), W, Math.max(1, H / 24 + 1), (a << 24) | (i % 2 == 0 ? 0xFFFFFF : 0x000000));
         }
-        for (int k = 0; k < 10; k++) g.fill(0, Math.round(H * k / 30f), W, Math.round(H / 30f) + 1, ((10 - k) * 2 << 24) | 0xFFFFFF);
+        for (int k = 0; k < 8; k++) g.fill(0, 0, W, H, 0x08000000); // depth
         g.fill(0, 0, 8, H, 0x55000000);
         g.fill(W - 8, 0, 8, H, 0x55000000);
         // the frame the bolts lock into (right edge, top and bottom)
