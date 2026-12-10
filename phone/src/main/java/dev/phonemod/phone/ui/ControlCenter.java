@@ -122,7 +122,7 @@ public final class ControlCenter {
         if (G.in(x, y, col(0), row(3), TILE, TILE)) { close(); p.unlock(); p.open("camera"); return; }
         if (G.in(x, y, col(1), row(3), TILE, TILE)) { close(); p.unlock(); p.open("notes"); return; }
         {
-            int mx0 = col(2), my0 = row(3) + 10, mw = TILE * 2 + GAP, mh = TILE - 10;
+            int mx0 = col(2), my0 = row(3) + 4, mw = TILE * 2 + GAP, mh = TILE + 8;
             if (G.in(x, y, mx0, my0, mw, mh)) {
                 double rx = x - (mx0 + mw / 2.0);
                 if (y > my0 + mh - 18) {
@@ -185,7 +185,7 @@ public final class ControlCenter {
 
         // music: a wide tile under the sliders
         {
-            int mx0 = col(2), my0 = row(3) + 10, mw = TILE * 2 + GAP, mh = TILE - 10;
+            int mx0 = col(2), my0 = row(3) + 4, mw = TILE * 2 + GAP, mh = TILE + 8;
             g.round(mx0, my0, mw, mh, 12, alpha(0xE6343438, a));
             if (!dev.phonemod.phone.media.Playing.active()) {
                 g.text("Not Playing", mx0 + 8, my0 + 7, alpha(0xAAFFFFFF, a), 0.5f);
@@ -207,7 +207,7 @@ public final class ControlCenter {
         pose.popMatrix();
 
         // grabber at the bottom
-        g.round(G.W / 2 - 16, Math.round(row(3) + TILE + 22 - (1 - e) * 40), 32, 3, 2, alpha(0x88FFFFFF, a));
+        g.round(G.W / 2 - 16, Math.round(row(3) + TILE + 26 - (1 - e) * 40), 32, 3, 2, alpha(0x88FFFFFF, a));
     }
 
     private static void tile(G g, int x, int y, int w, int h, boolean on, int onColor, String icon, int a) {
