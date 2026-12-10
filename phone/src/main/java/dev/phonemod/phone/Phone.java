@@ -216,13 +216,8 @@ public final class Phone {
     public void unlock(float from) {
         unlockFrom = from;
         if (locked() && mode != Mode.AWAY) {
-            String style = dev.phonemod.phone.ui.UnlockAnims.current();
-            if (dev.phonemod.phone.ui.UnlockAnims.replacesSlide(style)) {
-                dev.phonemod.phone.ui.UnlockAnims.start(style); // e.g. the vault door, over the home screen
-            } else {
-                startAnim(Anim.UNLOCK, null); // lock screen slides up
-                Sounds.play(Sounds.UNLOCK);
-            }
+            startAnim(Anim.UNLOCK, null); // lock screen slides up
+            Sounds.play(Sounds.UNLOCK);
         }
         locked = false;
     }

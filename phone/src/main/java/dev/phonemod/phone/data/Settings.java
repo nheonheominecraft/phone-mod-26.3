@@ -53,8 +53,6 @@ public final class Settings {
     public java.util.List<Integer> recentEmoji = new java.util.ArrayList<>();
     /** a ringtone of their own for some contacts: uuid -> ringtone id */
     public java.util.Map<String, String> contactRingtones = new java.util.HashMap<>();
-    /** the unlock animation (Settings > Unlock Animation): "classic" or "vault" */
-    public String unlockAnim = "classic";
     /** pretend battery, 0..100 */
     public float battery = 100f;
     /** lock screen clock: font (index into G.CLOCK_FONTS) and colour */

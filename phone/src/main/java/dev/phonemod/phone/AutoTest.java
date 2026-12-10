@@ -336,14 +336,6 @@ public final class AutoTest {
                 log("opus: " + bytes * 8 / 1000 + " kbit/s, energy in/out " + Math.round(Math.sqrt(sig)) + "/" + Math.round(Math.sqrt(err)) + ", concealment " + plc + " samples");
             } catch (Throwable e) { log("opus FAILED: " + e); }
         }, null, 1, 0);
-        step("134_unlock_settings", mc -> { Phone.get().goHome(); Phone.get().open("settings"); ((dev.phonemod.phone.apps.SettingsApp) Phone.get().app("settings")).testUnlock(); }, null, 25, 0);
-        step("135_vault_closed", mc -> { Phone.get().goHome(); dev.phonemod.phone.ui.UnlockAnims.testFreeze("vault", 300); }, null, 15, 0);
-        step("136_vault_unbolted", mc -> dev.phonemod.phone.ui.UnlockAnims.testFreeze("vault", 810), null, 10, 0);
-        step("137_vault_opening", mc -> dev.phonemod.phone.ui.UnlockAnims.testFreeze("vault", 1040), null, 10, 0);
-        step(null, mc -> { dev.phonemod.phone.ui.UnlockAnims.testFreeze("vault", -1); Settings.get().unlockAnim = "vault"; Phone.get().lock(); }, null, 10, 0);
-        step(null, mc -> Phone.get().unlock(), null, 5, 0);
-        step("138_vault_live", mc -> {}, null, 6, 0);
-        step(null, mc -> Settings.get().unlockAnim = "classic", null, 30, 0);
         step("126_phone_back", mc -> { mc.setScreen(null); dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 180; }, null, 20, 0);
         step("127_phone_back_angle", mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 145, null, 10, 0);
         step(null, mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 0, null, 5, 0);

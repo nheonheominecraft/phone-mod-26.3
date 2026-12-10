@@ -88,7 +88,6 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
-        if (UnlockAnims.active()) { UnlockAnims.skip(); return true; }
         mouseDown = true;
         double[] pp = phone(e.x(), e.y());
         double px = pp[0], py = pp[1];
