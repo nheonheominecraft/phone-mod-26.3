@@ -309,7 +309,6 @@ public final class AudioIO {
                 }
                 line.write(out, 0, n * 2);
             }
-        } catch (InterruptedException ignored) {
         } catch (Exception e) {
             System.err.println("[phone] speaker failed: " + e);
         } finally {
