@@ -63,7 +63,10 @@ public final class RelayClient {
 
     private record Out(JsonObject json, byte[] data) {}
     /** control messages and voice go first; video waits and old video frames are dropped */
+    private final java.util.concurrent.LinkedBlockingDeque<Out> voice = new java.util.concurrent.LinkedBlockingDeque<>();
     private final java.util.concurrent.LinkedBlockingDeque<Out> urgent = new java.util.concurrent.LinkedBlockingDeque<>();
+    /** big things (uploads, photos, phone screens): after everything else, so they never hold up a call */
+    private final java.util.concurrent.LinkedBlockingDeque<Out> bulk = new java.util.concurrent.LinkedBlockingDeque<>();
     private final java.util.concurrent.LinkedBlockingDeque<Out> video = new java.util.concurrent.LinkedBlockingDeque<>();
     private final Object outSignal = new Object();
 
@@ -71,9 +74,17 @@ public final class RelayClient {
     public boolean send(JsonObject json, byte[] data) {
         if (out == null || state != State.CONNECTED) return false;
         String t = json.has("t") ? json.get("t").getAsString() : "";
-        if (t.equals("v")) {
+        if (t.equals("a")) {
+            voice.offer(new Out(json, data));
+            while (voice.size() > 25) voice.pollFirst(); // never send voice that's half a second old
+        } else if (t.equals("v")) {
             video.offer(new Out(json, data));
             while (video.size() > 1) video.pollFirst();
+        } else if (t.equals("pscreen")) {
+            bulk.removeIf(o -> "pscreen".equals(o.json().has("t") ? o.json().get("t").getAsString() : ""));
+            bulk.offer(new Out(json, data));
+        } else if (data != null && data.length > 16 * 1024) {
+            bulk.offer(new Out(json, data));
         } else {
             urgent.offer(new Out(json, data));
         }
@@ -84,10 +95,12 @@ public final class RelayClient {
     private void writerLoop(Socket s, DataOutputStream o) {
         try {
             while (socket == s && !s.isClosed()) {
-                Out next = urgent.poll();
+                Out next = voice.poll();
+                if (next == null) next = urgent.poll();
                 if (next == null) next = video.poll();
+                if (next == null) next = bulk.poll();
                 if (next == null) {
-                    synchronized (outSignal) { if (urgent.isEmpty() && video.isEmpty()) outSignal.wait(200); }
+                    synchronized (outSignal) { if (voice.isEmpty() && urgent.isEmpty() && video.isEmpty() && bulk.isEmpty()) outSignal.wait(200); }
                     continue;
                 }
                 Frames.write(o, next.json(), next.data());

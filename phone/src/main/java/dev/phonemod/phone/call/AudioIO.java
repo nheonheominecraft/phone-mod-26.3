@@ -2,48 +2,81 @@ package dev.phonemod.phone.call;
 
 import dev.phonemod.phone.data.Settings;
 import dev.phonemod.phone.voice.VoiceBridge;
+import org.concentus.OpusApplication;
+import org.concentus.OpusDecoder;
+import org.concentus.OpusEncoder;
+import org.concentus.OpusSignal;
 
 import javax.sound.sampled.*;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
+import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.function.BiConsumer;
 
 /**
- * Call audio. We send 24 kHz mono 16-bit PCM in 20 ms chunks (960 bytes); older phones sent 16 kHz,
- * which is converted on arrival.
- * The microphone comes from Simple Voice Chat when it's installed and connected (so its
- * push-to-talk, mic choice and noise suppression apply); otherwise we open the mic ourselves.
+ * Call audio, done properly: 48 kHz voice in 20 ms frames, compressed with Opus (about 40 kbit/s
+ * instead of 384, so it gets through the relay quickly and steadily), numbered so the other side
+ * plays them in order. Lost or late frames are rebuilt (Opus' forward error correction and
+ * concealment) instead of leaving gaps, and a jitter buffer that adapts to the connection keeps it
+ * smooth without much delay.
+ *
+ * The mic is never hard-gated (that's what used to cut words off): background noise is only turned
+ * down, gently. When Simple Voice Chat is installed and connected its mic is used, so its
+ * push-to-talk, mic choice and noise suppression apply.
  */
 public final class AudioIO {
-    public static final int RATE = 24000;
-    public static final int CHUNK = 960;
+    public static final int RATE = 48000;
+    /** samples in one 20 ms frame */
+    public static final int FRAME = 960;
     private static final AudioFormat FORMAT = new AudioFormat(RATE, 16, 1, true, false);
-    /** sound cards nearly always take 48 kHz; 24 kHz isn't supported everywhere */
-    private static final AudioFormat HW = new AudioFormat(48000, 16, 1, true, false);
 
+    /** sends one encoded frame: (sequence number, Opus bytes) */
+    private final BiConsumer<Integer, byte[]> sender;
     private volatile boolean running;
     private volatile boolean muted;
     private volatile float volume = 1f;
-    private Thread micThread, playThread;
-    private final ArrayBlockingQueue<byte[]> playQueue = new ArrayBlockingQueue<>(40);
-    private final Consumer<byte[]> sender;
     private volatile String micProblem;
+    private Thread micThread, playThread;
 
-    public AudioIO(Consumer<byte[]> sender) { this.sender = sender; }
+    // sending
+    private OpusEncoder encoder;
+    private int seq;
+    private final short[] svcBuf = new short[FRAME];
+    private int svcFill;
+    private long lastSvc;
+
+    // receiving
+    private final ConcurrentSkipListMap<Integer, byte[]> jitter = new ConcurrentSkipListMap<>();
+    private final java.util.concurrent.ArrayBlockingQueue<short[]> pcmIn = new java.util.concurrent.ArrayBlockingQueue<>(25);
+    private volatile long lastArrival;
+
+    public AudioIO(BiConsumer<Integer, byte[]> sender) { this.sender = sender; }
 
     public void setMuted(boolean m) { muted = m; }
+
     public void setVolume(float v) { volume = v; }
+
     public String micProblem() { return micProblem; }
 
     public void start() {
         if (running) return;
         running = true;
+        try {
+            encoder = new OpusEncoder(RATE, 1, OpusApplication.OPUS_APPLICATION_VOIP);
+            encoder.setBitrate(40000);
+            encoder.setSignalType(OpusSignal.OPUS_SIGNAL_VOICE);
+            encoder.setComplexity(5);
+            encoder.setUseInbandFEC(true);
+            encoder.setPacketLossPercent(8);
+        } catch (Exception e) {
+            System.err.println("[phone] voice encoder: " + e);
+        }
         VoiceBridge.setSink(this::fromVoiceChat);
         micThread = new Thread(this::micLoop, "phone-mic");
         micThread.setDaemon(true);
+        micThread.setPriority(Thread.MAX_PRIORITY);
         micThread.start();
         playThread = new Thread(this::playLoop, "phone-speaker");
         playThread.setDaemon(true);
+        playThread.setPriority(Thread.MAX_PRIORITY);
         playThread.start();
     }
 
@@ -52,70 +85,93 @@ public final class AudioIO {
         VoiceBridge.setSink(null);
         if (micThread != null) micThread.interrupt();
         if (playThread != null) playThread.interrupt();
-        playQueue.clear();
+        jitter.clear();
+        pcmIn.clear();
     }
 
-    /** 48 kHz mono samples from Simple Voice Chat (20 ms = 960 samples) */
+    // ------------------------------------------------------------ sending
+
+    private synchronized void encodeAndSend(short[] frame) {
+        if (encoder == null) return;
+        try {
+            byte[] out = new byte[1275];
+            int n = encoder.encode(frame, 0, FRAME, out, 0, out.length);
+            if (n <= 0) return;
+            sender.accept(seq++, java.util.Arrays.copyOf(out, n));
+        } catch (Exception e) {
+            // a bad frame: skip it
+        }
+    }
+
+    /** 48 kHz mono samples from Simple Voice Chat (usually 960 at a time) */
     private void fromVoiceChat(short[] pcm48) {
         if (!running || muted) return;
-        // 48 kHz -> 24 kHz with a small low-pass (average of 3 around each kept sample)
-        int n = pcm48.length / 2;
-        byte[] out = new byte[n * 2];
-        for (int i = 0; i < n; i++) {
-            int c = i * 2;
-            int a = pcm48[Math.max(0, c - 1)], b = pcm48[c], d = pcm48[Math.min(pcm48.length - 1, c + 1)];
-            int s = (a + 2 * b + d) / 4;
-            out[i * 2] = (byte) s;
-            out[i * 2 + 1] = (byte) (s >> 8);
+        lastSvc = System.currentTimeMillis();
+        synchronized (svcBuf) {
+            for (short s : pcm48) {
+                svcBuf[svcFill++] = s;
+                if (svcFill == FRAME) { encodeAndSend(svcBuf.clone()); svcFill = 0; }
+            }
         }
-        sender.accept(out);
     }
 
     private void micLoop() {
         TargetDataLine line = null;
+        float hpPrevIn = 0, hpPrevOut = 0;
+        float gain = 1f;
+        float noise = 300f; // running estimate of the room's background level
         try {
-            long gateUntil = 0;
-            byte[] hw = new byte[CHUNK * 2];
-            byte[] buf = new byte[CHUNK];
-            byte[] prev = null; // one chunk of pre-roll so word starts aren't clipped
+            byte[] raw = new byte[FRAME * 2];
+            short[] frame = new short[FRAME];
             while (running) {
                 if (VoiceBridge.active()) {
-                    // Simple Voice Chat is feeding us; release our own mic
+                    // Simple Voice Chat is feeding us; let go of our own mic
                     if (line != null) { line.stop(); line.close(); line = null; }
                     Thread.sleep(100);
                     continue;
                 }
                 if (line == null) {
-                    try {
-                        line = AudioSystem.getTargetDataLine(HW);
-                        line.open(HW, CHUNK * 16);
-                        line.start();
-                        micProblem = null;
-                    } catch (Exception e) {
-                        micProblem = "No microphone";
-                        line = null;
-                        Thread.sleep(2000);
-                        continue;
-                    }
+                    line = openMic();
+                    if (line == null) { micProblem = "No microphone"; Thread.sleep(2000); continue; }
+                    micProblem = null;
                 }
-                int read = line.read(hw, 0, hw.length);
-                if (read < hw.length || muted) continue;
-                buf = halve(hw);
-                // simple voice gate so we don't stream room noise
-                long sum = 0;
-                for (int i = 0; i < buf.length; i += 2) {
-                    int s = (short) ((buf[i] & 255) | (buf[i + 1] << 8));
-                    sum += (long) s * s;
+                int got = 0;
+                while (got < raw.length && running) {
+                    int r = line.read(raw, got, raw.length - got);
+                    if (r <= 0) break;
+                    got += r;
                 }
-                double rms = Math.sqrt(sum / (buf.length / 2.0));
-                long now = System.currentTimeMillis();
-                boolean wasOpen = now < gateUntil;
-                if (rms > 160) gateUntil = now + 800;
-                if (now < gateUntil) {
-                    if (!wasOpen && prev != null) sender.accept(prev);
-                    sender.accept(buf.clone());
+                if (got < raw.length) {
+                    // the mic stopped answering: open it again
+                    line.close();
+                    line = null;
+                    continue;
                 }
-                prev = buf.clone();
+                if (muted) continue;
+                // remove rumble / DC (a gentle high-pass at ~80 Hz) and measure the level
+                double sum = 0;
+                for (int i = 0; i < FRAME; i++) {
+                    float x = (short) ((raw[2 * i] & 255) | (raw[2 * i + 1] << 8));
+                    float y = 0.9896f * (hpPrevOut + x - hpPrevIn);
+                    hpPrevIn = x;
+                    hpPrevOut = y;
+                    frame[i] = (short) Math.max(-32768, Math.min(32767, Math.round(y)));
+                    sum += y * y;
+                }
+                float rms = (float) Math.sqrt(sum / FRAME);
+                // track the noise floor (slowly up, quickly down)
+                noise = rms < noise ? noise * 0.9f + rms * 0.1f : noise * 0.998f + rms * 0.002f;
+                noise = Math.max(60f, Math.min(2500f, noise));
+                // speech: full volume at once; quiet room: eased down to a third, never cut
+                float want = rms > noise * 2.2f ? 1f : 0.33f;
+                float step = want > gain ? 0.6f : 0.04f; // fast to open, slow to close
+                float g0 = gain;
+                gain += (want - gain) * step;
+                for (int i = 0; i < FRAME; i++) {
+                    float g = g0 + (gain - g0) * (i / (float) FRAME);
+                    frame[i] = (short) Math.round(frame[i] * g);
+                }
+                encodeAndSend(frame.clone());
             }
         } catch (InterruptedException ignored) {
         } finally {
@@ -123,135 +179,163 @@ public final class AudioIO {
         }
     }
 
-    /** a chunk from the other side (any thread), at the sample rate they sent */
-    public void play(byte[] pcm, int rate) {
-        if (rate != RATE && rate > 0) pcm = resample(pcm, rate, RATE);
-        play(pcm);
-    }
-
-    private static byte[] resample(byte[] in, int from, int to) {
-        int n = in.length / 2, m = (int) ((long) n * to / from);
-        byte[] out = new byte[m * 2];
-        for (int i = 0; i < m; i++) {
-            double pos = (double) i * from / to;
-            int i0 = (int) pos, i1 = Math.min(n - 1, i0 + 1);
-            double f = pos - i0;
-            int s0 = (short) ((in[i0 * 2] & 255) | (in[i0 * 2 + 1] << 8));
-            int s1 = (short) ((in[i1 * 2] & 255) | (in[i1 * 2 + 1] << 8));
-            int s = (int) Math.round(s0 + (s1 - s0) * f);
-            out[i * 2] = (byte) s;
-            out[i * 2 + 1] = (byte) (s >> 8);
+    private static TargetDataLine openMic() {
+        try {
+            TargetDataLine l = AudioSystem.getTargetDataLine(FORMAT);
+            l.open(FORMAT, FRAME * 2 * 6);
+            l.start();
+            return l;
+        } catch (Exception e) {
+            return null;
         }
-        return out;
     }
 
-    public void play(byte[] pcm) {
-        if (!running) return;
-        if (!playQueue.offer(pcm)) {
-            playQueue.poll();
-            playQueue.offer(pcm);
+    // ------------------------------------------------------------ receiving
+
+    /** an Opus frame from the other side (any thread) */
+    public void playOpus(int seq, byte[] data) {
+        if (!running || data == null) return;
+        lastArrival = System.currentTimeMillis();
+        jitter.put(seq, data);
+        // never hold more than ~2 s
+        while (jitter.size() > 100) jitter.pollFirstEntry();
+    }
+
+    /** raw 16-bit PCM from an older phone, at its rate */
+    public void play(byte[] pcm, int rate) {
+        if (!running || pcm == null) return;
+        lastArrival = System.currentTimeMillis();
+        short[] s = toShorts(pcm);
+        if (rate != RATE && rate > 0) s = resample(s, rate, RATE);
+        for (int i = 0; i + FRAME <= s.length; i += FRAME) {
+            short[] f = java.util.Arrays.copyOfRange(s, i, i + FRAME);
+            if (!pcmIn.offer(f)) { pcmIn.poll(); pcmIn.offer(f); }
         }
     }
 
     private void playLoop() {
         SourceDataLine line = null;
+        OpusDecoder decoder;
         try {
-            line = AudioSystem.getSourceDataLine(HW);
-            line.open(HW, CHUNK * 20);
+            decoder = new OpusDecoder(RATE, 1);
+        } catch (Exception e) {
+            System.err.println("[phone] voice decoder: " + e);
+            return;
+        }
+        short[] pcm = new short[FRAME * 6];
+        byte[] out = new byte[FRAME * 2];
+        Integer next = null;       // the next frame number to play
+        int target = 3;            // frames to keep buffered (adapts: 2..8)
+        int lateCount = 0, steadyFrames = 0, concealed = 0;
+        float agc = 1f;
+        try {
+            line = AudioSystem.getSourceDataLine(FORMAT);
+            // a small device buffer (80 ms): writes then pace this loop at real time
+            line.open(FORMAT, FRAME * 2 * 4);
             line.start();
-            boolean primed = false;
-            int missed = 0;
-            byte[] last = null;
             while (running) {
-                if (!primed) {
-                    // wait until ~100 ms is buffered, so small network hiccups don't cause gaps
-                    if (playQueue.size() < 4) { Thread.sleep(5); continue; }
-                    primed = true;
-                    missed = 0;
+                short[] frame = null;
+                // older phones: plain PCM
+                if (!pcmIn.isEmpty()) frame = pcmIn.poll();
+                if (frame == null) {
+                    if (next == null) {
+                        // waiting to start: fill to the target first, so small hiccups don't gap
+                        if (jitter.size() < target) {
+                            writeSilence(line, out);
+                            continue;
+                        }
+                        next = jitter.firstKey();
+                    }
+                    byte[] pkt = jitter.remove(next);
+                    if (pkt != null) {
+                        int n = decoder.decode(pkt, 0, pkt.length, pcm, 0, FRAME * 6, false);
+                        frame = java.util.Arrays.copyOf(pcm, Math.max(0, n));
+                        concealed = 0;
+                    } else {
+                        // missing: rebuild it from the next frame's backup copy (FEC), or conceal it
+                        byte[] after = jitter.get(next + 1);
+                        int n;
+                        if (after != null) n = decoder.decode(after, 0, after.length, pcm, 0, FRAME, true);
+                        else n = decoder.decode(null, 0, 0, pcm, 0, FRAME, false);
+                        frame = java.util.Arrays.copyOf(pcm, Math.max(0, n));
+                        concealed++;
+                        lateCount++;
+                    }
+                    next++;
+                    // drop frames that arrived too late to play
+                    while (!jitter.isEmpty() && jitter.firstKey() < next) jitter.pollFirstEntry();
+                    // adapt: a bumpy connection gets a bit more buffer, a steady one less
+                    if (concealed > 0 && jitter.isEmpty() && System.currentTimeMillis() - lastArrival > 120) {
+                        // nothing coming (they muted or the line dropped): fade out and wait for them
+                        if (concealed > 3) {
+                            next = null;
+                            if (lateCount > 2) target = Math.min(8, target + 1);
+                            lateCount = 0;
+                            decoder.resetState();
+                            writeSilence(line, out);
+                            continue;
+                        }
+                    }
+                    if (++steadyFrames > 250) { // every ~5 s
+                        if (lateCount == 0 && target > 2) target--;
+                        lateCount = 0;
+                        steadyFrames = 0;
+                    }
+                    // too far behind (a burst arrived at once): catch up by skipping one
+                    if (jitter.size() > target + 5) { jitter.pollFirstEntry(); next = jitter.isEmpty() ? null : jitter.firstKey(); }
+                    if (concealed > 0) {
+                        float f = Math.max(0f, 1f - concealed * 0.25f);
+                        for (int i = 0; i < frame.length; i++) frame[i] = (short) (frame[i] * f);
+                    }
                 }
-                // keep latency bounded: if we fell far behind, skip ahead
-                while (playQueue.size() > 12) playQueue.poll();
-                byte[] chunk = playQueue.poll(30, TimeUnit.MILLISECONDS);
-                if (chunk == null) {
-                    // nothing arrived in time: fill with a faded copy of the last chunk instead of a hard gap
-                    if (++missed > 8 || last == null) { primed = false; last = null; continue; }
-                    chunk = fade(last, 1f - missed / 8f);
-                } else {
-                    missed = 0;
-                    last = chunk;
-                }
-                // automatic gain: quiet voices are brought up (smoothly), loud ones left alone
-                double rms = rms(chunk);
-                if (rms > 180) {
-                    float want = (float) Math.max(1.0, Math.min(3.5, 3200 / rms));
-                    agc += (want - agc) * (want < agc ? 0.5f : 0.08f);
+                // level: quiet voices brought up a little, loud ones never clipped
+                double rms = 0;
+                for (short s : frame) rms += s * (double) s;
+                rms = Math.sqrt(rms / Math.max(1, frame.length));
+                if (rms > 400) {
+                    float want = (float) Math.max(1.0, Math.min(2.5, 3500 / rms));
+                    agc += (want - agc) * (want < agc ? 0.3f : 0.03f);
                 }
                 float v = volume * Settings.get().callVolume * agc;
-                if (v != 1f) chunk = fade(chunk, v);
-                byte[] out = doubled(chunk);
-                line.write(out, 0, out.length);
+                int n = Math.min(frame.length, FRAME);
+                for (int i = 0; i < n; i++) {
+                    float x = frame[i] * v;
+                    // soft limiter instead of hard clipping
+                    if (x > 24000) x = 24000 + (x - 24000) * 0.25f;
+                    if (x < -24000) x = -24000 + (x + 24000) * 0.25f;
+                    int s = Math.max(-32768, Math.min(32767, Math.round(x)));
+                    out[2 * i] = (byte) s;
+                    out[2 * i + 1] = (byte) (s >> 8);
+                }
+                line.write(out, 0, n * 2);
             }
         } catch (InterruptedException ignored) {
         } catch (Exception e) {
             System.err.println("[phone] speaker failed: " + e);
         } finally {
-            if (line != null) { line.drain(); line.close(); }
+            if (line != null) { line.flush(); line.close(); }
         }
     }
 
-    private float agc = 1.5f;
-
-    /** 48 kHz -> 24 kHz (average of each pair) */
-    private static byte[] halve(byte[] in) {
-        int n = in.length / 4;
-        byte[] out = new byte[n * 2];
-        for (int i = 0; i < n; i++) {
-            int a = (short) ((in[i * 4] & 255) | (in[i * 4 + 1] << 8));
-            int b = (short) ((in[i * 4 + 2] & 255) | (in[i * 4 + 3] << 8));
-            int s = (a + b) / 2;
-            out[i * 2] = (byte) s;
-            out[i * 2 + 1] = (byte) (s >> 8);
-        }
-        return out;
+    private static void writeSilence(SourceDataLine line, byte[] buf) {
+        java.util.Arrays.fill(buf, (byte) 0);
+        line.write(buf, 0, buf.length);
     }
 
-    private int lastSample;
-
-    /** 24 kHz -> 48 kHz (each sample followed by the midpoint to the next) */
-    private byte[] doubled(byte[] in) {
-        int n = in.length / 2;
-        byte[] out = new byte[n * 4];
-        int prev = lastSample;
-        for (int i = 0; i < n; i++) {
-            int s = (short) ((in[i * 2] & 255) | (in[i * 2 + 1] << 8));
-            int mid = (prev + s) / 2;
-            out[i * 4] = (byte) mid;
-            out[i * 4 + 1] = (byte) (mid >> 8);
-            out[i * 4 + 2] = (byte) s;
-            out[i * 4 + 3] = (byte) (s >> 8);
-            prev = s;
-        }
-        lastSample = prev;
-        return out;
+    private static short[] toShorts(byte[] b) {
+        short[] s = new short[b.length / 2];
+        for (int i = 0; i < s.length; i++) s[i] = (short) ((b[2 * i] & 255) | (b[2 * i + 1] << 8));
+        return s;
     }
 
-    private static double rms(byte[] in) {
-        long sum = 0;
-        int n = in.length / 2;
-        for (int i = 0; i + 1 < in.length; i += 2) {
-            int s = (short) ((in[i] & 255) | (in[i + 1] << 8));
-            sum += (long) s * s;
-        }
-        return Math.sqrt(sum / Math.max(1.0, n));
-    }
-
-    private static byte[] fade(byte[] in, float v) {
-        byte[] out = new byte[in.length];
-        for (int i = 0; i + 1 < in.length; i += 2) {
-            int s = (short) ((in[i] & 255) | (in[i + 1] << 8));
-            s = Math.max(-32768, Math.min(32767, Math.round(s * v)));
-            out[i] = (byte) s;
-            out[i + 1] = (byte) (s >> 8);
+    private static short[] resample(short[] in, int from, int to) {
+        int m = (int) ((long) in.length * to / from);
+        short[] out = new short[m];
+        for (int i = 0; i < m; i++) {
+            double pos = (double) i * from / to;
+            int i0 = (int) pos, i1 = Math.min(in.length - 1, i0 + 1);
+            double f = pos - i0;
+            out[i] = (short) Math.round(in[i0] + (in[i1] - in[i0]) * f);
         }
         return out;
     }

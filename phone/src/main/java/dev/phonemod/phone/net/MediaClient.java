@@ -14,7 +14,8 @@ import java.util.function.BiConsumer;
 
 /** Sends videos to the relay in pieces and fetches them back (kept as media_<id>.pvid). */
 public final class MediaClient {
-    private static final int CHUNK = 512 * 1024;
+    /** small pieces, so an upload never holds up a call's voice for long */
+    private static final int CHUNK = 32 * 1024;
     private static final Map<String, BiConsumer<String, String>> uploads = new HashMap<>();
     private static final Map<String, ByteArrayOutputStream> downloads = new HashMap<>();
     private static final Map<String, Float> progress = new HashMap<>();

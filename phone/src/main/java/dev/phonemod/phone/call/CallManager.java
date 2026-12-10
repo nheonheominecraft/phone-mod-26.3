@@ -238,7 +238,10 @@ public final class CallManager {
         if (id == null || !id.equals(callId) || state != State.ACTIVE) return;
         if (f.type().equals("a")) {
             AudioIO a = audio;
-            if (a != null) a.play(f.data(), f.json().has("r") ? f.json().get("r").getAsInt() : 16000);
+            if (a != null) {
+                if ("o".equals(f.str("c"))) a.playOpus(f.json().get("s").getAsInt(), f.data());
+                else a.play(f.data(), f.json().has("r") ? f.json().get("r").getAsInt() : 16000); // an older phone
+            }
         } else if (f.type().equals("v")) {
             byte[] jpg = f.data();
             Images.WORKER.submit(() -> {
@@ -297,11 +300,13 @@ public final class CallManager {
     }
 
     private void startMedia() {
-        audio = new AudioIO(pcm -> {
+        final String id = callId;
+        audio = new AudioIO((seq, opus) -> {
             JsonObject o = RelayClient.msg("a");
-            o.addProperty("callId", callId);
-            o.addProperty("r", AudioIO.RATE);
-            RelayClient.get().send(o, pcm);
+            o.addProperty("callId", id);
+            o.addProperty("c", "o"); // Opus
+            o.addProperty("s", seq);
+            RelayClient.get().send(o, opus);
         });
         audio.setMuted(muted);
         audio.setVolume(speaker ? 1.8f : 1f);
