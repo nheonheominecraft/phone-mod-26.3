@@ -367,8 +367,9 @@ public final class HomeApp extends BaseApp {
             hit(ix, iy, iw, ih, () -> {
                 if (type.equals("music") && it.medium) {
                     Integer b = Widgets.musicButton(ix, iy, iw, ih, lastX, lastY);
-                    if (b != null && MusicPlayer.current() != null) {
-                        if (b < 0) MusicPlayer.previous(); else if (b > 0) MusicPlayer.next(); else MusicPlayer.toggle();
+                    if (b != null && dev.phonemod.phone.media.Playing.active()) {
+                        if (b < 0) dev.phonemod.phone.media.Playing.previous(); else if (b > 0) dev.phonemod.phone.media.Playing.next();
+                        else dev.phonemod.phone.media.Playing.toggle();
                         return;
                     }
                 }

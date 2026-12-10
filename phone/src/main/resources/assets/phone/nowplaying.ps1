@@ -16,6 +16,8 @@ $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,
 $null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
 $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 $lastKey = ''
+$artOk = $false
+$artTries = 0
 
 function Session {
     $all = @($mgr.GetSessions())
@@ -29,12 +31,17 @@ function Session {
 function Art($props) {
     if (-not $props.Thumbnail) { return $null }
     $s = Await ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-    if (-not $s) { return $null }
-    $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($s)
-    $ms = New-Object System.IO.MemoryStream
-    $net.CopyTo($ms)
-    $net.Dispose()
-    [Convert]::ToBase64String($ms.ToArray())
+    if (-not $s -or $s.Size -eq 0) { return $null }
+    # read it through a DataReader (works on every Windows version)
+    $null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
+    $size = [uint32]$s.Size
+    $reader = New-Object Windows.Storage.Streams.DataReader($s.GetInputStreamAt(0))
+    $null = Await ($reader.LoadAsync($size)) ([uint32])
+    $bytes = New-Object byte[] $size
+    $reader.ReadBytes($bytes)
+    $reader.Dispose()
+    $s.Dispose()
+    [Convert]::ToBase64String($bytes)
 }
 
 function Poll([bool]$forceArt) {
@@ -56,9 +63,14 @@ function Poll([bool]$forceArt) {
         seek    = [bool]$info.Controls.IsPlaybackPositionEnabled
     }
     $key = "$($o.app)|$($o.title)|$($o.artist)"
-    if ($forceArt -or $key -ne $script:lastKey) {
-        $script:lastKey = $key
-        try { $o.art = Art $p } catch { }
+    if ($key -ne $script:lastKey) { $script:lastKey = $key; $script:artOk = $false; $script:artTries = 0 }
+    # Spotify often fills in the cover a moment after the song changes: keep trying for a while
+    if ($forceArt -or (-not $script:artOk -and $script:artTries -lt 20)) {
+        $script:artTries++
+        try {
+            $a = Art $p
+            if ($a) { $o.art = $a; $script:artOk = $true }
+        } catch { $o.artErr = "$($_.Exception.Message)" }
     }
     $o | ConvertTo-Json -Compress
 }

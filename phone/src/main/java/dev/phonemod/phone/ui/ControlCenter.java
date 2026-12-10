@@ -124,12 +124,11 @@ public final class ControlCenter {
         {
             int mx0 = col(2), my0 = row(3) + 10, mw = TILE * 2 + GAP, mh = TILE - 10;
             if (G.in(x, y, mx0, my0, mw, mh)) {
-                var mp = dev.phonemod.phone.media.MusicPlayer.class;
                 double rx = x - (mx0 + mw / 2.0);
                 if (y > my0 + mh - 18) {
-                    if (rx < -11) dev.phonemod.phone.media.MusicPlayer.previous();
-                    else if (rx > 11) dev.phonemod.phone.media.MusicPlayer.next();
-                    else dev.phonemod.phone.media.MusicPlayer.toggle();
+                    if (rx < -11) dev.phonemod.phone.media.Playing.previous();
+                    else if (rx > 11) dev.phonemod.phone.media.Playing.next();
+                    else dev.phonemod.phone.media.Playing.toggle();
                 } else { close(); p.unlock(); p.open("music"); }
                 return;
             }
@@ -188,16 +187,18 @@ public final class ControlCenter {
         {
             int mx0 = col(2), my0 = row(3) + 10, mw = TILE * 2 + GAP, mh = TILE - 10;
             g.round(mx0, my0, mw, mh, 12, alpha(0xE6343438, a));
-            var song = dev.phonemod.phone.media.MusicPlayer.current();
-            if (song == null) {
+            if (!dev.phonemod.phone.media.Playing.active()) {
                 g.text("Not Playing", mx0 + 8, my0 + 7, alpha(0xAAFFFFFF, a), 0.5f);
             } else {
-                g.text(g.ellipsize(song.title(), mw - 16, 0.55f), mx0 + 8, my0 + 5, alpha(0xFFFFFFFF, a), 0.55f);
-                g.text(song.artist(), mx0 + 8, my0 + 13, alpha(0x99FFFFFF, a), 0.42f);
+                // the art, then the title and artist (from a disc, or Spotify on your computer)
+                int as = 16;
+                dev.phonemod.phone.media.Playing.art(g, mx0 + 6, my0 + 4, as);
+                g.text(g.ellipsize(dev.phonemod.phone.media.Playing.title(), mw - as - 16, 0.5f), mx0 + as + 10, my0 + 5, alpha(0xFFFFFFFF, a), 0.5f);
+                g.text(g.ellipsize(dev.phonemod.phone.media.Playing.artist(), mw - as - 16, 0.42f), mx0 + as + 10, my0 + 13, alpha(0x99FFFFFF, a), 0.42f);
             }
             int cy = my0 + mh - 9;
             dev.phonemod.phone.apps.MusicApp.prevIcon(g, mx0 + mw / 2 - 22, cy, 3, alpha(0xFFFFFFFF, a));
-            dev.phonemod.phone.apps.MusicApp.playIcon(g, mx0 + mw / 2, cy, 4, alpha(0xFFFFFFFF, a), !dev.phonemod.phone.media.MusicPlayer.playing());
+            dev.phonemod.phone.apps.MusicApp.playIcon(g, mx0 + mw / 2, cy, 4, alpha(0xFFFFFFFF, a), !dev.phonemod.phone.media.Playing.playing());
             dev.phonemod.phone.apps.MusicApp.nextIcon(g, mx0 + mw / 2 + 22, cy, 3, alpha(0xFFFFFFFF, a));
         }
         // labels under the sliders

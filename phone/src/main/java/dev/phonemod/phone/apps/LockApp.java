@@ -165,22 +165,23 @@ public final class LockApp extends BaseApp {
         }
         if (customizing) y = Math.max(y, 140);
         // music playing: a Now Playing card under the clock, like iOS
-        var song = dev.phonemod.phone.media.MusicPlayer.current();
-        if (song != null) {
+        if (dev.phonemod.phone.media.Playing.active()) {
             g.round(8, y, G.W - 16, 52, 14, 0x99202024);
-            MusicApp.art(g, song, 16, y + 8, 22);
-            g.text(g.ellipsize(song.title(), G.W - 70, 0.7f), 44, y + 10, 0xFFFFFFFF, 0.7f);
-            g.text(song.artist(), 44, y + 20, 0xAAFFFFFF, 0.5f);
-            float f = Math.min(1f, dev.phonemod.phone.media.MusicPlayer.elapsedMs() / (song.seconds() * 1000f));
+            dev.phonemod.phone.media.Playing.art(g, 16, y + 8, 22);
+            g.text(g.ellipsize(dev.phonemod.phone.media.Playing.title(), G.W - 70, 0.7f), 44, y + 10, 0xFFFFFFFF, 0.7f);
+            g.text(g.ellipsize(dev.phonemod.phone.media.Playing.artist(), G.W - 70, 0.5f), 44, y + 20, 0xAAFFFFFF, 0.5f);
+            String src = dev.phonemod.phone.media.Playing.source();
+            if (src != null) g.right(src, G.W - 18, y + 10, dev.phonemod.phone.media.Playing.sourceColor(), 0.45f);
+            float f = dev.phonemod.phone.media.Playing.progress();
             g.round(16, y + 34, G.W - 32, 2, 1, 0x44FFFFFF);
             g.round(16, y + 34, Math.max(2, Math.round((G.W - 32) * f)), 2, 1, 0xDDFFFFFF);
             int cy = y + 44;
             MusicApp.prevIcon(g, G.W / 2 - 30, cy, 4, 0xFFFFFFFF);
-            hit(G.W / 2 - 42, cy - 8, 24, 16, dev.phonemod.phone.media.MusicPlayer::previous);
-            MusicApp.playIcon(g, G.W / 2, cy, 5, 0xFFFFFFFF, !dev.phonemod.phone.media.MusicPlayer.playing());
-            hit(G.W / 2 - 10, cy - 8, 20, 16, dev.phonemod.phone.media.MusicPlayer::toggle);
+            hit(G.W / 2 - 42, cy - 8, 24, 16, dev.phonemod.phone.media.Playing::previous);
+            MusicApp.playIcon(g, G.W / 2, cy, 5, 0xFFFFFFFF, !dev.phonemod.phone.media.Playing.playing());
+            hit(G.W / 2 - 10, cy - 8, 20, 16, dev.phonemod.phone.media.Playing::toggle);
             MusicApp.nextIcon(g, G.W / 2 + 30, cy, 4, 0xFFFFFFFF);
-            hit(G.W / 2 + 18, cy - 8, 24, 16, dev.phonemod.phone.media.MusicPlayer::next);
+            hit(G.W / 2 + 18, cy - 8, 24, 16, dev.phonemod.phone.media.Playing::next);
             y += 58;
         }
         for (Phone.Banner b : notes) {

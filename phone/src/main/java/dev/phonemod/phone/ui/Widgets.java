@@ -161,29 +161,35 @@ public final class Widgets {
     }
 
     private static void music(G g, int x, int y, int w, int h, boolean medium) {
+        // a disc on the phone, or what's playing on your computer (Spotify)
+        boolean live = dev.phonemod.phone.media.Playing.active();
         MusicPlayer.Song s = MusicPlayer.current();
-        if (s == null && !MusicPlayer.owned().isEmpty()) s = MusicPlayer.owned().get(0);
-        int bg = s == null ? 0xFF2C2C2E : mix(s.color() | 0xFF000000, 0xFF000000, 0.45f);
+        if (!live && !MusicPlayer.owned().isEmpty()) s = MusicPlayer.owned().get(0);
+        int bg = s != null ? mix(s.color() | 0xFF000000, 0xFF000000, 0.45f) : live ? 0xFF1E2A22 : 0xFF2C2C2E;
         g.round(x, y, w, h, R, bg);
-        if (s == null) {
+        if (!live && s == null) {
             g.center("No music yet", x + w / 2f, y + h / 2f - 3, 0xAAFFFFFF, 0.55f);
             return;
         }
         int art = medium ? h - 16 : Math.min(w, h) / 2;
-        MusicApp.art(g, s, x + 8, y + 8, art);
+        if (live) dev.phonemod.phone.media.Playing.art(g, x + 8, y + 8, art);
+        else MusicApp.art(g, s, x + 8, y + 8, art);
+        String title = live ? dev.phonemod.phone.media.Playing.title() : s.title();
+        String artist = live ? dev.phonemod.phone.media.Playing.artist() : s.artist();
+        boolean playing = live && dev.phonemod.phone.media.Playing.playing();
         int tx = medium ? x + art + 16 : x + 9, ty = medium ? y + 10 : y + art + 13;
         int tw = medium ? w - art - 24 : w - 16;
-        g.text(g.ellipsize(s.title(), tw, 0.6f), tx, ty, 0xFFFFFFFF, 0.6f);
-        g.text(g.ellipsize(s.artist(), tw, 0.5f), tx, ty + 9, 0xAAFFFFFF, 0.5f);
+        g.text(g.ellipsize(title, tw, 0.6f), tx, ty, 0xFFFFFFFF, 0.6f);
+        g.text(g.ellipsize(artist, tw, 0.5f), tx, ty + 9, 0xAAFFFFFF, 0.5f);
         if (!medium) {
-            if (MusicPlayer.playing()) MusicApp.bars(g, x + w - 16, y + 12, 0xFFFFFFFF);
+            if (playing) MusicApp.bars(g, x + w - 16, y + 12, 0xFFFFFFFF);
         } else {
-            float f = MusicPlayer.current() == null ? 0 : Math.min(1f, MusicPlayer.elapsedMs() / (s.seconds() * 1000f));
+            float f = live ? dev.phonemod.phone.media.Playing.progress() : 0;
             g.round(tx, y + h - 26, tw, 2, 1, 0x44FFFFFF);
             g.round(tx, y + h - 26, Math.max(2, Math.round(tw * f)), 2, 1, 0xDDFFFFFF);
             int cy = y + h - 13;
             MusicApp.prevIcon(g, tx + tw / 2 - 22, cy, 3, 0xFFFFFFFF);
-            MusicApp.playIcon(g, tx + tw / 2, cy, 4, 0xFFFFFFFF, !MusicPlayer.playing());
+            MusicApp.playIcon(g, tx + tw / 2, cy, 4, 0xFFFFFFFF, !playing);
             MusicApp.nextIcon(g, tx + tw / 2 + 22, cy, 3, 0xFFFFFFFF);
         }
     }
@@ -323,8 +329,7 @@ public final class Widgets {
                 g.center(String.valueOf(d.getDayOfMonth()), cx, cy - 3, c, 1.0f);
             }
             default -> {
-                MusicPlayer.Song s = MusicPlayer.current();
-                if (s != null && MusicPlayer.playing()) {
+                if (dev.phonemod.phone.media.Playing.playing()) {
                     // little bouncing bars
                     long t = System.currentTimeMillis();
                     for (int i = 0; i < 4; i++) {

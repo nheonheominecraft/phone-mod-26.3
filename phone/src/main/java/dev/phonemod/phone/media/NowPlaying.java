@@ -79,7 +79,8 @@ public final class NowPlaying {
     }
 
     private static void artFrom(byte[] bytes) {
-        try { pendingArt = Images.pixels(Images.fit(Images.decode(bytes), 300)); } catch (Throwable e) { /* no art */ }
+        try { pendingArt = Images.pixels(Images.fit(Images.decode(bytes), 300)); }
+        catch (Throwable e) { System.err.println("[phone] album art couldn't be read: " + e); }
     }
 
     public static String error() { return error; }
@@ -215,6 +216,7 @@ public final class NowPlaying {
     /** Windows: a PowerShell helper that stays open, talking to Windows' media controls */
     private static final class Windows extends Backend {
         private Process proc;
+        private boolean loggedArt;
         private Writer in;
         private BufferedReader out;
 
@@ -261,6 +263,7 @@ public final class NowPlaying {
             r.track = new Track(s(o, "app"), s(o, "title"), s(o, "artist"), s(o, "album"), pos, o.get("dur").getAsLong(), now, playing,
                 o.has("seek") && o.get("seek").getAsBoolean());
             if (o.has("art") && !o.get("art").isJsonNull()) r.art = Base64.getDecoder().decode(o.get("art").getAsString());
+            if (o.has("artErr") && !loggedArt) { loggedArt = true; System.err.println("[phone] album art: " + o.get("artErr").getAsString()); }
             return r;
         }
 
