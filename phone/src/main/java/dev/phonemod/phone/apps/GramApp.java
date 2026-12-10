@@ -34,6 +34,8 @@ import java.util.UUID;
 public final class GramApp extends BaseApp {
     private enum View { FEED, SEARCH, REELS, PICK, CAPTION, PROFILE, POST, EDIT }
     private static final int RED = 0xFFFF3040, BLUE = 0xFF0095F6;
+    /** the bottom bar's height: its buttons sit above the bottom strip, which is the phone's home bar */
+    private static final int TAB = 44;
     private static final Identifier LOGO = Ids.of("textures/ui/instacraft_logo.png");
     private static final Identifier RING = Ids.of("textures/ui/story_ring.png");
     private View view = View.FEED;
@@ -156,9 +158,9 @@ public final class GramApp extends BaseApp {
     }
 
     private void drawTabs(G g) {
-        int y = G.H - 30;
+        int y = G.H - TAB;
         boolean dark = view == View.REELS;
-        g.fill(0, y, G.W, 30, dark ? 0xFF000000 : Theme.bg());
+        g.fill(0, y, G.W, TAB, dark ? 0xFF000000 : Theme.bg());
         g.hline(0, y, G.W, dark ? 0xFF262626 : Theme.line());
         int w = G.W / 5;
         String[] icons = {"home", "search", "plus_square", "reels", null};
@@ -180,7 +182,7 @@ public final class GramApp extends BaseApp {
                 face(g, me(), "", cx - 7, y + 7, 14);
             }
             final int idx = i;
-            hit(i * w, y, w, 30, () -> {
+            hit(i * w, y, w, TAB - 14, () -> {
                 switch (idx) {
                     case 0 -> { if (view == View.FEED) { scrollTarget = 0; GramClient.refresh(); } tab(View.FEED); }
                     case 1 -> tab(View.SEARCH);
@@ -247,7 +249,7 @@ public final class GramApp extends BaseApp {
     private void drawFeed(G g) {
         int top = App.STATUS + 24;
         viewTop = top;
-        viewBottom = G.H - 30;
+        viewBottom = G.H - TAB;
         List<Post> list = everyoneTab ? GramClient.everyone : GramClient.following;
         // pull down to refresh
         if (scroll < -28 && System.currentTimeMillis() - refreshAt > 1500) { refreshAt = System.currentTimeMillis(); GramClient.refresh(); }
@@ -528,9 +530,9 @@ public final class GramApp extends BaseApp {
         List<Post> reels = GramClient.reels();
         g.fill(0, 0, G.W, G.H, 0xFF000000);
         viewTop = 0;
-        viewBottom = G.H - 30;
+        viewBottom = G.H - TAB;
         contentHeight = 0;
-        int h = G.H - 30;
+        int h = G.H - TAB;
         if (reels.isEmpty()) {
             g.center("No reels yet", G.W / 2f, G.H / 2f - 10, 0xFFFFFFFF, 0.8f);
             g.center("Record a video with the Camera and post it.", G.W / 2f, G.H / 2f + 4, 0xAAFFFFFF, 0.5f);
@@ -589,7 +591,7 @@ public final class GramApp extends BaseApp {
         opened = p;
         int top = App.STATUS + 22;
         viewTop = top;
-        viewBottom = G.H - 30;
+        viewBottom = G.H - TAB;
         int y = top - (int) scroll;
         g.clip(0, top, G.W, viewBottom - top);
         y = drawPostCard(g, p, y, true, true, true);
@@ -614,12 +616,13 @@ public final class GramApp extends BaseApp {
         g.text("<", 8, App.STATUS + 4, Theme.text(), 1.1f);
         hit(0, App.STATUS, 30, 20, this::back);
         g.center(p.video != null ? "Reel" : "Post", G.W / 2f, App.STATUS + 6, Theme.text(), 0.75f);
-        g.fill(0, G.H - 30, G.W, 30, Theme.bg());
-        g.hline(0, G.H - 30, G.W, Theme.line());
-        face(g, me(), "", 8, G.H - 23, 15);
-        comment.render(g, 28, G.H - 25, G.W - 66, 18, 0.62f);
-        g.right("Post", G.W - 10, G.H - 20, comment.text.isBlank() ? 0x880095F6 : BLUE, 0.65f);
-        hit(G.W - 36, G.H - 30, 36, 30, () -> comment.onSubmit.accept(comment.text.trim()));
+        int by = G.H - TAB;
+        g.fill(0, by, G.W, TAB, Theme.bg());
+        g.hline(0, by, G.W, Theme.line());
+        face(g, me(), "", 8, by + 7, 15);
+        comment.render(g, 28, by + 5, G.W - 66, 18, 0.62f);
+        g.right("Post", G.W - 10, by + 10, comment.text.isBlank() ? 0x880095F6 : BLUE, 0.65f);
+        hit(G.W - 36, by, 36, TAB - 14, () -> comment.onSubmit.accept(comment.text.trim()));
     }
 
     // ---- profiles
@@ -629,7 +632,7 @@ public final class GramApp extends BaseApp {
         boolean mine = me().equals(profileOf);
         int top = App.STATUS + 22;
         viewTop = top;
-        viewBottom = G.H - 30;
+        viewBottom = G.H - TAB;
         if (pr == null) {
             g.fill(0, 0, G.W, top, Theme.bg());
             if (!mine) { g.text("<", 8, App.STATUS + 4, Theme.text(), 1.1f); hit(0, App.STATUS, 30, 20, this::back); }
@@ -722,7 +725,7 @@ public final class GramApp extends BaseApp {
     private void drawExplore(G g) {
         int top = App.STATUS + 28;
         viewTop = top;
-        viewBottom = G.H - 30;
+        viewBottom = G.H - TAB;
         if (searchField.focused || !GramClient.searchResults.isEmpty()) {
             int y = top + 4;
             if (GramClient.searchResults.isEmpty())
@@ -829,7 +832,7 @@ public final class GramApp extends BaseApp {
         g.round(G.W - 38, y + 4, 26, 14, 7, storySw > 0.5f ? 0xFF34C759 : Theme.line());
         g.circle(Math.round(G.W - 31 + 12 * storySw), y + 11, 6, 0xFFFFFFFF);
         hit(0, y, G.W, 22, () -> asStory = !asStory);
-        button(g, "Share", 12, G.H - 34, G.W - 24, 20, BLUE, 0xFFFFFFFF, () -> {
+        button(g, "Share", 12, G.H - 42, G.W - 24, 20, BLUE, 0xFFFFFFFF, () -> {
             if (picked == null) return;
             GramClient.post(picked, caption.text.trim(), asStory);
             caption.focused = false;
@@ -1046,7 +1049,7 @@ public final class GramApp extends BaseApp {
         if (view == View.POST) comment.click(x, y);
         if (view == View.CAPTION && !asStory) caption.click(x, y);
         if (view == View.SEARCH) searchField.click(x, y);
-        if (view == View.REELS && storyUser == null && y < G.H - 30) { reelDragging = true; reelPressY = y; reelDrag = 0; }
+        if (view == View.REELS && storyUser == null && y < G.H - TAB) { reelDragging = true; reelPressY = y; reelDrag = 0; }
         if (view == View.EDIT && editPick != null) {
             if (G.in(x, y, cropX, cropY, cropS, cropS)) { cropDrag = true; dragX = x; dragY = y; dragFx = fx; dragFy = fy; return true; }
             if (G.in(x, y, sliderX - 8, sliderY - 7, sliderW + 16, 14)) { zoomDrag = true; zoomAt(x); return true; }

@@ -970,7 +970,7 @@ public final class MessagesApp extends BaseApp {
         g.text("< Done", 10, App.STATUS + 4, 0xFFFFFFFF, 0.8f);
         hit(0, 0, G.W, G.H, () -> { if (videoPlayer != null) videoPlayer.toggle(); });
         hit(0, App.STATUS, 70, 18, this::closeVideo);
-        if (file != null) button(g, "Save to Photos", G.W / 2 - 45, G.H - 30, 90, 16, 0x44FFFFFF, 0xFFFFFFFF, () -> {
+        if (file != null) button(g, "Save to Photos", G.W / 2 - 45, G.H - 36, 90, 16, 0x44FFFFFF, 0xFFFFFFFF, () -> {
             try {
                 String base = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
                 java.nio.file.Files.copy(file, Photos.dir().resolve(base + ".pvid"));

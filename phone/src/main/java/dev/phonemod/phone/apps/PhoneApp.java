@@ -95,6 +95,6 @@ public final class PhoneApp extends BaseApp {
         int c = tab == i ? Theme.BLUE : Theme.sub();
         g.circle(cx, G.H - 30, 5, c);
         g.center(label, cx, G.H - 22, c, 0.55f);
-        hit(cx - 30, G.H - 40, 60, 30, () -> { tab = i; scroll = scrollTarget = 0; });
+        hit(cx - 30, G.H - 40, 60, 26, () -> { tab = i; scroll = scrollTarget = 0; });
     }
 }
