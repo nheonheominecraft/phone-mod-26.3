@@ -2,10 +2,10 @@ package dev.phonemod.phone.call;
 
 import dev.phonemod.phone.data.Settings;
 import dev.phonemod.phone.voice.VoiceBridge;
-import org.concentus.OpusApplication;
-import org.concentus.OpusDecoder;
-import org.concentus.OpusEncoder;
-import org.concentus.OpusSignal;
+import io.github.jaredmdobson.concentus.OpusApplication;
+import io.github.jaredmdobson.concentus.OpusDecoder;
+import io.github.jaredmdobson.concentus.OpusEncoder;
+import io.github.jaredmdobson.concentus.OpusSignal;
 
 import javax.sound.sampled.*;
 import java.util.concurrent.ConcurrentSkipListMap;

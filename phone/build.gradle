@@ -25,15 +25,7 @@ dependencies {
     include "io.github.jaredmdobson:concentus:1.0.2"
 }
 
-// prints where Concentus keeps its classes (a one-off check)
-tasks.register('probeConcentus') {
-    doLast {
-        def jar = configurations.runtimeClasspath.find { it.name.contains('concentus') }
-        println "CONCENTUS JAR: " + jar
-        if (jar != null) new java.util.zip.ZipFile(jar).entries().each { e -> if (e.name.contains('OpusEncoder') || e.name.contains('OpusApplication')) println "CONCENTUS CLASS: " + e.name }
-    }
-}
-compileJava.dependsOn probeConcentus
+
 
 fabricApi {
     configureTests {
