@@ -190,6 +190,7 @@ public final class AutoTest {
         step("72b_volume", mc -> click(mc, dev.phonemod.phone.ui.G.W / 2 + 40, dev.phonemod.phone.ui.G.H - 52), null, 15, 0);
         step("72c_f5_cam_off", mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK), null, 15, 0);
         step(null, mc -> mc.options.setCameraType(CameraType.FIRST_PERSON), null, 5, 0);
+        step("72d_call_island", mc -> Phone.get().goHome(), null, 15, 0);
         step("73_call_pill", mc -> { mc.setScreen(null); Phone.get().putAway(); }, null, 40, 0);
         step("74_call_ended_pill", mc -> fakeCall("hangup", "c1"), null, 8, 0);
         step(null, mc -> {}, null, 60, 0);

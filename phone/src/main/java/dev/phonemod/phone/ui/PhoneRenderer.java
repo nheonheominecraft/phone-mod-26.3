@@ -154,9 +154,11 @@ public final class PhoneRenderer {
         CallManager cm = CallManager.get();
         if (cm.busy() && cm.state() != CallManager.State.ENDED && !(Phone.get().current() instanceof dev.phonemod.phone.apps.CallApp)) {
             // call in progress: wider green island with the timer
-            g.round(G.W / 2 - 40, 5, 80, 13, 7, 0xFF000000);
-            g.circle(G.W / 2 - 31, 11, 3, Theme.GREEN);
-            g.right(cm.inCall() ? cm.durationText() : "Calling", G.W / 2 + 34, 8, Theme.GREEN, 0.6f);
+            // a bit left of the middle, so it stays clear of the signal and battery icons
+            int x0 = 40, w = 70;
+            g.round(x0, 5, w, 13, 7, 0xFF000000);
+            g.circle(x0 + 9, 11, 3, Theme.GREEN);
+            g.right(cm.inCall() ? cm.durationText() : "Calling", x0 + w - 6, 8, Theme.GREEN, 0.6f);
             return;
         }
         // no notch or island on this phone (like the original); only the call pill above
