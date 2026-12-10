@@ -87,6 +87,7 @@ public final class PhoneRenderer {
         pose.popMatrix();
 
         ControlCenter.render(g, pt);
+        UnlockAnims.draw(g);
         if (!app.fullscreen() || ControlCenter.active()) statusBar(g, app.lightStatusBar() || ControlCenter.active());
         island(g);
         if (app != phone.lock) banners(g);

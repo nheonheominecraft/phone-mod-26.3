@@ -9,6 +9,7 @@ import dev.phonemod.phone.media.Images;
 import dev.phonemod.phone.media.Photos;
 import dev.phonemod.phone.net.RelayClient;
 import dev.phonemod.phone.ui.FilePicker;
+import dev.phonemod.phone.ui.UnlockAnims;
 import dev.phonemod.phone.ui.G;
 import dev.phonemod.phone.ui.TextField;
 import dev.phonemod.phone.ui.Theme;
@@ -20,7 +21,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class SettingsApp extends BaseApp {
-    private enum Page { MAIN, RELAY, WALLPAPER, CASE, RINGTONE, CROP }
+    private enum Page { MAIN, RELAY, WALLPAPER, CASE, RINGTONE, CROP, UNLOCK }
 
     public static final int[] CASE_COLORS = {
         0xFFD8202A, 0xFF1C1C1E, 0xFFF2F2F2, 0xFF2F5BD3, 0xFF7B3FE4, 0xFF2EA44F,
@@ -67,6 +68,7 @@ public final class SettingsApp extends BaseApp {
             case CASE -> drawCase(g);
             case RINGTONE -> drawRingtone(g);
             case CROP -> drawCrop(g);
+            case UNLOCK -> drawUnlock(g);
         }
     }
 
@@ -143,12 +145,13 @@ public final class SettingsApp extends BaseApp {
         toggleRow(g, 1, 2, "globe", 0xFF34C759, "Share my server", () -> s.shareServer, v -> s.shareServer = v);
         y += 2 * 22 + 10;
 
-        group(g, 4);
-        row(g, 0, 4, "wallpaper", 0xFF32ADE6, "Wallpaper", null, () -> { page = Page.WALLPAPER; lockTarget = false; scroll = scrollTarget = 0; });
-        row(g, 1, 4, "case", PhoneModCase(s), "Phone Case", null, () -> { page = Page.CASE; scroll = scrollTarget = 0; });
-        toggleRow(g, 2, 4, "moon", 0xFF5856D6, "Dark Mode", () -> s.darkMode, v -> s.darkMode = v);
-        toggleRow(g, 3, 4, "clock", 0xFF8E8E93, "24-Hour Time", () -> s.use24h, v -> s.use24h = v);
-        y += 4 * 22 + 10;
+        group(g, 5);
+        row(g, 0, 5, "wallpaper", 0xFF32ADE6, "Wallpaper", null, () -> { page = Page.WALLPAPER; lockTarget = false; scroll = scrollTarget = 0; });
+        row(g, 1, 5, "lock", 0xFF8E8E93, "Unlock Animation", UnlockAnims.name(UnlockAnims.current()), () -> { page = Page.UNLOCK; scroll = scrollTarget = 0; });
+        row(g, 2, 5, "case", PhoneModCase(s), "Phone Case", null, () -> { page = Page.CASE; scroll = scrollTarget = 0; });
+        toggleRow(g, 3, 5, "moon", 0xFF5856D6, "Dark Mode", () -> s.darkMode, v -> s.darkMode = v);
+        toggleRow(g, 4, 5, "clock", 0xFF8E8E93, "24-Hour Time", () -> s.use24h, v -> s.use24h = v);
+        y += 5 * 22 + 10;
 
         group(g, 3);
         toggleRow(g, 0, 3, "lock", 0xFF8E8E93, "Lock Screen", () -> s.lockScreen, v -> s.lockScreen = v);
@@ -585,6 +588,38 @@ public final class SettingsApp extends BaseApp {
     }
 
     // ---------- case ----------
+
+    /** pick how the phone unlocks; tapping one plays it */
+    private void drawUnlock(G g) {
+        bar(g, "Unlock Animation", "Settings", null);
+        Settings s = Settings.get();
+        int y = App.STATUS + 34;
+        g.text("PLAYS EVERY TIME YOU UNLOCK. TAP ONE TO SEE IT.", 16, y, Theme.sub(), 0.45f);
+        y += 10;
+        String[] st = UnlockAnims.STYLES;
+        g.round(10, y, G.W - 20, st.length * 22, 8, Theme.card());
+        for (int i = 0; i < st.length; i++) {
+            int ry = y + i * 22;
+            boolean on = st[i].equals(UnlockAnims.current());
+            if (on) g.text("\u2713", 18, ry + 7, Theme.BLUE, 0.75f);
+            g.text(UnlockAnims.NAMES[i], 30, ry + 7, Theme.text(), 0.7f);
+            g.right(st[i].equals("classic") ? "Slide up" : "Preview", G.W - 18, ry + 7, Theme.sub(), 0.55f);
+            if (i < st.length - 1) g.hline(30, ry + 21, G.W - 40, Theme.line());
+            final String style = st[i];
+            hit(10, ry, G.W - 20, 22, () -> {
+                s.unlockAnim = style;
+                s.save();
+                UnlockAnims.start(style);
+            });
+        }
+        y += st.length * 22 + 8;
+        for (String l : g.wrap("Vault: a steel door slams shut, the wheel spins, the bolts pull back and the door swings open. Tap the screen to skip it.", G.W - 32, 0.45f)) {
+            g.text(l, 16, y, Theme.sub(), 0.45f);
+            y += 7;
+        }
+    }
+
+    public void testUnlock() { page = Page.UNLOCK; }
 
     private void drawCase(G g) {
         bar(g, "Phone Case", "Settings", null);
