@@ -17,8 +17,8 @@ import dev.phonemod.phone.ui.Theme;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import dev.phonemod.phone.net.PhoneSeen;
 import dev.phonemod.phone.render.PhoneLayer;
@@ -27,14 +27,13 @@ import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.UUID;
 
 public final class PhoneMod implements ClientModInitializer {
     public static KeyMapping PHONE_KEY, USE_KEY, CURSOR_KEY, POINTER_KEY, LANDSCAPE_KEY;
-    private static final int[] HELD_KEYS = {GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_DOWN};
+    private static final int[] HELD_KEYS = {InputConstants.KEY_LEFT, InputConstants.KEY_RIGHT, InputConstants.KEY_UP, InputConstants.KEY_DOWN};
     private static final boolean[] heldDown = new boolean[HELD_KEYS.length];
     private static int statusTimer;
 
@@ -42,11 +41,11 @@ public final class PhoneMod implements ClientModInitializer {
     public void onInitializeClient() {
         if (Boolean.getBoolean("phone.disable")) return; // only used by the CI comparison run
         KeyMapping.Category cat = KeyMapping.Category.register(Ids.of("phone"));
-        PHONE_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.phone.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, cat));
-        USE_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.phone.use", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, cat));
-        CURSOR_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.phone.cursor", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, cat));
-        POINTER_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.phone.pointer", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
-        LANDSCAPE_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.phone.landscape", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, cat));
+        PHONE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, cat));
+        USE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.use", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, cat));
+        CURSOR_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.cursor", InputConstants.Type.KEYBOARD, InputConstants.KEY_LALT, cat));
+        POINTER_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.pointer", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), cat));
+        LANDSCAPE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.landscape", InputConstants.Type.KEYBOARD, InputConstants.KEY_O, cat));
 
         Phone p = Phone.get();
         p.register(new PhoneApp(false), false);
@@ -70,18 +69,18 @@ public final class PhoneMod implements ClientModInitializer {
         HudElementRegistry.addLast(Ids.of("phone"), PhoneMod::renderHud);
         // no crosshair over the phone while you're using it with the mouse
         HudElementRegistry.replaceElement(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR, old -> (g, d) -> {
-            if (!(Minecraft.getInstance().screen instanceof dev.phonemod.phone.ui.PhoneScreen)) old.render(g, d);
+            if (!(Minecraft.getInstance().gui.screen() instanceof dev.phonemod.phone.ui.PhoneScreen)) old.extractRenderState(g, d);
         });
         AutoTest.init();
 
         // a phone in the hand of every player who has theirs out
-        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+        LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof AvatarRenderer<?> avatar) registerLayer(helper, avatar);
         });
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void registerLayer(LivingEntityFeatureRendererRegistrationCallback.RegistrationHelper helper, AvatarRenderer<?> avatar) {
+    private static void registerLayer(LivingEntityRenderLayerRegistrationCallback.RegistrationHelper helper, AvatarRenderer<?> avatar) {
         helper.register(new PhoneLayer((RenderLayerParent) avatar));
     }
 
@@ -122,10 +121,10 @@ public final class PhoneMod implements ClientModInitializer {
         }
 
         // arrow keys for games while the phone is just in your hand
-        if (phone.mode() == Phone.Mode.HELD && mc.screen == null) {
+        if (phone.mode() == Phone.Mode.HELD && mc.gui.screen() == null) {
             App app = phone.current();
             for (int i = 0; i < HELD_KEYS.length; i++) {
-                boolean down = InputConstants.isKeyDown(mc.getWindow(), HELD_KEYS[i]);
+                boolean down = InputConstants.isKeyDown(HELD_KEYS[i]);
                 if (down && !heldDown[i] && app.wantsHeldKeys()) app.heldKey(HELD_KEYS[i]);
                 heldDown[i] = down;
             }
@@ -147,7 +146,7 @@ public final class PhoneMod implements ClientModInitializer {
         }
     }
 
-    private static void renderHud(GuiGraphics g, DeltaTracker delta) {
+    private static void renderHud(GuiGraphicsExtractor g, DeltaTracker delta) {
         Phone phone = Phone.get();
         // looking at yourself in third person with your phone out: the view darkens around the edges
         net.minecraft.client.Minecraft mcv = net.minecraft.client.Minecraft.getInstance();
@@ -162,7 +161,7 @@ public final class PhoneMod implements ClientModInitializer {
 
     private static long ringShownAt;
 
-    private static void incomingCallHud(GuiGraphics gg, int w) {
+    private static void incomingCallHud(GuiGraphicsExtractor gg, int w) {
         CallManager cm = CallManager.get();
         Phone phone = Phone.get();
         var pose = gg.pose();

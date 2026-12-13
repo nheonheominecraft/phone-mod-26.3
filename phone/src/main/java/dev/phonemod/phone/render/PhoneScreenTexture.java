@@ -1,20 +1,22 @@
 package dev.phonemod.phone.render;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import dev.phonemod.phone.Ids;
 import dev.phonemod.phone.Phone;
 import dev.phonemod.phone.mixin.GameRendererAccessor;
+import net.minecraft.client.renderer.state.WindowRenderState;
+import com.mojang.renderpearl.api.GpuFormat;
+import org.joml.Vector4f;
 import dev.phonemod.phone.ui.G;
 import dev.phonemod.phone.ui.PhoneRenderer;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -56,14 +58,14 @@ public final class PhoneScreenTexture extends AbstractTexture {
         // let go of old textures only a few frames later (some drivers still read them for a moment)
         while (!retired.isEmpty() && (int) retired.peek()[2] < frameNo - 3) {
             Object[] r = retired.poll();
-            try { ((com.mojang.blaze3d.textures.GpuTextureView) r[0]).close(); ((GpuTexture) r[1]).close(); } catch (Throwable ignored) {}
+            try { ((com.mojang.renderpearl.api.textures.GpuTextureView) r[0]).close(); ((GpuTexture) r[1]).close(); } catch (Throwable ignored) {}
         }
         if (texture == null || w < width || h < height) {
             int nw = Math.max(width, texture == null ? 0 : w), nh = Math.max(height, texture == null ? 0 : h);
             if (texture != null) retired.add(new Object[]{textureView, texture, frameNo});
             var device = RenderSystem.getDevice();
             texture = device.createTexture(() -> "Phone screen", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING,
-                TextureFormat.RGBA8, nw, nh, 1, 1);
+                GpuFormat.RGBA8_UNORM, nw, nh, 1, 1);
             textureView = device.createTextureView(texture);
             sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             w = nw;
@@ -80,7 +82,6 @@ public final class PhoneScreenTexture extends AbstractTexture {
         if (mc.level == null) return;
         G.layout(Phone.get().landscapeUI());
         if (SelfieView.active()) SelfieView.update(gameRenderer, delta);
-        else if (BackView.active()) BackView.update(gameRenderer, delta);
         // with a shader pack and the back camera on, the phone is drawn flat on the HUD instead
         if (!Phone.get().visible() || PhoneHand.overlay()) return;
         try {
@@ -93,7 +94,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
             // not into the game window, so it's crisp however big the window is
             int guiScale0 = mc.getWindow().getGuiScale();
             int p = guiScale0 * SS;
-            RenderTarget main = mc.getMainRenderTarget();
+            RenderTarget main = mc.gameRenderer.mainRenderTarget();
             int th0 = Math.min(MAX_H, Math.max(380, main.height) * SS);
             float k = th0 / (float) (G.PH * p);
             int tw = (int) Math.floor(G.W * k * p), th = (int) Math.floor(G.H * k * p);
@@ -108,21 +109,10 @@ public final class PhoneScreenTexture extends AbstractTexture {
             RenderTarget target = target(sideways, tw, th);
 
             CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
-            enc.clearColorAndDepthTextures(target.getColorTexture(), 0xFF000000, target.getDepthTexture(), 1.0);
-            GameRendererAccessor acc = (GameRendererAccessor) gameRenderer;
-            GuiRenderState state = acc.phone$guiRenderState();
-            state.reset();
-            GuiGraphics gg = new GuiGraphics(mc, state, -1, -1);
+            enc.clearColorAndDepthTextures(target.getColorTexture(), new Vector4f(0, 0, 0, 1), target.getDepthTexture(),
+                RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE);
             float pt = delta.getGameTimeDeltaPartialTick(false);
-            PhoneRenderer.renderScreen(gg, k, PhoneHand.mouseX, PhoneHand.mouseY, pt, false);
-            passTarget = target;
-            passScale = p;
-            try {
-                acc.phone$guiRenderer().render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
-            } finally {
-                passTarget = null;
-            }
-            state.reset();
+            draw(gameRenderer, target, p, gg -> PhoneRenderer.renderScreen(gg, k, PhoneHand.mouseX, PhoneHand.mouseY, pt, false));
 
             enc.copyTextureToTexture(target.getColorTexture(), tex.texture, 0, 0, 0, 0, 0, tw, th);
             vTop = flipV ? th / (float) tex.h : 0;
@@ -135,22 +125,44 @@ public final class PhoneScreenTexture extends AbstractTexture {
 
     private static boolean warned;
 
+    /** draws GUI content into our own target with the game's GUI renderer, at our own GUI scale */
+    static void draw(GameRenderer gr, RenderTarget target, int scale, java.util.function.Consumer<GuiGraphicsExtractor> content) {
+        GameRendererAccessor acc = (GameRendererAccessor) gr;
+        GuiRenderState state = gr.gameRenderState().guiRenderState;
+        WindowRenderState win = gr.gameRenderState().windowRenderState;
+        int width = win.width, height = win.height, guiScale = win.guiScale;
+        state.reset();
+        try {
+            content.accept(new GuiGraphicsExtractor(Minecraft.getInstance(), state, -1, -1));
+            win.width = target.width;
+            win.height = target.height;
+            win.guiScale = scale;
+            passTarget = target;
+            RenderSystem.setShaderFog(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
+            acc.phone$guiRenderer().render();
+        } finally {
+            passTarget = null;
+            win.width = width;
+            win.height = height;
+            win.guiScale = guiScale;
+            state.reset();
+        }
+    }
+
     /** how much sharper than the GUI the phone screen is drawn */
     private static final int SS = 2;
     private static final int MAX_H = 2280;
     private static RenderTarget portraitTarget, landscapeTarget;
     private static volatile RenderTarget passTarget;
-    private static volatile int passScale = 1;
 
     /** the render target the GUI renderer should draw into right now (null: the game window as usual) */
     public static RenderTarget passTarget() { return passTarget; }
 
-    public static int passScale() { return passScale; }
-
     private static RenderTarget target(boolean landscape, int w, int h) {
         RenderTarget t = landscape ? landscapeTarget : portraitTarget;
         if (t == null) {
-            t = new com.mojang.blaze3d.pipeline.TextureTarget("Phone screen (" + (landscape ? "landscape" : "portrait") + ")", w, h, true);
+            t = new com.mojang.blaze3d.pipeline.TextureTarget("Phone screen (" + (landscape ? "landscape" : "portrait") + ")", w, h,
+                GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
             if (landscape) landscapeTarget = t; else portraitTarget = t;
         } else if (t.width != w || t.height != h) {
             t.resize(w, h);

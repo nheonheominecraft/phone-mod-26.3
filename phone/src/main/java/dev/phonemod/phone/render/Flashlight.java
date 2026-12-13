@@ -3,7 +3,7 @@ package dev.phonemod.phone.render;
 import dev.phonemod.phone.Phone;
 import dev.phonemod.phone.Sounds;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
@@ -49,14 +49,14 @@ public final class Flashlight {
     }
 
     public static int brighten(int packed, int extra) {
-        int block = LightTexture.block(packed), sky = LightTexture.sky(packed);
-        return extra > block ? LightTexture.pack(extra, sky) : packed;
+        int block = LightCoordsUtil.block(packed), sky = LightCoordsUtil.sky(packed);
+        return extra > block ? LightCoordsUtil.pack(extra, sky) : packed;
     }
 
     /** every client tick: move the beam and rebuild the blocks it lights */
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.levelRenderer == null) { beam = null; return; }
+        if (mc.player == null || mc.level == null || mc.level == null) { beam = null; return; }
         boolean lit = lit();
         if (!lit) {
             if (beam != null) { beam = null; dirty(null); }
@@ -88,7 +88,8 @@ public final class Flashlight {
     }
 
     private static void dirty(int[] area) {
-        var lr = Minecraft.getInstance().levelRenderer;
+        var lr = Minecraft.getInstance().level;
+        if (lr == null) return;
         try {
             if (lastArea != null) lr.setSectionRangeDirty(lastArea[0], lastArea[1], lastArea[2], lastArea[3], lastArea[4], lastArea[5]);
             if (area != null) lr.setSectionRangeDirty(area[0], area[1], area[2], area[3], area[4], area[5]);

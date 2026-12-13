@@ -13,7 +13,7 @@ import dev.phonemod.phone.ui.G;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -665,9 +665,9 @@ public final class CameraApp extends BaseApp {
 
     @Override
     public boolean keyPressed(int key, int mods) {
-        if (key == GLFW.GLFW_KEY_SPACE || key == GLFW.GLFW_KEY_ENTER) { shutter(); return true; }
-        if (key == GLFW.GLFW_KEY_LEFT) { setMode(mode - 1); return true; }
-        if (key == GLFW.GLFW_KEY_RIGHT) { setMode(mode + 1); return true; }
+        if (key == InputConstants.KEY_SPACE || key == InputConstants.KEY_RETURN) { shutter(); return true; }
+        if (key == InputConstants.KEY_LEFT) { setMode(mode - 1); return true; }
+        if (key == InputConstants.KEY_RIGHT) { setMode(mode + 1); return true; }
         return false;
     }
 }

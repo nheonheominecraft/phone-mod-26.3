@@ -82,25 +82,25 @@ public final class PhoneHand {
 
         ps.pushPose();
         ps.translate(x, y, z);
-        ps.mulPose(Axis.YP.rotationDegrees(yaw));
-        ps.mulPose(Axis.XP.rotationDegrees(pitch));
-        ps.mulPose(Axis.ZP.rotationDegrees(roll));
+        ps.rotate(Axis.YP.rotationDegrees(yaw));
+        ps.rotate(Axis.XP.rotationDegrees(pitch));
+        ps.rotate(Axis.ZP.rotationDegrees(roll));
 
         // the arm, placed relative to the phone so it moves with it
         ps.pushPose();
-        ps.mulPose(Axis.ZP.rotationDegrees(-f * HELD_ROLL));
-        ps.mulPose(Axis.XP.rotationDegrees(-HELD_PITCH));
-        ps.mulPose(Axis.YP.rotationDegrees(f * HELD_YAW));
+        ps.rotate(Axis.ZP.rotationDegrees(-f * HELD_ROLL));
+        ps.rotate(Axis.XP.rotationDegrees(-HELD_PITCH));
+        ps.rotate(Axis.YP.rotationDegrees(f * HELD_YAW));
         ps.translate(-heldX - f * ARM_X, -HELD_Y + ARM_Y, -HELD_Z + ARM_Z);
         drawArm(player, ps, collector, light, arm, STRETCH);
         ps.popPose();
         // turned on its side for landscape apps
-        if (landT > 0) ps.mulPose(Axis.ZP.rotationDegrees(landT * 90f));
+        if (landT > 0) ps.rotate(Axis.ZP.rotationDegrees(landT * 90f));
 
         boolean ready = PhoneScreenTexture.get().ready();
         float vm = PhoneScreenTexture.vMax, um = PhoneScreenTexture.uMax;
         float v0 = PhoneScreenTexture.vTop, v1 = PhoneScreenTexture.vBottom;
-        if (SHOW_BACK > 0) { ps.pushPose(); ps.mulPose(Axis.YP.rotationDegrees(SHOW_BACK)); }
+        if (SHOW_BACK > 0) { ps.pushPose(); ps.rotate(Axis.YP.rotationDegrees(SHOW_BACK)); }
         if (!flat) PhoneMesh.draw(ps, collector, light, w, DEPTH, set.caseColor,
             ready ? PhoneScreenTexture.ID : dev.phonemod.phone.Ids.of("textures/entity/phone.png"),
             ready ? 0 : 0.5f, ready ? v0 : 0, ready ? um : 0.75f, ready ? v1 : 1, true, ready && PhoneScreenTexture.sideways);
@@ -126,7 +126,7 @@ public final class PhoneHand {
      * The phone for {@link #overlay()}: drawn flat over the HUD, but placed exactly where the 3D phone
      * in your hand is (same corners), so your arm still holds it.
      */
-    public static void renderFlat(net.minecraft.client.gui.GuiGraphics gg, float pt) {
+    public static void renderFlat(net.minecraft.client.gui.GuiGraphicsExtractor gg, float pt) {
         float[][] c = corners;
         if (c == null) return;
         Settings set = Settings.get();
@@ -180,11 +180,11 @@ public final class PhoneHand {
         if (player.isInvisible()) return;
         float f = arm == HumanoidArm.RIGHT ? 1 : -1;
         ps.translate(f * 0.64000005f, -0.6f, -0.71999997f);
-        ps.mulPose(Axis.YP.rotationDegrees(f * 45f));
+        ps.rotate(Axis.YP.rotationDegrees(f * 45f));
         ps.translate(f * -1f, 3.6f, 3.5f);
-        ps.mulPose(Axis.ZP.rotationDegrees(f * 120f));
-        ps.mulPose(Axis.XP.rotationDegrees(200f));
-        ps.mulPose(Axis.YP.rotationDegrees(f * -135f));
+        ps.rotate(Axis.ZP.rotationDegrees(f * 120f));
+        ps.rotate(Axis.XP.rotationDegrees(200f));
+        ps.rotate(Axis.YP.rotationDegrees(f * -135f));
         ps.translate(f * 5.6f, 0f, 0f);
         if (stretch != 1f) {
             // longer along the arm (from the shoulder), so the hand still meets the phone
@@ -192,7 +192,7 @@ public final class PhoneHand {
             ps.scale(1f, stretch, 1f);
         }
         Minecraft mc = Minecraft.getInstance();
-        AvatarRenderer<?> renderer = mc.getEntityRenderDispatcher().getPlayerRenderer(player);
+        AvatarRenderer<?> renderer = (AvatarRenderer<?>) (Object) mc.getEntityRenderDispatcher().getRenderer(player);
         var skin = player.getSkin().body().texturePath();
         if (arm == HumanoidArm.RIGHT) {
             renderer.renderRightHand(ps, collector, light, skin, player.isModelPartShown(PlayerModelPart.RIGHT_SLEEVE));

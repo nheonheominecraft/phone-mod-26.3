@@ -4,13 +4,13 @@ import dev.phonemod.phone.Phone;
 import dev.phonemod.phone.PhoneMod;
 import dev.phonemod.phone.api.App;
 import dev.phonemod.phone.render.PhoneHand;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /** Open while you're using the phone: gives you a cursor and keyboard. The world keeps going behind it. */
 public final class PhoneScreen extends Screen {
@@ -21,16 +21,20 @@ public final class PhoneScreen extends Screen {
         super(Component.literal("Phone"));
     }
 
+    /** 26.3 only sends typed characters while text input is on */
+    @Override
+    protected void init() { minecraft.onTextInputFocusChange(this, true); }
+
     @Override
     public boolean isPauseScreen() { return false; }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         // no dimming or blur: you look at the phone over the world
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (minecraft.level == null) {
             // no world (menus): there's no hand to hold it, so show the screen flat in the middle
             float k = height * 0.9f / G.H;
@@ -71,6 +75,7 @@ public final class PhoneScreen extends Screen {
 
     @Override
     public void removed() {
+        minecraft.onTextInputFocusChange(this, false);
         PhoneHand.mouseX = PhoneHand.mouseY = -1;
         Phone.get().unfocused();
     }
@@ -98,8 +103,8 @@ public final class PhoneScreen extends Screen {
             onClose();
             return true;
         }
-        if (e.button() == 1) { Phone.get().back(); return true; }
-        if (e.button() == 3) { Phone.get().back(); return true; }
+        if (e.button() == InputConstants.MOUSE_BUTTON_RIGHT) { Phone.get().back(); return true; }
+        if (e.button() == InputConstants.MOUSE_BUTTON_4) { Phone.get().back(); return true; }
         // the island shows a call that's still going: tap it to get back to the call
         dev.phonemod.phone.call.CallManager cm = dev.phonemod.phone.call.CallManager.get();
         if (cm.busy() && Phone.get().current() != dev.phonemod.phone.apps.CallApp.INSTANCE && !Phone.get().locked()
@@ -182,13 +187,13 @@ public final class PhoneScreen extends Screen {
         App app = app();
         if (app.typing()) {
             if (app.keyPressed(key, e.modifiers())) return true;
-            if (key == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
+            if (key == InputConstants.KEY_ESCAPE) { onClose(); return true; }
             return true;
         }
         if (app.keyPressed(key, e.modifiers())) return true;
-        if (key == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
-        if (key == GLFW.GLFW_KEY_BACKSPACE) { Phone.get().back(); return true; }
-        if (key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_H) { homeGesture(); return true; }
+        if (key == InputConstants.KEY_ESCAPE) { onClose(); return true; }
+        if (key == InputConstants.KEY_BACKSPACE) { Phone.get().back(); return true; }
+        if (key == InputConstants.KEY_HOME || key == InputConstants.KEY_H) { homeGesture(); return true; }
         if (PhoneMod.PHONE_KEY.matches(e)) {
             Phone.get().putAway();
             return true;

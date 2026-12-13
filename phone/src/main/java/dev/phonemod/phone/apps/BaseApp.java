@@ -128,7 +128,7 @@ public abstract class BaseApp extends App {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-        if (button != 0) return false;
+        if (button != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
         pressX = x; pressY = y; pressed = true; moved = false; pressAt = System.currentTimeMillis();
         press(x, y);
         return true;

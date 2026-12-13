@@ -4,7 +4,7 @@ import dev.phonemod.phone.Ids;
 import dev.phonemod.phone.media.Skins;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
@@ -51,12 +51,12 @@ public final class G {
     /** emoji box size and advance relative to the text size */
     private static final float EMOJI = 9.5f, EMOJI_ADV = 10.5f;
 
-    public final GuiGraphics g;
+    public final GuiGraphicsExtractor g;
     public final Font font;
     /** how many GUI pixels one phone unit is */
     public final float scale;
 
-    public G(GuiGraphics g, float scale) {
+    public G(GuiGraphicsExtractor g, float scale) {
         this.g = g;
         this.font = Minecraft.getInstance().font;
         this.scale = scale;
@@ -185,7 +185,7 @@ public final class G {
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(cx, 0);
-        g.drawString(font, c, 0, 0, argb, false);
+        g.text(font, c, 0, 0, argb, false);
         pose.popMatrix();
         return font.width(c);
     }
@@ -218,7 +218,7 @@ public final class G {
         pose.pushMatrix();
         pose.translate(cx - w / 2f, y);
         pose.scale(size, size);
-        g.drawString(this.font, c, 0, 0, argb, false);
+        g.text(this.font, c, 0, 0, argb, false);
         pose.popMatrix();
     }
 

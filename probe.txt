@@ -1,7 +1,0 @@
-code:com.mojang.blaze3d.platform.InputConstants
-code:net.minecraft.client.input.KeyEvent
-code:net.minecraft.client.input.InputWithModifiers
-com.mojang.renderpearl.api.GpuFormat
-code:com.mojang.blaze3d.pipeline.MainTarget
-net.minecraft.util.Util$OS
-code:net.minecraft.client.gui.components.EditBox
