@@ -113,6 +113,16 @@ final class Conn {
         }
     }
 
+    /** must match RelayClient.loginId in the mod */
+    private static String loginId(String nonce) {
+        try {
+            return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-1")
+                .digest(("phone-relay:" + nonce).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private boolean handshake(DataInputStream in) throws IOException {
         Frames.Frame hello = Frames.read(in);
         if (!hello.type().equals("hello")) return false;
@@ -133,7 +143,7 @@ final class Conn {
         if (!login.type().equals("login")) return false;
 
         if (relay.onlineMode) {
-            String[] who = relay.hasJoined(claimedName, serverId);
+            String[] who = relay.hasJoined(claimedName, loginId(serverId));
             if (who == null) {
                 error("Couldn't verify your Minecraft account with Mojang. Restart the game and try again.");
                 return false;

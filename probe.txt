@@ -1,0 +1,1 @@
+list:\.(GuiGraphics\w*|Key\w*Helper|HudElementRegistry|\w*Light[Mm]ap\w*|LightTexture|GuiRender\w*|ItemInHandRenderer|LevelRenderer|GameRenderer|AvatarRenderer|SubmitNodeCollector|RenderPipelines|RenderTarget|TextureTarget|GpuTexture|TextureFormat|GpuFormat|InputConstants|TextInputManager|LivingEntity\w*Callback|FogRenderer|Screenshot|RenderTypes)\.class$

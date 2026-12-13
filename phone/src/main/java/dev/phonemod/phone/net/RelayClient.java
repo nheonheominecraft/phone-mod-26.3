@@ -196,7 +196,7 @@ public final class RelayClient {
         if (ch.bool("onlineMode")) {
             try {
                 Minecraft.getInstance().services().sessionService()
-                    .joinServer(user.getProfileId(), user.getAccessToken(), ch.str("serverId"));
+                    .joinServer(user.getProfileId(), user.getAccessToken(), loginId(ch.str("serverId")));
             } catch (Exception e) {
                 throw new RejectedException("Mojang sign-in failed. Restart Minecraft.");
             }
@@ -238,6 +238,12 @@ public final class RelayClient {
             }
             Minecraft.getInstance().execute(() -> listener.accept(f));
         }
+    }
+
+    /** A relay could send a real game server's login hash; hashing it makes that useless. Same as relay Conn.loginId. */
+    private static String loginId(String nonce) throws java.security.NoSuchAlgorithmException {
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-1")
+            .digest(("phone-relay:" + nonce).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 
     public interface MediaSink { void accept(Frames.Frame f); }
